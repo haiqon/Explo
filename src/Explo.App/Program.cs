@@ -58,6 +58,7 @@ static class Bootstrap
             PlatformServices.Register<IShellService>(new Explo.Platform.Windows.WindowsShellService());
             PlatformServices.Register<IFileClipboard>(new Explo.Platform.Windows.WindowsClipboard());
             PlatformServices.Register<ITrash>(new Explo.Platform.Windows.WindowsTrash());
+            PlatformServices.Register<IChangeWatcherFactory>(new Explo.Platform.Windows.WindowsChangeWatcherFactory());
             if (Explo.Platform.Windows.NativeScanBackend.Available)
                 PlatformServices.Register<IScanBackend[]>(new IScanBackend[] { new Explo.Platform.Windows.NativeScanBackend() });
         }
@@ -68,7 +69,7 @@ static class Bootstrap
 
     public static Stage CreateStage(WorkspaceState state) =>
         new(IndexService.FromPlatform(), PlatformServices.Get<IShellService>() ?? new DefaultShellService(), state,
-            PlatformServices.Get<IFileClipboard>(), PlatformServices.Get<ITrash>());
+            PlatformServices.Get<IFileClipboard>(), PlatformServices.Get<ITrash>(), PlatformServices.Get<IChangeWatcherFactory>());
 }
 
 static class Shot

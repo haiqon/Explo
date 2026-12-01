@@ -48,8 +48,12 @@ XAML/WPF code is not carried over.
 | Upstream | Explo | Status |
 |---|---|---|
 | Nested folders on one zoomable map (`Controls/NestedCanvas*`) | `src/Explo.UI/StageCanvas.cs` | concept adapted |
-| `Services/Watch/` live change watching | Explo.FileSystem | planned |
+| `Services/Watch/ChangeHub.cs` (quiet-spell / longest-wait timing, overflow means re-read) | `src/Explo.FileSystem/ChangeWatch.cs` (`ChangeBatcher`) | policy adapted; the hub itself (4,400 lines tied to its views) is not ported |
+| `Services/ShellContextMenu.cs` | `src/Explo.Platform.Windows/ShellContextMenu.cs` | ported, WPF removed (comctl32 subclassing) |
+| `Services/NativeShellService.cs` (naming rules, duplicate names, batch checks, clipboard payload) | `src/Explo.FileSystem/NameRules.cs`, `FileOperations.cs`, `src/Explo.Platform.Windows/WindowsClipboard.cs` | ported / adapted |
+| `Services/NativeShellService.cs`, `MainWindow.ShellMenus.cs` (Open With, Properties, menu flow) | `src/Explo.Platform.Windows/WindowsShellService.cs` | adapted |
+| `ViewModels/MainViewModel.cs` (`ShouldMove` drop rule) | `src/Explo.UI/StageDrag.cs` | ported |
 | `Services/Search/` ranking, Everything client | Explo.Search, Explo.Platform.Windows | planned |
-| `Services/Shell*`, `Services/Explorer*` | Explo.Shell, Explo.Platform.Windows | planned |
+| `Services/Explorer*` (Explorer replacement, dialog integration) | Explo.Platform.Windows | planned |
 | Preview services, Quick Look, `Services/Archives/` | Explo.Preview, Explo.Platform.Windows | planned |
 | Workspace, favorites, tags, split view, shelf | Explo.Workspaces, Explo.UI | planned |

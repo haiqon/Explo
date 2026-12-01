@@ -75,6 +75,7 @@ public sealed partial class Stage
         State.ColorByType = Row("sw.color", "Colour files by type", "Images, video, documents, code… each get a hue on the map.", State.ColorByType);
         State.InertialPan = Row("sw.inertia", "Inertial panning", "The map keeps gliding briefly after you let go.", State.InertialPan);
         State.PreferNativeEngine = Row("sw.native", "Use the native storage engine", "Fast NTFS indexing on Windows. Applies to the next scan.", State.PreferNativeEngine);
+        SetWatching(Row("sw.watch", "Watch for changes", "Files added, renamed or deleted by any program appear on the map at once. Now: " + WatchStatus() + ".", State.WatchChanges));
 
         y += 6;
         P.Text("STORAGE ENGINE", x, y, 10.5f, Theme.Dim, true);
@@ -92,7 +93,9 @@ public sealed partial class Stage
         {
             ("Wheel", "zoom at the cursor"), ("Drag / right-drag", "pan"), ("Click / double-click", "select / fly in or open"),
             ("F, Home, Backspace", "fit selection, fit all, go up"), ("/ or Ctrl+F", "search"), ("Ctrl+O, F5", "open folder, rescan"),
-            ("Ctrl+, / F1", "settings / about"), ("F11", "full screen"),
+            ("Ctrl+C / X / V, Ctrl+D", "copy / cut / paste, duplicate"), ("F2, Ctrl+Shift+N", "rename, new folder"),
+            ("Del / Shift+Del, Ctrl+Z", "Recycle Bin / delete permanently, undo"), ("Ctrl / Shift+click, box drag", "select several"),
+            ("Right-click, Alt+Enter", "menu, properties"), ("Ctrl+, / F1", "settings / about"), ("F11", "full screen"),
         })
         {
             if (y > r.Bottom - 10) break;

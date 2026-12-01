@@ -1,9 +1,6 @@
 // Explo, MIT License. See LICENSE.
 // Dialogs are drawn as Chop's glass cards over a dimmed backdrop, with spring-eased open/close
 //   (https://github.com/whostea/chop, StageDraw.cs Glass, Ui.cs Button/Switch). Copyright (c) 2026 whostea, MIT License.
-// The conflict choices (Replace / Keep both / Skip, "for all") follow UltraExplorer's operation dialogs
-//   (https://github.com/So2K/UltraExplorer, src/UltraExplorer/Services/FileOperationService.cs).
-//   Copyright (c) 2026 UltraExplorer contributors, MIT License.
 
 using Explo.FileSystem;
 using Explo.Rendering;
@@ -124,6 +121,7 @@ public sealed partial class Stage : IOperationPrompts
                 Buttons =
                 {
                     new() { Label = "Cancel operation", Result = (int)ErrorChoice.Cancel },
+                    new() { Label = "Skip all", Result = (int)ErrorChoice.SkipAll },
                     new() { Label = "Skip", Result = (int)ErrorChoice.Skip },
                     new() { Label = "Try again", Primary = true, Result = (int)ErrorChoice.Retry },
                 },

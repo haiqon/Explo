@@ -11,7 +11,8 @@ namespace Explo.FileSystem;
 public enum OpKind { Copy, Move, Rename, Duplicate, NewFolder, NewFile, Trash, Delete, Undo }
 public enum OpState { Queued, Running, Done, Failed, Cancelled }
 public enum ConflictChoice { Replace, Skip, KeepBoth, Cancel }
-public enum ErrorChoice { Retry, Skip, Cancel }
+/// <summary>What to do about an item that failed. SkipAll skips this and every later failure of the operation.</summary>
+public enum ErrorChoice { Retry, Skip, Cancel, SkipAll }
 
 /// <summary>An item already sits where another is going.</summary>
 public sealed record Conflict(string Source, string Target, bool SourceIsDir, long SourceSize, DateTime SourceTime,
@@ -258,7 +259,8 @@ public sealed class FileOperationQueue : IDisposable
                 if (c.SkipAllErrors) { c.Op.Skipped++; return false; }
                 c.Op.Current = path;
                 var choice = await prompts.ResolveError(c.Op, path, ex);
-                if (choice == ErrorChoice.Skip) { c.Op.Skipped++; return false; }
+                if (choice == ErrorChoice.SkipAll) c.SkipAllErrors = true;
+                if (choice is ErrorChoice.Skip or ErrorChoice.SkipAll) { c.Op.Skipped++; return false; }
                 if (choice == ErrorChoice.Cancel) { c.Op.Cts.Cancel(); throw new OperationCanceledException(); }
             }
         }

@@ -12,7 +12,7 @@ end of this file.
 
 ```
 native/
-  Explo.Native/include/explo_native.h   public C API (version 1)
+  Explo.Native/include/explo_native.h   public C API (version 1.1)
   Explo.Native/src/common.h             Node (52 bytes), VolScan, ParallelFor, ScanProgress
   Explo.Native/src/model.h / model.cpp  Model, BuildModel (CSR children, subtree totals, size sort, extensions)
   Explo.Native/src/scan.cpp             ScanTarget: picks MFT or walk
@@ -70,6 +70,10 @@ native/
   arguments, 8 for out of memory), and a negative value is an engine error (-1 the scan failed,
   -2 no root, -3 internal exception). For a bad id, `explo_name` and `explo_path` return 0 and write
   an empty string.
+- API 1.1 adds `EXPLO_SCAN_MFT_ONLY` (fails instead of falling back to the walk, so a test can tell
+  whether the MFT reader itself worked), `explo_note(ix, buf, cap)` (why a scan used the method it
+  did, for example "not a drive root: walking") and `explo_last_note(buf, cap)` (the same for a scan
+  that failed, per thread).
 - The progress callback runs on scanner worker threads. It is throttled to about 20 calls per
   second, and two calls never overlap. Returning a non-zero value cancels the scan.
 
@@ -99,8 +103,11 @@ progress callback returning non-zero gives error 1223.
 
 ## Known limitations
 
-- The MFT path is unchanged from upstream. It has not been tested here, because the test process
-  was not elevated. It opens the volume (or, as a fallback, the physical disk) read-only.
+- The MFT path is unchanged from upstream. It was run elevated, in the smoke test only (not the
+  app), on this machine's C: and failed with "cannot read $MFT record: read=0 err=50": the volume is
+  BitLocker-protected, which blocks raw reads, so AUTO fell back to the walk (3,935,466 nodes in
+  288 s, totals within 0.4 % of the volume's used space). It has not yet been seen to succeed on an
+  unencrypted NTFS volume. A possible path for encrypted volumes is `FSCTL_ENUM_USN_DATA`.
 - Walk node ids use a 27-bit per-thread local index, as in upstream. One worker thread can hold
   about 134 M entries.
 - Names longer than 65535 characters are truncated (`uint16_t nameLen`), as in upstream.

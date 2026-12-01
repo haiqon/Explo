@@ -187,33 +187,49 @@ public sealed class StorageIndex
     /// Replaces the contents of an existing folder with a scanned tree of it (the folder keeps its id, so a
     /// selection on it survives). Children of <paramref name="sub"/>'s root become children of <paramref name="dirId"/>.
     /// </summary>
+    /// <summary>
+    /// Brings an existing folder in line with a scanned tree of it. Items present in both keep their ids (so a
+    /// selection, or an item moved in meanwhile, survives); the rest are added or removed.
+    /// </summary>
     public void FillFolder(uint dirId, StorageIndex sub)
     {
         if (!IsAlive(dirId) || !IsDir(dirId)) return;
         using var _ = WriteLock();
-        foreach (var k in ChildIds(dirId).ToArray()) RemoveLocked(k);
-        var map = new uint[sub.Count];
-        map[0] = dirId;
-        int firstNew = Parent.Count;
-        var order = new Queue<uint>();
-        foreach (var c in sub.ChildIds(0)) order.Enqueue(c);
-        while (order.Count > 0)
-        {
-            uint s = order.Dequeue();
-            if (!sub.IsAlive(s)) continue;
-            uint p = map[sub.Parent[s]];
-            uint id = (uint)Parent.Count;
-            map[s] = id;
-            Parent.L.Add(p); Name.L.Add(sub.Name[s]); Size.L.Add(sub.Size[s]); Flags.L.Add(sub.Flags[s] & DirFlag); kids.Add(null);
-            (kids[(int)p] ??= new List<uint>()).Add(id);
-            LiveCount++;
-            foreach (var c in sub.ChildIds(s)) order.Enqueue(c);
-        }
-        // Sizes: the new contents replace whatever the folder held.
-        SetSizeLocked(dirId, sub.Size[0]);
-        kids[(int)dirId]?.Sort((a, b) => Size[(int)b].CompareTo(Size[(int)a]));
-        for (int i = firstNew; i < kids.Count; i++) kids[i]?.Sort((a, b) => Size[(int)b].CompareTo(Size[(int)a]));
+        ulong total = MergeLocked(dirId, sub, 0);
+        // Everything below the folder has its size already; the folder's own change goes up to the root.
+        SetSizeLocked(dirId, total);
         Version++;
+    }
+
+    /// <summary>
+    /// Makes the children of <paramref name="dst"/> match those of <paramref name="s"/> in <paramref name="sub"/>,
+    /// by name: items that are in both keep their ids. Sets the sizes below <paramref name="dst"/> and returns its total.
+    /// </summary>
+    ulong MergeLocked(uint dst, StorageIndex sub, uint s)
+    {
+        var want = new Dictionary<string, uint>(NameCmp);
+        foreach (var c in sub.ChildIds(s)) if (sub.IsAlive(c)) want[sub.Name[c]] = c;
+        foreach (var k in ChildIds(dst).ToArray())
+            if (!want.TryGetValue(Name[k], out var sc) || sub.IsDir(sc) != IsDir(k)) RemoveLocked(k);
+        ulong total = 0;
+        foreach (var (name, sc) in want)
+        {
+            bool dir = sub.IsDir(sc);
+            uint d;
+            if (ChildByName(dst, name) is uint have) d = have;
+            else
+            {
+                d = (uint)Parent.Count;
+                Parent.L.Add(dst); Name.L.Add(name); Size.L.Add(0); Flags.L.Add(dir ? DirFlag : 0); kids.Add(null);
+                (kids[(int)dst] ??= new List<uint>()).Add(d);
+                LiveCount++;
+            }
+            ulong size = dir ? MergeLocked(d, sub, sc) : sub.Size[sc];
+            Size[(int)d] = size;
+            total += size;
+        }
+        kids[(int)dst]?.Sort((a, b) => Size[(int)b].CompareTo(Size[(int)a]));
+        return total;
     }
 
     public void Remove(uint id)

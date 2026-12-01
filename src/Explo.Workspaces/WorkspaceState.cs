@@ -17,6 +17,8 @@ public sealed class WorkspaceState
     public bool ColorByType { get; set; } = true;
     public bool InertialPan { get; set; } = true;
     public bool PreferNativeEngine { get; set; } = true;
+    /// <summary>Keep the map up to date with changes on disk while it is shown.</summary>
+    public bool WatchChanges { get; set; } = true;
 
     static string FilePath => ExploPaths.File("workspace.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };

@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **01, First running application.**
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **03, Live change watching** (02 File operations + Shell done).
 
 ## Decisions
 
@@ -22,27 +22,44 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **01, First running application
     cards, contributors, libraries, licenses, copyright notices).
   - Workspace saved on exit.
 - `Explo --shot`: renders the real UI headless; the screenshots in `screenshots/` come from it.
-- `tests/Explo.Tests`: 7 tests pass, including native/managed parity on a fixture tree.
+- File operations (stage 02): copy, cut, paste, move, rename, duplicate, new folder / text file,
+  Recycle Bin and permanent delete (confirmed), Open / Open with / Properties (in-app and Windows),
+  Explorer-compatible clipboard, drag and drop, multiple selection, background queue with progress,
+  cancel, conflict and error dialogs, Undo. Tested in temporary folders, including a real Recycle Bin
+  round trip; menu, dialogs and the result of a duplicate checked by headless screenshots.
+- Live change watching (stage 03): USN journal without elevation (verified non-elevated), file system
+  events as the fallback; renames and moves keep ids, the selection follows or falls back to its
+  folder, the camera stays. Verified end to end by a test that changes files behind a running Stage.
+- `tests/Explo.Tests`: 29 tests pass (storage, parity, search, stats, treemap, springs, 16 file
+  operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## Not verified
 
-- MFT scanning (needs an elevated process; only the native walk was exercised).
+- MFT scanning succeeding: run elevated in the native smoke test only (never the whole app), it fails
+  on this machine's BitLocker-protected C: (raw reads blocked) and falls back to the walk.
 - Linux: nothing runs there yet beyond what plain `net10.0` code implies.
-- Interactive behaviour was checked only by headless rendering and one launch/close of the window.
+- Interactive behaviour was checked by headless rendering, tests and launch/close of the window. Not
+  yet exercised by hand: drag and drop with Explorer, the native Shell menu, Open with and Windows
+  Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
 
 - Camera position is not restored on the next start (the root is).
 - Folders with more than 400 children show the 400 largest; the rest are only in search.
 - Third-party license texts for Avalonia and SkiaSharp are not yet in `licenses/`.
-- No installer, no updater, no file operations beyond Open / Show in folder.
+- No installer, no updater.
+- Copy/move use Explo's own engine, not the Shell's `IFileOperation`: no Shell copy hooks, and
+  a copy keeps contents, attributes and the modified time, but not alternate data streams, ACLs or
+  the creation time (a moved item within a volume keeps everything: it is a rename).
+- Text fields have no clipboard paste yet (typing only).
+- File system events (non-NTFS volumes) report a cross-folder move as delete + create; it is folded
+  into a move only when one item of that name left and one arrived in the same burst.
 
 ## Next steps
 
-1. File operations through `IShellService` (Recycle Bin, rename, new folder) plus the Windows Shell
-   context menu backend.
-2. Live change watching (UltraExplorer `Services/Watch/`) so the map updates without rescans.
-3. WarpTree's other views (sunburst, flame, bubbles) in Explo.Visualization.
-4. Quick Look backends: PDF (PDFium), media, archives, as Windows backends.
-5. Release pipeline: Explo.Setup.exe, license bundle check, CI build number and commit.
-6. Linux backend: shell service and a native or managed scanner.
+1. Manual QA pass from `checklists/manual-qa.md` on the real window.
+2. WarpTree's other views (sunburst, flame, bubbles) in Explo.Visualization.
+3. Quick Look backends: PDF (PDFium), media, archives, as Windows backends.
+4. Release pipeline: Explo.Setup.exe, license bundle check, CI build number and commit.
+5. Linux backend: shell service, clipboard, and a native or managed scanner (trash and watcher already
+   work there through the cross-platform implementations).

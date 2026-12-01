@@ -46,9 +46,13 @@ public sealed partial class Stage
     public readonly FileOperationQueue Ops;
     public readonly WorkspaceState State;
 
-    public Stage(IndexService indexer, IShellService shell, WorkspaceState state, IFileClipboard? clipboard = null, ITrash? trash = null)
+    readonly IChangeWatcherFactory watchers;
+
+    public Stage(IndexService indexer, IShellService shell, WorkspaceState state, IFileClipboard? clipboard = null, ITrash? trash = null,
+                 IChangeWatcherFactory? watchers = null)
     {
         this.indexer = indexer; this.shell = shell; State = state;
+        this.watchers = watchers ?? new DefaultChangeWatcherFactory();
         this.clipboard = clipboard ?? new InProcessClipboard();
         Ops = new FileOperationQueue(trash, this);
         Ops.Changed += op => Later(() => OnOpChanged(op));
@@ -89,6 +93,7 @@ public sealed partial class Stage
         var cts = scanCts = new CancellationTokenSource();
         scanRoot = root; scanning = true; scanError = null; scanItems = 0;
         State.Root = root;
+        StartWatching(root);
         var progress = new SyncProgress(n => { Interlocked.Exchange(ref scanItems, n); Host?.Frame(); });
         Task.Run(async () =>
         {

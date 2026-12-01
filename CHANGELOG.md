@@ -3,6 +3,21 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- File operations on a background queue: copy, move, rename, duplicate ("name - Copy"), new folder,
+  new text file, Recycle Bin, permanent delete (confirmed). Progress panel with speed, time left and
+  cancel; conflicts (Replace / Keep both / Skip, "for the rest"), errors (Try again / Skip / Skip all /
+  Cancel); Undo for every reversible step (Ctrl+Z or the toast's Undo button).
+- Multiple selection: Ctrl+click, Shift+click (range), box selection on empty space, Ctrl+A.
+- Clipboard interoperable with Explorer (CF_HDROP + Preferred DropEffect); cut items drawn dimmed.
+- Drag and drop: out of Explo to other apps, into Explo from other apps, and within the map
+  (Shift moves, Ctrl copies, otherwise move within a volume and copy across volumes).
+- Explo's own glass context menu, plus "More options (Windows)…" for the native Shell menu; Open with,
+  Windows Properties, and an in-app Properties dialog.
+- Live change watching: the map follows changes made by any program. NTFS USN journal (read without
+  administrator rights through a folder handle), file system events elsewhere; renames and moves keep
+  the item's identity, the selection and the camera stay put. Settings → General → Watch for changes.
+- `Explo --shot` options: `--also`, `--menu x,y`, `--dialog rename|delete|properties|conflict|duplicate`.
+- Native API 1.1: `EXPLO_SCAN_MFT_ONLY`, `explo_note`, `explo_last_note`.
 - Avalonia + SkiaSharp application shell drawn on one composition surface (Chop architecture).
 - Zoomable nested-folder map: squarified treemap by size, spring-eased zoom, inertial pan, fly-to.
 - Native storage engine `Explo.Native.dll` ported from WarpTree (MFT reader, parallel walk, CSR index,
@@ -13,3 +28,8 @@
 - Windows backend: Explorer selection, Recycle Bin, native scanner.
 - Headless renderer (`Explo --shot`), xUnit tests, build script.
 - Project skeleton, attribution files, upstream license texts, source audit, architecture document.
+
+### Changed
+- `StorageIndex` is mutable with stable node ids and a reader/writer lock; `FillFolder` merges by name
+  so items keep their ids when a folder is re-read.
+- The status pill shows live items and the watch state instead of the scan time.

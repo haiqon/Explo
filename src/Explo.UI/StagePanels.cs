@@ -94,7 +94,7 @@ public sealed partial class Stage
 
         if (ix != null)
         {
-            string stat = $"{MethodName(ix.Method)} · {ix.Count:N0} items · {ix.Elapsed.TotalSeconds:0.00} s";
+            string stat = $"{MethodName(ix.Method)} · {ix.LiveCount:N0} items · {WatchStatus()}";
             float sw = P.Measure(stat, 11.5f) + 28;
             var sr = new SKRect(W - 16 - sw, 22, W - 16, 54);
             if (sr.Left > r.Right + 8)

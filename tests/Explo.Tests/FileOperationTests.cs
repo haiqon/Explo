@@ -265,6 +265,22 @@ public class FileOperationTests : IClassFixture<OpsFixture>
     }
 
     [Fact]
+    public async Task Skip_all_skips_later_failures_without_asking()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var a = F("lock2/a.txt", "a"); var b = F("lock2/b.txt", "b"); var c = F("lock2/c.txt", "c");
+        var dst = D("lock2dst");
+        var p = new ScriptedPrompts { Error = ErrorChoice.SkipAll };
+        using var ha = new FileStream(a, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var hb = new FileStream(b, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var q = Queue(p);
+        var op = await Done(q.Enqueue(OpKind.Copy, new[] { a, b, c }, dst));
+        Assert.Equal(1, p.Errors);
+        Assert.Equal(2, op.Skipped);
+        Assert.True(File.Exists(Path.Combine(dst, "c.txt")));
+    }
+
+    [Fact]
     public void Name_rules()
     {
         Assert.NotNull(NameRules.Validate(""));

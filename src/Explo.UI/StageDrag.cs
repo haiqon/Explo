@@ -1,7 +1,7 @@
 // Explo, MIT License. See LICENSE.
-// Drop rules (Ctrl copies, Shift moves, otherwise move within a volume and copy across volumes) are Explorer's,
-//   as UltraExplorer applies them (https://github.com/So2K/UltraExplorer, src/UltraExplorer/Services/DragDropService.cs).
-//   Copyright (c) 2026 UltraExplorer contributors, MIT License.
+// Drop rules (Shift moves, Ctrl copies, otherwise move within a volume and copy across volumes, asking each
+//   source folder's volume once) follow UltraExplorer (https://github.com/So2K/UltraExplorer),
+//   src/UltraExplorer/ViewModels/MainViewModel.cs, ShouldMove. Copyright (c) 2026 UltraExplorer contributors, MIT License.
 
 using Explo.FileSystem;
 using Explo.Rendering;
@@ -29,10 +29,24 @@ public sealed partial class Stage
             // Never into itself or one of its own subfolders.
             if (NameRules.PathsEqual(f, target) || NameRules.IsInside(target, f)) return 0;
         }
-        int effect = ctrl ? 1 : shift ? 2 : files.All(f => NameRules.SameVolume(f, target)) ? 2 : 1;
+        int effect = shift ? 2 : ctrl ? 1 : SameVolume(files, target) ? 2 : 1;
         // Moving items to the folder they are already in does nothing.
         if (effect == 2 && files.All(f => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(f)) is { } p && NameRules.PathsEqual(p, target))) return 0;
         return effect;
+    }
+
+    /// <summary>Items of one folder share its volume, so each source folder is asked once.</summary>
+    static bool SameVolume(IReadOnlyList<string> files, string target)
+    {
+        string asked = "";
+        foreach (var f in files)
+        {
+            var folder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(f)) ?? f;
+            if (asked.Length > 0 && NameRules.PathsEqual(folder, asked)) continue;
+            if (!NameRules.SameVolume(f, target)) return false;
+            asked = folder;
+        }
+        return true;
     }
 
     void OnDragOver(In e)

@@ -12,16 +12,60 @@ namespace Explo.Indexer;
 /// </summary>
 public static class IndexSync
 {
-    /// <summary>A rename or move whose source and target are known: the node keeps its id.</summary>
-    public static bool ApplyMove(StorageIndex ix, string from, string to)
+    /// <summary>
+    /// A rename or move whose source and target are known: the node keeps its id. A target folder that exists on
+    /// disk but not yet in the index (made in the same burst of changes) is added first; folders added that way
+    /// go to <paramref name="added"/>, to be read in full later.
+    /// </summary>
+    public static bool ApplyMove(StorageIndex ix, string from, string to, List<uint>? added = null)
     {
         var id = ix.Find(from);
-        var parentPath = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(to));
-        var newParent = parentPath == null ? null : ix.Find(parentPath);
         if (id is not uint node || node == 0) return false;
+        var parentPath = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(to));
+        var newParent = parentPath == null ? null : EnsureFolder(ix, parentPath, added);
         if (newParent is not uint p) { ix.Remove(node); return true; }   // moved out of the indexed tree
         ix.Relocate(node, p, Path.GetFileName(Path.TrimEndingDirectorySeparator(to)));
-        return true;
+        return ix.IsAlive(node) && ix.Parent[node] == p;
+    }
+
+    /// <summary>
+    /// For a rename known only by the folder it left: the one item of that folder that is gone from disk and
+    /// matches what appeared at <paramref name="newPath"/> (a folder, or a file of the same size). Null when no
+    /// item, or more than one, fits: then nothing is guessed.
+    /// </summary>
+    public static string? VanishedFrom(StorageIndex ix, string oldFolder, string newPath)
+    {
+        if (ix.Find(oldFolder) is not uint f || !ix.IsDir(f)) return null;
+        bool dir = Directory.Exists(newPath);
+        long size = -1;
+        if (!dir) { try { size = new FileInfo(newPath).Length; } catch (IOException) { return null; } catch (UnauthorizedAccessException) { return null; } }
+        string? found = null;
+        foreach (var k in ix.ChildIds(f))
+        {
+            if (ix.IsDir(k) != dir || (!dir && (long)ix.Size[k] != size)) continue;
+            var p = ix.PathOf(k);
+            if (dir ? Directory.Exists(p) : File.Exists(p)) continue;
+            if (found != null) return null;
+            found = p;
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// The folder's node, adding it (and any missing folders above it) when it exists on disk under the root.
+    /// Added folders are empty until read; they are listed in <paramref name="added"/>.
+    /// </summary>
+    public static uint? EnsureFolder(StorageIndex ix, string folderPath, List<uint>? added = null)
+    {
+        var p = Path.TrimEndingDirectorySeparator(folderPath);
+        if (ix.Find(p) is uint have) return ix.IsDir(have) ? have : null;
+        if (!Directory.Exists(p)) return null;
+        var up = Path.GetDirectoryName(p);
+        if (up == null || up.Length >= p.Length) return null;
+        if (EnsureFolder(ix, up, added) is not uint parent) return null;
+        uint id = ix.Add(parent, Path.GetFileName(p), dir: true, 0);
+        added?.Add(id);
+        return id;
     }
 
     /// <summary>
