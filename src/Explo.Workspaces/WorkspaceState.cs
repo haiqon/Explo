@@ -19,6 +19,8 @@ public sealed class WorkspaceState
     public bool PreferNativeEngine { get; set; } = true;
     /// <summary>Keep the map up to date with changes on disk while it is shown.</summary>
     public bool WatchChanges { get; set; } = true;
+    /// <summary>Keep a history of folder sizes (a snapshot after scans, at most hourly) for the disk timeline.</summary>
+    public bool KeepTimeline { get; set; } = true;
     /// <summary>The visualization shown: 0 map, 1 classic, 2 tiles, 3 bubbles, 4 sunburst, 5 flame graph, 6 tree, 7 city.</summary>
     public int View { get; set; }
 

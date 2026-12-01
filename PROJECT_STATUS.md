@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **10, Smart Cleanup** (09 Duplicate Finder done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **11, Disk Timeline** (10 Smart Cleanup done).
 
 ## Decisions
 
@@ -49,7 +49,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **10, Smart Cleanup** (09 Dupli
   handled; marked copies go to the Recycle Bin with Undo; at least one copy always kept.
 - Smart cleanup (stage 10): rule-based categories (safe / rebuildable / review) from the index plus
   dates for the few that need them; Recycle Bin with Undo; confirmation for rebuildable items.
-- `tests/Explo.Tests`: 87 tests pass (3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Disk timeline (stage 11): size snapshots per root (hourly after scans, or by hand), chart, and a
+  folder-by-folder comparison of any earlier moment with now.
+- `tests/Explo.Tests`: 90 tests pass (3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -67,6 +69,10 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Disk timeline: snapshots exist only for roots Explo has scanned, from when this version first ran; folders
+  below 0.05 % of the total (deeper than two levels) are not recorded, so their changes show only once
+  they are large. Comparing two past snapshots (not "now") is possible only by picking the earlier one.
 
 - Duplicate finder: hashes are not cached between runs (a second run reads the files again); no
   replace-with-hard-link option; it searches one tab's root, not several folders at once.

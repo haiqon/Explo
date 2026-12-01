@@ -118,6 +118,7 @@ public sealed partial class Stage : IDisposable
                     foreach (var p in keep) if (index.Find(p) is uint id) { sel.Add(id); selected = id; }
                     firstFit = keep.Length == 0;
                     OnIndexReplaced();
+                    SnapshotAfterScan(index);
                     if (cur.selectOnLoad is { } want && index.Find(want) is uint wid) { sel.Clear(); sel.Add(wid); selected = wid; firstFit = false; viewFresh = true; MapFitTo(index.IsDir(wid) ? wid : index.Parent[wid], animate: false); }
                     cur.selectOnLoad = null;
                     Toast($"{index.Count:N0} items in {index.Elapsed.TotalSeconds:0.00} s ({MethodName(index.Method)})");
@@ -165,7 +166,7 @@ public sealed partial class Stage : IDisposable
             if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
-            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null;
+            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
@@ -180,6 +181,7 @@ public sealed partial class Stage : IDisposable
             DrawQuickLook();
             DrawDuplicates();
             DrawCleanup();
+            DrawTimeline();
             ui.Enabled = !modal;
             DrawMenu();
             ui.Enabled = dialogs.Count == 0;
@@ -193,7 +195,7 @@ public sealed partial class Stage : IDisposable
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
             return Anim.Busy || tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
-                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null;
+                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null;
         }
     }
 
@@ -270,6 +272,7 @@ public sealed partial class Stage : IDisposable
         if (QuickLookKey(k)) return;
         if (DupesKey(k)) return;
         if (CleanupKey(k)) return;
+        if (TimelineKey(k)) return;
         if (settingsOpen)
         {
             if (k == Keys.Escape) settingsOpen = false;

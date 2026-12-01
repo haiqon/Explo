@@ -114,6 +114,14 @@ what changed. Destructive tests run only in temporary folders.
       the confirmation for node_modules
 - [ ] Browser and app caches outside the open folder (per-app locations)
 
+## 11 Disk Timeline: done
+
+- [x] Snapshots after scans (hourly limit), by hand, retention (first kept), per-root store
+- [x] Diff naming the folder that changed, not every ancestor; no false "gone" for folders under the threshold
+- [x] Card: chart, compared span, change list with bars, reveal on click; setting to turn it off
+- [x] Tests: hourly limit, manual snapshots, diff, retention, scan → snapshot → card on a Stage
+- [x] The test run uses its own state folder (module initializer)
+
 ## Next
 
 

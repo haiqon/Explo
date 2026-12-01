@@ -65,7 +65,7 @@ public sealed partial class Stage
             AddArchiveItems((l, s, r, e) => Add(l, s, r, e), items, background: true);
             L.Add(MenuItem.Line);
             Add("Copy path", "Ctrl+Shift+C", CopyPaths);
-            if (!InArchive) { Add("Find duplicates…", "", () => FindDuplicates(0)); Add("Clean up…", "", () => OpenCleanup(0)); }
+            if (!InArchive) { Add("Find duplicates…", "", () => FindDuplicates(0)); Add("Clean up…", "", () => OpenCleanup(0)); Add("Disk timeline…", "", OpenTimeline); }
             Add("Rescan", "F5", () => { if (scanRoot != null) Scan(scanRoot); });
             Add("Properties", "Alt+Enter", ShowProperties);
         }

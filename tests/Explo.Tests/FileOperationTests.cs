@@ -240,9 +240,10 @@ public class FileOperationTests : IClassFixture<OpsFixture>
         using (var fs = File.Create(big)) fs.SetLength(400L << 20);   // 400 MB, sparse-ish
         var dst = D("bigdst");
         using var q = Queue();
+        // Cancelled from the first progress report (after the first 1 MB block), so always mid-copy: polling
+        // from here raced the copy under load and sometimes came after it had finished.
+        q.Changed += o => { if (o.Kind == OpKind.Copy && o.DoneBytes > 0 && o.DoneBytes < o.TotalBytes) o.Cancel(); };
         var op = q.Enqueue(OpKind.Copy, new[] { big }, dst);
-        for (int i = 0; i < 500 && op.DoneBytes == 0; i++) await Task.Delay(5);
-        op.Cancel();
         await Done(op);
         Assert.Equal(OpState.Cancelled, op.State);
         Assert.False(File.Exists(Path.Combine(dst, "big.bin")));

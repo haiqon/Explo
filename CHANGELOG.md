@@ -3,6 +3,13 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Disk timeline ("Disk timeline…" on the background): Explo keeps a small snapshot of folder sizes after
+  each scan of a root (at most hourly; Settings → General → Keep a size history) or on request ("Take
+  snapshot now"). The card charts the total over time; pick an earlier moment (click a point, or ← →) to
+  list the folders that grew or shrank since, largest change first, naming the folder that changed
+  rather than each of its parents; click one to go to it. Snapshots are compressed JSON in the state
+  folder; 400 are kept per root, the first always.
+- Tests run with their own temporary state folder, never the user's.
 - Smart cleanup ("Clean up…" on the background, "Clean up this folder…" on folders): categories of what
   can go, each saying what it is and what removing it costs: caches and junk (Thumbs.db, .DS_Store,
   __pycache__, Office lock files, temp files and crash dumps older than a week) are checked; rebuildable
