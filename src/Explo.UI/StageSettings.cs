@@ -11,6 +11,7 @@ public sealed partial class Stage
     bool settingsOpen;
     int settingsTab;
     float aboutScroll, aboutScrollTarget, aboutContentH;
+    float generalScroll, generalScrollTarget, generalContentH;
 
     public void OpenSettings(int tab) { lock (Sync) { settingsOpen = true; settingsTab = tab; } Host?.Frame(); }
 
@@ -61,7 +62,11 @@ public sealed partial class Stage
 
     void DrawGeneral(SKRect r)
     {
-        float y = r.Top + 18, x = r.Left;
+        // Wheel scrolls the page (eased), as on About.
+        if (r.Contains(ui.Mx, ui.My) && wheel != 0) { generalScrollTarget -= wheel * 60; wheel = 0; }
+        generalScrollTarget = Math.Clamp(generalScrollTarget, 0, Math.Max(0, generalContentH - r.Height));
+        generalScroll = ui.Sp("generalScroll").To(generalScrollTarget, dt);
+        float y = r.Top + 18 - generalScroll, x = r.Left, top = y;
         P.Text("General", x, y, 20, Theme.Text, true);
         y += 40;
         bool Row(string id, string title, string hint, bool value)
@@ -95,14 +100,14 @@ public sealed partial class Stage
             ("F, Home, Backspace", "fit selection, fit all, go up"), ("/ or Ctrl+F", "search"), ("Ctrl+O, F5", "open folder, rescan"),
             ("Ctrl+C / X / V, Ctrl+D", "copy / cut / paste, duplicate"), ("F2, Ctrl+Shift+N", "rename, new folder"),
             ("Del / Shift+Del, Ctrl+Z", "Recycle Bin / delete permanently, undo"), ("Ctrl / Shift+click, box drag", "select several"),
-            ("Right-click, Alt+Enter", "menu, properties"), ("Ctrl+, / F1", "settings / about"), ("F11", "full screen"),
+            ("Right-click, Alt+Enter", "menu, properties"), ("Ctrl+, / F1", "settings / about"), ("F11", "full screen"), ("1 to 8", "views: map, classic, tiles, bubbles, sunburst, flame, tree, city"),
         })
         {
-            if (y > r.Bottom - 10) break;
             P.Text(k, x, y, 12, Theme.Text);
             P.Text(d, x + 190, y, 12, Theme.Dim);
             y += 20;
         }
+        generalContentH = y - top + 10;
     }
 
     void DrawAbout(SKRect r)

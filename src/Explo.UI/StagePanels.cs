@@ -61,6 +61,7 @@ public sealed partial class Stage
         float dw = Math.Min(W - 32, 720);
         dockR = new SKRect(W / 2 - dw / 2, H - 68, W / 2 + dw / 2, H - 16);
         infoR = new SKRect(W - InfoW - 16, 76, W - 16, Math.Min(H - 84, 76 + 520));
+        LayoutViewSwitcher();
         ui.Block(headerR); ui.Block(dockR);
         if (infoOpen && ix != null) ui.Block(infoR);
         resultsR = SKRect.Empty;
@@ -75,6 +76,7 @@ public sealed partial class Stage
     void DrawPanels()
     {
         DrawHeader();
+        DrawViewSwitcher();
         if (infoOpen && ix != null) DrawInfo();
         DrawDock();
         if (resultsR.Width > 0) DrawResults();
@@ -97,7 +99,7 @@ public sealed partial class Stage
             string stat = $"{MethodName(ix.Method)} · {ix.LiveCount:N0} items · {WatchStatus()}";
             float sw = P.Measure(stat, 11.5f) + 28;
             var sr = new SKRect(W - 16 - sw, 22, W - 16, 54);
-            if (sr.Left > r.Right + 8)
+            if (sr.Left > viewsR.Right + 8)
             {
                 P.Glass(sr, 16);
                 P.Circle(sr.Left + 14, sr.MidY, 3.5f, ix.Method == ScanMethod.Mft ? Theme.Ok : Theme.Warn);

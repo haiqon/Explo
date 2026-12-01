@@ -106,7 +106,7 @@ public sealed partial class Stage : IDisposable
                     if (cts != scanCts) return;
                     // A rescan of the same root keeps what was selected, by path (ids are per index).
                     var keep = ix != null && ix.RootPath == index.RootPath ? sel.Select(i => ix.PathOf(i)).ToArray() : Array.Empty<string>();
-                    ix = index; map = new Treemap(index); search = s; scanning = false;
+                    ix = index; map = new Treemap(index); search = s; scanning = false; ResetViews();
                     sel.Clear(); selected = 0; hover = NoId; searchHits.Clear(); categories.Clear(); pendingScans.Clear();
                     foreach (var p in keep) if (index.Find(p) is uint id) { sel.Add(id); selected = id; }
                     firstFit = keep.Length == 0;
@@ -151,13 +151,18 @@ public sealed partial class Stage : IDisposable
 
             bool modal = dialogs.Count > 0 || settingsOpen;
             c.Clear(Theme.Bg);
-            DrawGrid();
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
             LayoutPanels();
-            if (!modal && menu == null) CanvasInput();
-            UpdateCamera();
-            DrawCanvas(); Mark("canvas");
+            if (view == ViewMode.Map)
+            {
+                DrawGrid();
+                if (!modal && menu == null) CanvasInput();
+                UpdateCamera();
+                DrawCanvas();
+            }
+            else ViewFrame(!modal && menu == null);
+            Mark("canvas");
             DrawDragFeedback();
             DrawPanels(); Mark("panels");
             DrawOps(); Mark("ops");
@@ -277,6 +282,7 @@ public sealed partial class Stage : IDisposable
             case Keys.Comma when ctrl: settingsOpen = true; settingsTab = 0; break;
             case Keys.F1: settingsOpen = true; settingsTab = 1; break;
             case Keys.F11: Host?.ToggleFullscreen(); break;
+            case >= Keys.D1 and <= Keys.D8 when !ctrl && !alt: SetView((ViewMode)(k - Keys.D1)); break;
             case Keys.Escape: if (query.Length > 0) SetQuery(""); else if (sel.Count > 1) Select(selected); break;
         }
     }

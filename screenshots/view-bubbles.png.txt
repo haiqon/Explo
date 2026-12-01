@@ -1,0 +1,6 @@
+root C:\Program Files\dotnet
+method Walk
+items 8057
+files 7175
+bytes 1358145299
+scan 285 ms

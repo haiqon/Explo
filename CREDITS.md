@@ -35,7 +35,15 @@ Not used: the audio engine (`Audio.cs`, `Engine.cs`, `Mixer.cs`, `Fft.cs`, `Prob
 | Flat CSR index layout | `src/Explo.StorageEngine/StorageIndex.cs` | adapted |
 | Name signature prefilter | `src/Explo.Search/NameSearch.cs` | re-implemented in C# |
 | Classic treemap view | `src/Explo.Visualization/Treemap.cs` | re-implemented (squarified) |
-| `views.cpp`, `slices.cpp`, `ltree.cpp`, `city.cpp` | Explo.Visualization | planned |
+| `views.cpp` (`Treemap::Build`, `Lay`, `Leaf`, `AddRidge`, `Hit`, `Find`), `gfx.cpp` (`psRect` cushion lighting), `model.cpp` (`Dominant`) | `src/Explo.Visualization/CushionTreemap.cs` | ported |
+| `views.cpp` (`Place`, `Intersects`, `PackSiblings`, `Enclose`, `Bubbles::Pack`, `WorldOf`) | `src/Explo.Visualization/BubblePack.cs` | ported |
+| `slices.cpp` (`SliceView::Slice`, `ZoomTo`, `ZoomAt`, `PanPx`, `Animate`, `HslColor`), `views.cpp` (`DepthColor`) | `src/Explo.Visualization/SliceGeometry.cs` | ported |
+| `ltree.cpp`, `ltree.h` (`LTree`) | `src/Explo.Visualization/LTreeLayout.cs` | ported |
+| `city.cpp`, `city.h` (`City`: build, orbit camera, picking; bombs and debris left out) | `src/Explo.Visualization/CityLayout.cs` | ported (CPU projection instead of DirectXMath) |
+| `views.cpp` (`Bubbles` camera and `Walk`), `slices.cpp` (`Frame`, `Walk`, `Hit`) | `src/Explo.UI/StageRadialViews.cs` | ported, drawn with Skia |
+| `app.cpp` (views 0 and 2), `views.cpp` (treemap) | `src/Explo.UI/StageTreemapViews.cs` | adapted |
+| `ltree.cpp`, `city.cpp` drawing data; `gfx.cpp` box and segment shading | `src/Explo.UI/StageSpatialViews.cs` | adapted (Skia lines, back-to-front triangles) |
+| `app.cpp` (`App::ViewIcon`, toolbar view buttons) | `src/Explo.UI/StageViews.cs` | ported |
 | `bench.cpp`, `demo.cpp` | benchmarks/, tests | planned |
 
 Details per file: [native/README.md](native/README.md).

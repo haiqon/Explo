@@ -8,6 +8,7 @@ using Xunit.Abstractions;
 
 namespace Explo.Tests;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class ShellInteropTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "explo-shell-" + Guid.NewGuid().ToString("N")[..8]);

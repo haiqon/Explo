@@ -130,7 +130,7 @@ public sealed class WatchTests : IDisposable
         stage.Scan(dir);
         Pump(() => stage.Ready, "scan");
         if (OperatingSystem.IsWindows()) Assert.Equal("USN journal", stage.WatchMethod);
-        log.WriteLine("watching with " + stage.WatchMethod + (factory is WindowsChangeWatcherFactory wf && wf.LastFallbackReason != null ? " (journal: " + wf.LastFallbackReason + ")" : ""));
+        log.WriteLine("watching with " + stage.WatchMethod + (OperatingSystem.IsWindows() && factory is WindowsChangeWatcherFactory wf && wf.LastFallbackReason != null ? " (journal: " + wf.LastFallbackReason + ")" : ""));
         Assert.NotNull(stage.WatchMethod);
 
         stage.SelectByName("report.txt");

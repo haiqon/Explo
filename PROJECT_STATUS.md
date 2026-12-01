@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **03, Live change watching** (02 File operations + Shell done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **04, WarpTree visualization modes** (03 Live change watching done).
 
 ## Decisions
 
@@ -30,7 +30,12 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **03, Live change watching** (0
 - Live change watching (stage 03): USN journal without elevation (verified non-elevated), file system
   events as the fallback; renames and moves keep ids, the selection follows or falls back to its
   folder, the camera stays. Verified end to end by a test that changes files behind a running Stage.
-- `tests/Explo.Tests`: 29 tests pass (storage, parity, search, stats, treemap, springs, 16 file
+- Visualization modes (stage 04): Map plus WarpTree's Classic, Tiles, Bubbles, Sunburst, Flame graph,
+  Tree and City, switched from the header or with keys 1 to 8. One index, one selection, one search
+  filter and one focus folder for all of them; each follows live changes. Algorithms are ports of
+  WarpTree's (squarified cushion treemap, front-chain circle packing, slices, L-tree, city camera and
+  picking); drawing is Skia on the CPU (the city as back-to-front triangles, up to 30,000 boxes).
+- `tests/Explo.Tests`: 47 tests pass (including 10 for the views) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -49,6 +54,10 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
 
 ## Known gaps
 
+- City: drawn back to front without a depth buffer, so a near terrace wall can cover the foot of a
+  building behind it; WarpTree's bombs are not ported.
+- Tree: boughs are drawn as round-capped lines, not WarpTree's tapered segments.
+
 - Camera position is not restored on the next start (the root is).
 - Folders with more than 400 children show the 400 largest; the rest are only in search.
 - Third-party license texts for Avalonia and SkiaSharp are not yet in `licenses/`.
@@ -62,8 +71,8 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
 
 ## Next steps
 
-1. Manual QA pass from `checklists/manual-qa.md` on the real window.
-2. WarpTree's other views (sunburst, flame, bubbles) in Explo.Visualization.
+1. Manual QA pass from `checklists/manual-qa.md` on the real window, including the views.
+2. Advanced tabs and Split View.
 3. Quick Look backends: PDF (PDFium), media, archives, as Windows backends.
 4. Release pipeline: Explo.Setup.exe, license bundle check, CI build number and commit.
 5. Linux backend: shell service, clipboard, and a native or managed scanner (trash and watcher already

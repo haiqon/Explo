@@ -3,6 +3,13 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Seven more views beside the map, ported from WarpTree and drawn in Explo's style: Classic (folder
+  list beside a cushion treemap), Tiles (cushion treemap with WarpTree's lighting, zoom transitions),
+  Bubbles (circle packing), Sunburst, Flame graph, Tree (folders as a fractal plant, files as fruit) and
+  City (3D: folders as terraces, files as buildings; orbit, pan, zoom, pivot under the cursor).
+  All share the index, selection, hover, search dimming, cut marks, drop target, context menu, drag out,
+  live updates and the folder in focus. Glass view switcher in the header; keys 1 to 8.
+- `Explo --shot --view classic|tiles|bubbles|sunburst|flame|ltree|city`.
 - File operations on a background queue: copy, move, rename, duplicate ("name - Copy"), new folder,
   new text file, Recycle Bin, permanent delete (confirmed). Progress panel with speed, time left and
   cancel; conflicts (Replace / Keep both / Skip, "for the rest"), errors (Try again / Skip / Skip all /

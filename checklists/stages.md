@@ -36,9 +36,18 @@ what changed. Destructive tests run only in temporary folders.
 - [x] Settings switch and status in the header pill
 - [x] End-to-end test: external rename, move, folder rename, create, delete behind a running Stage
 
+## 04 WarpTree visualization modes: done
+
+- [x] Algorithms ported into Explo.Visualization: cushion treemap, circle packing, slices, L-tree, city
+- [x] Classic, Tiles, Bubbles, Sunburst, Flame graph, Tree, City drawn with Skia in Explo's palette
+- [x] Shared index, selection, hover, search filter, cut marks, drop target, focus folder, live updates
+- [x] Glass view switcher (WarpTree's icons), keys 1 to 8, mode saved in the workspace
+- [x] Layout invariant tests per algorithm; click, double-click and live-update tests on a Stage
+- [x] Screenshots of every view at 100 % and 150 %
+- [ ] Hand check of orbit/pan feel in the city and the zoom transitions on a live display
+
 ## Next
 
-- [ ] WarpTree's other views (sunburst, flame, bubbles)
 - [ ] Quick Look backends (PDF, media, archives)
 - [ ] Release pipeline (installer, license bundle check, CI version stamping)
 - [ ] Linux backend (shell, clipboard, scanner)

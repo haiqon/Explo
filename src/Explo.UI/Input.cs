@@ -33,7 +33,7 @@ public enum InKind { Move, Down, Up, Wheel, Key, Text, Leave, DragOver, Drop, Dr
 public enum Keys
 {
     None, Escape, Enter, Back, Delete, Tab, Space, Left, Right, Up, Down, Home, End, PageUp, PageDown,
-    A, C, D, F, N, O, R, S, V, X, Y, Z, Comma, Slash, F1, F2, F5, F10, F11, Apps, Other,
+    A, C, D, F, N, O, R, S, V, X, Y, Z, Comma, Slash, F1, F2, F5, F10, F11, Apps, D1, D2, D3, D4, D5, D6, D7, D8, Other,
 }
 
 public struct In

@@ -27,6 +27,7 @@ static class Program
         // Headless: renders the real UI into a PNG without a window.
         //   Explo --shot out.png --root <folder> [--size 1600x1000] [--about] [--scroll px] [--select name] [--search text]
         //         [--also name,name] [--menu x,y] [--dialog rename|delete|properties|conflict|duplicate] [--scale 2]
+        //         [--view map|classic|tiles|bubbles|sunburst|flame|ltree|city] [--move]
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
 
@@ -94,6 +95,11 @@ static class Shot
         if (!stage.Ready) { File.WriteAllText(outPath + ".txt", "scan did not finish"); return 1; }
 
         if (Arg("--select", "") is { Length: > 0 } sel) stage.SelectByName(sel);
+        if (Arg("--view", "") is { Length: > 0 } vw)
+        {
+            if (!Enum.TryParse<ViewMode>(vw, true, out var vm)) { Console.Error.WriteLine("unknown view: " + vw); return 2; }
+            stage.SetViewForShot(vm);
+        }
         if (Arg("--search", "") is { Length: > 0 } q) stage.TypeForShot(q);
         if (args.Contains("--about")) stage.OpenSettings(1);
         if (args.Contains("--general")) stage.OpenSettings(0);

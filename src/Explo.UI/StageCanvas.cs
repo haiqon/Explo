@@ -104,7 +104,7 @@ public sealed partial class Stage
     // Area of the window not covered by the glass panels.
     SKRect ViewArea => new(16, 76, W - (infoOpen ? InfoW + 32 : 16), H - 84);
 
-    void FitTo(uint id, bool animate)
+    void MapFitTo(uint id, bool animate)
     {
         var b = BoxOf(id);
         var v = ViewArea;
