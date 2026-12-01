@@ -22,10 +22,10 @@ public sealed partial class Stage
     double anchorX, anchorY; float anchorSx, anchorSy;
     bool fly; double flyX, flyY; float velX, velY;
 
-    enum Mode { None, Press, Pan }
+    enum Mode { None, Press, Pan, Marquee }
     Mode mode; int panButton; float downX, downY, panX, panY;
 
-    uint hover = NoId, selected = 0, hoverDraw, pressedOn = NoId;
+    uint hover = NoId, hoverDraw, hoverDirDraw = NoId, pressedOn = NoId;
     int cardsDrawn;
     readonly Spring hoverFade = new(0, 600, 1);
 
@@ -118,9 +118,14 @@ public sealed partial class Stage
 
     // ---------- input ----------
 
+    /// <summary>
+    /// Pointer on the map (Chop's canvas rules): left-drag on an item drags it (move/copy, also out of the
+    /// window), left-drag on the root's open space draws a selection box, right/middle-drag (or Alt+left) pans,
+    /// a right click without moving opens the menu.
+    /// </summary>
     void CanvasInput()
     {
-        bool overUi = ui.PointerOverUi || settingsOpen;
+        bool overUi = ui.PointerOverUi;
         if (wheel != 0 && !overUi) { Zoom(wheel, mx, my); }
 
         switch (mode)
@@ -129,46 +134,78 @@ public sealed partial class Stage
                 if (overUi) break;
                 if (ui.Pressed)
                 {
-                    mode = Mode.Press; panButton = 0; downX = panX = mx; downY = panY = my; velX = velY = 0; fly = false;
+                    downX = panX = mx; downY = panY = my; velX = velY = 0; fly = false;
                     pressedOn = hover;
                     if (searchFocus && query.Length == 0) searchFocus = false;
+                    if (alt) { mode = Mode.Pan; panButton = 0; }
+                    else mode = Mode.Press;
                 }
                 else if (rPressed || mPressed)
                 {
                     mode = Mode.Pan; panButton = rPressed ? 1 : 2; panX = downX = mx; panY = downY = my; velX = velY = 0; fly = false;
+                    rMoved = false; pressedOn = hover;
                 }
                 break;
             case Mode.Press:
-                if (Math.Abs(mx - downX) + Math.Abs(my - downY) > 5) { mode = Mode.Pan; }
+                if (Math.Abs(mx - downX) + Math.Abs(my - downY) > 6)
+                {
+                    if (ix != null && pressedOn != NoId && pressedOn != 0)
+                    {
+                        if (!sel.Contains(pressedOn)) Select(pressedOn);
+                        mode = Mode.None;
+                        Host?.StartDrag(SelectedPaths());
+                    }
+                    else { mode = Mode.Marquee; marqueeBase = ctrl ? new HashSet<uint>(sel) : new HashSet<uint>(); }
+                }
                 else if (ui.Released)
                 {
                     mode = Mode.None;
                     if (pressedOn != NoId && ix != null)
                     {
                         if (clicks >= 2) Activate(pressedOn);
-                        else { selected = pressedOn; previewFor = NoId; }
+                        else Click(pressedOn);
                     }
+                }
+                break;
+            case Mode.Marquee:
+                {
+                    var r = new SKRect(Math.Min(downX, mx), Math.Min(downY, my), Math.Max(downX, mx), Math.Max(downY, my));
+                    var next = new HashSet<uint>(marqueeBase);
+                    foreach (var (id, s) in drawn) if (id != 0 && r.Contains(s)) next.Add(id);
+                    sel.Clear(); foreach (var i in next) sel.Add(i);
+                    if (sel.Count > 0 && !sel.Contains(selected)) { selected = sel.First(); previewFor = NoId; }
+                    if (!lmb) { mode = Mode.None; if (sel.Count == 0) Select(0); }
                 }
                 break;
             case Mode.Pan:
                 {
                     float dx = mx - panX, dy = my - panY;
+                    if (Math.Abs(mx - downX) + Math.Abs(my - downY) > 4) rMoved = true;
                     camX -= dx / z; camY -= dy / z;
                     if (dt > 0) { velX = velX * 0.7f + dx / dt * 0.3f; velY = velY * 0.7f + dy / dt * 0.3f; }
                     panX = mx; panY = my;
                     bool up = panButton == 0 ? !lmb : panButton == 1 ? rReleased : mReleased;
-                    if (up) mode = Mode.None;
-                    ui.Cursor = 3;
+                    if (up)
+                    {
+                        mode = Mode.None;
+                        if (panButton == 1 && !rMoved) { velX = velY = 0; OpenMenuAt(mx, my, pressedOn); }
+                    }
+                    else if (rMoved) ui.Cursor = 3;
                 }
                 break;
         }
     }
 
+    bool rMoved;
+    HashSet<uint> marqueeBase = new();
+    /// <summary>Cards drawn last frame with their screen rects (for the selection box).</summary>
+    readonly List<(uint id, SKRect r)> drawn = new();
+
     /// <summary>Double-click / Enter: fly into a folder, open a file.</summary>
     void Activate(uint id)
     {
         if (ix == null) return;
-        selected = id; previewFor = NoId;
+        Select(id);
         if (ix.IsDir(id)) FitTo(id, true);
         else shell.Open(ix.PathOf(id));
     }
@@ -176,7 +213,7 @@ public sealed partial class Stage
     void Reveal(uint id)
     {
         if (ix == null) return;
-        selected = id; previewFor = NoId;
+        Select(id);
         FitTo(ix.IsDir(id) || id == 0 ? id : ix.Parent[id], true);
     }
 
@@ -205,9 +242,12 @@ public sealed partial class Stage
             DrawEmpty();
             return;
         }
-        hoverDraw = NoId; cardsDrawn = 0;
+        hoverDraw = NoId; hoverDirDraw = NoId; cardsDrawn = 0;
+        drawn.Clear();
         DrawNode(0, World, 0);
-        if (mode == Mode.None) hover = ui.PointerOverUi || settingsOpen ? NoId : hoverDraw;
+        bool blocked = ui.PointerOverUi || !ui.Enabled;
+        if (mode == Mode.None) hover = blocked ? NoId : hoverDraw;
+        if (dragOver) { dropTarget = hoverDirDraw; DropTargetPath = dropTarget != NoId ? ix.PathOf(dropTarget) : null; }
     }
 
     void DrawNode(uint id, Box b, int depth)
@@ -219,12 +259,14 @@ public sealed partial class Stage
         var ix = this.ix!;
         bool dir = ix.IsDir(id);
         bool under = s.Contains(mx, my);
-        if (under) hoverDraw = id;
+        if (under) { hoverDraw = id; if (ix.IsDir(id)) hoverDirDraw = id; }
+        drawn.Add((id, s));
 
         float m = Math.Min(s.Width, s.Height);
         float rad = Math.Clamp(m * 0.05f, 0, 12);
-        bool isHover = id == hover, isSel = id == selected, isHit = searchHits.Contains(id);
-        bool dimmed = searchHits.Count > 0 && !isHit && !dir;
+        bool isHover = id == hover, isSel = sel.Contains(id), isHit = searchHits.Contains(id);
+        bool isDrop = dragOver && id == dropTarget;
+        bool dimmed = searchHits.Count > 0 && !isHit && !dir || cutIds.Contains(id);
 
         SKColor fill;
         if (dir) fill = Theme.Mix(Theme.Card, new SKColor(36, 40, 50), Math.Min(1, depth * 0.12f));
@@ -235,11 +277,12 @@ public sealed partial class Stage
         }
         if (dimmed) fill = fill.A(0.35f);
         if (isHover) fill = Theme.Mix(fill, SKColors.White, 0.07f);
+        if (isDrop) fill = Theme.Mix(fill, Theme.Ok, 0.18f);
 
         if (dir && depth <= 1 && m > 60) P.Glow(s, rad, 22, 6, new SKColor(0, 0, 0, 90));
         P.Fill(s, rad, fill);
-        if (m > 6) P.Stroke(s, rad, isSel ? Theme.Accent : isHit ? Theme.Warn : new SKColor(255, 255, 255, (byte)(dir ? 22 : 14)), isSel || isHit ? 2 : 1);
-        if (isSel && m > 20) P.Glow(s, rad, 14, 0, Theme.Accent.A(0.35f));
+        if (m > 6) P.Stroke(s, rad, isDrop ? Theme.Ok : isSel ? Theme.Accent : isHit ? Theme.Warn : new SKColor(255, 255, 255, (byte)(dir ? 22 : 14)), isSel || isHit || isDrop ? 2 : 1);
+        if ((isSel || isDrop) && m > 20) P.Glow(s, rad, 14, 0, (isDrop ? Theme.Ok : Theme.Accent).A(0.35f));
 
         if (dir)
         {

@@ -1,0 +1,171 @@
+// Explo, MIT License. See LICENSE.
+// The menu is drawn as Chop's glass panels (https://github.com/whostea/chop, StageDraw.cs Glass) with
+//   spring-eased hover. Copyright (c) 2026 whostea, MIT License.
+
+using Explo.Rendering;
+using SkiaSharp;
+
+namespace Explo.UI;
+
+/// <summary>Explo's own context menu, with "More options" opening the system's menu where the platform has one.</summary>
+public sealed partial class Stage
+{
+    sealed class MenuItem
+    {
+        public string Label = "";
+        public string Shortcut = "";
+        public Action? Run;
+        public bool Enabled = true, Danger, Separator;
+        public static MenuItem Line => new() { Separator = true };
+    }
+
+    sealed class MenuState
+    {
+        public List<MenuItem> Items = new();
+        public float X, Y;
+        public SKRect R;
+        public int Keyboard = -1;
+        public bool Background;
+        public uint Target;
+    }
+
+    MenuState? menu;
+    const float MenuRow = 30, MenuSep = 9, MenuW = 250;
+
+    void OpenMenuForSelection()
+    {
+        if (ix == null) return;
+        var b = drawn.FirstOrDefault(d => d.id == selected).r;
+        if (b.IsEmpty) b = new SKRect(W / 2, H / 2, W / 2, H / 2);
+        OpenMenuAt(Math.Clamp(b.MidX, 0, W), Math.Clamp(b.MidY, 0, H), selected);
+    }
+
+    void OpenMenuAt(float x, float y, uint target)
+    {
+        if (ix == null) return;
+        if (target == NoId || !ix.IsAlive(target)) target = 0;
+        if (!sel.Contains(target)) Select(target);
+        var m = new MenuState { X = x, Y = y, Target = target, Background = target == 0 && sel.Count == 1 };
+        var items = SelectedItems();
+        bool one = items.Length == 1, dir = one && ix.IsDir(items[0]), any = items.Length > 0;
+        var L = m.Items;
+        void Add(string label, string shortcut, Action run, bool enabled = true, bool danger = false) =>
+            L.Add(new MenuItem { Label = label, Shortcut = shortcut, Run = run, Enabled = enabled, Danger = danger });
+
+        if (m.Background)
+        {
+            Add("New folder", "Ctrl+Shift+N", () => NewItem(folder: true));
+            Add("New text file", "", () => NewItem(folder: false));
+            Add("Paste", "Ctrl+V", Paste, CanPaste);
+            L.Add(MenuItem.Line);
+            Add("Open in file manager", "", () => shell.Open(ix.RootPath));
+            Add("Copy path", "Ctrl+Shift+C", CopyPaths);
+            Add("Rescan", "F5", () => { if (scanRoot != null) Scan(scanRoot); });
+            Add("Properties", "Alt+Enter", ShowProperties);
+        }
+        else
+        {
+            Add(dir ? "Open (fly in)" : "Open", "Enter", OpenSelection);
+            if (one && !dir && shell.CanOpenWith) Add("Open with…", "", OpenWith);
+            Add("Show in folder", "", () => shell.Reveal(ix.PathOf(selected)), one);
+            L.Add(MenuItem.Line);
+            Add("Cut", "Ctrl+X", () => ToClipboard(cut: true), any);
+            Add("Copy", "Ctrl+C", () => ToClipboard(cut: false), any);
+            Add(dir ? "Paste into folder" : "Paste", "Ctrl+V", Paste, CanPaste);
+            Add("Duplicate", "Ctrl+D", Duplicate, any);
+            Add("Rename", "F2", BeginRename, one);
+            if (dir)
+            {
+                L.Add(MenuItem.Line);
+                Add("New folder inside", "Ctrl+Shift+N", () => NewItem(folder: true));
+                Add("New text file inside", "", () => NewItem(folder: false));
+            }
+            L.Add(MenuItem.Line);
+            if (Ops.Trash != null) Add($"Move to {Ops.Trash.DisplayName}", "Del", TrashSelection, any);
+            Add("Delete permanently…", "Shift+Del", () => AskDeletePermanently(), any, danger: true);
+            L.Add(MenuItem.Line);
+            Add(items.Length > 1 ? "Copy paths" : "Copy path", "Ctrl+Shift+C", CopyPaths, any);
+            Add("Properties", "Alt+Enter", ShowProperties);
+        }
+        if (shell.CanShowContextMenu)
+        {
+            L.Add(MenuItem.Line);
+            bool bg = m.Background;
+            var paths = bg ? new[] { ix.RootPath } : SelectedPaths();
+            float mx0 = x, my0 = y;
+            Add("More options (Windows)…", "", () => Host?.ShowSystemMenu(paths, bg, mx0, my0, shift, verb => Later(() =>
+            {
+                if (verb == "delete") TrashSelection();
+                else if (verb == "rename") BeginRename();
+            })), paths.Length > 0);
+        }
+        menu = m;
+    }
+
+    float MenuHeight(MenuState m) => m.Items.Sum(i => i.Separator ? MenuSep : MenuRow) + 12;
+
+    void DrawMenu()
+    {
+        if (menu == null) return;
+        var m = menu;
+        float h = MenuHeight(m);
+        float x = Math.Min(m.X, W - MenuW - 8), y = m.Y + h > H - 8 ? Math.Max(8, m.Y - h) : m.Y;
+        m.R = new SKRect(x, y, x + MenuW, y + h);
+        float o = ui.Sp("menuOpen", 0, 700, 0.85f).To(1, dt);
+        ui.PointerOverUi = true;
+
+        // A click outside closes it (and does nothing else).
+        if ((ui.Pressed || ui.RPressed) && !m.R.Contains(ui.Mx, ui.My)) { menu = null; ui.Sp("menuOpen").Snap(0); ui.Pressed = ui.RPressed = false; return; }
+
+        P.C.Save();
+        P.C.Translate(0, (1 - o) * -6);
+        P.Glass(m.R, 14, Math.Clamp(o, 0, 1));
+        float ry = m.R.Top + 6;
+        for (int i = 0; i < m.Items.Count; i++)
+        {
+            var it = m.Items[i];
+            if (it.Separator) { P.Line(m.R.Left + 12, ry + MenuSep / 2, m.R.Right - 12, ry + MenuSep / 2, Theme.Line.A(0.8f)); ry += MenuSep; continue; }
+            var row = new SKRect(m.R.Left + 6, ry, m.R.Right - 6, ry + MenuRow);
+            bool hot = it.Enabled && (ui.Hot(row) || m.Keyboard == i);
+            if (ui.Hot(row)) { m.Keyboard = -1; if (it.Enabled) ui.Cursor = 1; }
+            float hv = ui.Sp("mi" + i, 0, 600, 1).To(hot ? 1 : 0, dt);
+            if (hv > 0.01f) P.Fill(row, 8, (it.Danger ? new SKColor(255, 90, 90) : Theme.Accent).A(0.2f * hv));
+            var tc = !it.Enabled ? Theme.Dim.A(0.5f) : it.Danger ? new SKColor(255, 130, 130) : Theme.Text;
+            P.Text(it.Label, row.Left + 12, row.MidY, 12.5f, tc);
+            if (it.Shortcut.Length > 0) P.Text(it.Shortcut, row.Right - 10, row.MidY, 11, Theme.Dim.A(it.Enabled ? 0.9f : 0.4f), false, 1);
+            if (it.Enabled && ui.Hot(row) && ui.Pressed) ui.Active = "menu" + i;
+            if (ui.Active == "menu" + i && ui.Released && ui.Hot(row)) { Run(it); P.C.Restore(); return; }
+            ry += MenuRow;
+        }
+        P.C.Restore();
+    }
+
+    void Run(MenuItem it)
+    {
+        menu = null;
+        ui.Sp("menuOpen").Snap(0);
+        it.Run?.Invoke();
+    }
+
+    void MenuKey(Keys k)
+    {
+        var m = menu!;
+        int n = m.Items.Count;
+        int Step(int from, int d)
+        {
+            for (int i = 1; i <= n; i++)
+            {
+                int j = ((from + d * i) % n + n) % n;
+                if (!m.Items[j].Separator && m.Items[j].Enabled) return j;
+            }
+            return -1;
+        }
+        switch (k)
+        {
+            case Keys.Escape: menu = null; ui.Sp("menuOpen").Snap(0); break;
+            case Keys.Down: m.Keyboard = Step(m.Keyboard < 0 ? -1 : m.Keyboard, 1); break;
+            case Keys.Up: m.Keyboard = Step(m.Keyboard < 0 ? n : m.Keyboard, -1); break;
+            case Keys.Enter: if (m.Keyboard >= 0) Run(m.Items[m.Keyboard]); break;
+        }
+    }
+}

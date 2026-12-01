@@ -6,6 +6,7 @@
 
 using System.Diagnostics;
 using Explo.Animation;
+using Explo.FileSystem;
 using Explo.Indexer;
 using Explo.Preview;
 using Explo.Rendering;
@@ -20,8 +21,9 @@ namespace Explo.UI;
 
 /// <summary>
 /// The whole Explo window, drawn with Skia: a zoomable map where every folder is a card holding its
-/// children (laid out as a treemap by size), plus glass panels on top. Input arrives as queued events and
-/// is consumed once per frame on the render thread, so all state lives on one thread.
+/// children (laid out as a treemap by size), plus glass panels, menus and dialogs on top. Input arrives as
+/// queued events and is consumed once per frame on the render thread, so all state lives on one thread;
+/// background work (scans, searches, file operations) hands results back through <see cref="Later"/>.
 /// </summary>
 public sealed partial class Stage
 {
@@ -39,12 +41,17 @@ public sealed partial class Stage
 
     readonly IndexService indexer;
     readonly IShellService shell;
+    readonly IFileClipboard clipboard;
     readonly PreviewService previews = new();
+    public readonly FileOperationQueue Ops;
     public readonly WorkspaceState State;
 
-    public Stage(IndexService indexer, IShellService shell, WorkspaceState state)
+    public Stage(IndexService indexer, IShellService shell, WorkspaceState state, IFileClipboard? clipboard = null, ITrash? trash = null)
     {
         this.indexer = indexer; this.shell = shell; State = state;
+        this.clipboard = clipboard ?? new InProcessClipboard();
+        Ops = new FileOperationQueue(trash, this);
+        Ops.Changed += op => Later(() => OnOpChanged(op));
     }
 
     // ---------- threading ----------
@@ -82,19 +89,23 @@ public sealed partial class Stage
         var cts = scanCts = new CancellationTokenSource();
         scanRoot = root; scanning = true; scanError = null; scanItems = 0;
         State.Root = root;
-        var progressSync = new SyncProgress(n => { Interlocked.Exchange(ref scanItems, n); Host?.Frame(); });
+        var progress = new SyncProgress(n => { Interlocked.Exchange(ref scanItems, n); Host?.Frame(); });
         Task.Run(async () =>
         {
             try
             {
-                var index = await indexer.ScanAsync(root, progressSync, cts.Token, State.PreferNativeEngine);
+                var index = await indexer.ScanAsync(root, progress, cts.Token, State.PreferNativeEngine);
                 var s = new NameSearch(index);
                 Later(() =>
                 {
                     if (cts != scanCts) return;
+                    // A rescan of the same root keeps what was selected, by path (ids are per index).
+                    var keep = ix != null && ix.RootPath == index.RootPath ? sel.Select(i => ix.PathOf(i)).ToArray() : Array.Empty<string>();
                     ix = index; map = new Treemap(index); search = s; scanning = false;
-                    selected = 0; hover = NoId; searchHits.Clear(); categories.Clear();
-                    firstFit = true;
+                    sel.Clear(); selected = 0; hover = NoId; searchHits.Clear(); categories.Clear(); pendingScans.Clear();
+                    foreach (var p in keep) if (index.Find(p) is uint id) { sel.Add(id); selected = id; }
+                    firstFit = keep.Length == 0;
+                    OnIndexReplaced();
                     Toast($"{index.Count:N0} items in {index.Elapsed.TotalSeconds:0.00} s ({MethodName(index.Method)})");
                 });
             }
@@ -130,21 +141,32 @@ public sealed partial class Stage
             RunLater();
             PumpInput();
             if (firstFit && W > 0) { FitTo(0, animate: false); firstFit = false; }
+            WatchTick();
 
+            bool modal = dialogs.Count > 0 || settingsOpen;
             c.Clear(Theme.Bg);
             DrawGrid();
-            // Panels are laid out before the canvas takes the pointer, so a click on glass never reaches a card.
+            // Everything below a dialog or the settings is drawn, but does not react.
+            ui.Enabled = !modal && menu == null;
             LayoutPanels();
-            CanvasInput();
+            if (!modal && menu == null) CanvasInput();
             UpdateCamera();
             DrawCanvas();
+            DrawDragFeedback();
             DrawPanels();
+            DrawOps();
+            ui.Enabled = !modal;
+            DrawMenu();
+            ui.Enabled = dialogs.Count == 0;
             DrawSettings();
+            ui.Enabled = true;
+            DrawDialogs();
             DrawToasts();
             ui.EndFrame();
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
-            return Anim.Busy || scanning || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy;
+            return Anim.Busy || scanning || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
+                || OpsActive || dialogs.Count > 0 || menu != null || dragOver;
         }
     }
 
@@ -188,6 +210,9 @@ public sealed partial class Stage
                     case InKind.Wheel: mx = e.X; my = e.Y; wheel += e.DY; break;
                     case InKind.Key: OnKey(e.Key); break;
                     case InKind.Text: TypeText(e.Text); break;
+                    case InKind.DragOver: mx = e.X; my = e.Y; OnDragOver(e); break;
+                    case InKind.Drop: mx = e.X; my = e.Y; OnDrop(e); break;
+                    case InKind.DragLeave: dragOver = false; dropTarget = NoId; DropTargetPath = null; break;
                 }
             }
         }
@@ -196,6 +221,8 @@ public sealed partial class Stage
 
     void OnKey(Keys k)
     {
+        if (dialogs.Count > 0) { DialogKey(k); return; }
+        if (menu != null) { MenuKey(k); return; }
         if (settingsOpen)
         {
             if (k == Keys.Escape) settingsOpen = false;
@@ -213,27 +240,29 @@ public sealed partial class Stage
                 default: if (!ctrl && k is not (Keys.F5 or Keys.F11)) return; break;
             }
         }
+        if (FileKey(k)) return;
         switch (k)
         {
             case Keys.F when ctrl: searchFocus = true; break;
             case Keys.Slash: searchFocus = true; break;
             case Keys.F: if (ix != null) FitTo(selected, true); break;
-            case Keys.Home: if (ix != null) { selected = 0; FitTo(0, true); } break;
-            case Keys.Back: if (ix != null && selected != 0) { selected = ix.Parent[selected]; FitTo(selected, true); } break;
-            case Keys.Enter: if (ix != null) Activate(selected); break;
+            case Keys.Home: if (ix != null) { Select(0); FitTo(0, true); } break;
+            case Keys.Back: if (ix != null && selected != 0) { Select(ix.Parent[selected]); FitTo(selected, true); } break;
             case Keys.O when ctrl: PickRoot(); break;
             case Keys.F5: if (scanRoot != null) Scan(scanRoot); break;
             case Keys.Comma when ctrl: settingsOpen = true; settingsTab = 0; break;
             case Keys.F1: settingsOpen = true; settingsTab = 1; break;
             case Keys.F11: Host?.ToggleFullscreen(); break;
-            case Keys.Escape: if (query.Length > 0) SetQuery(""); break;
+            case Keys.Escape: if (query.Length > 0) SetQuery(""); else if (sel.Count > 1) Select(selected); break;
         }
     }
 
     void TypeText(string? s)
     {
+        if (string.IsNullOrEmpty(s)) return;
+        if (dialogs.Count > 0) { DialogText(s); return; }
         // Letters are shortcuts on the map; they become text only once the search box has focus (/, Ctrl+F or a click).
-        if (string.IsNullOrEmpty(s) || settingsOpen || !searchFocus) return;
+        if (settingsOpen || menu != null || !searchFocus) return;
         if (query.Length == 0 && s == "/") return; // the key that opened the box
         var clean = new string(s.Where(ch => !char.IsControl(ch)).ToArray());
         if (clean.Length > 0) SetQuery(query + clean);
@@ -247,15 +276,38 @@ public sealed partial class Stage
     {
         if (ix == null) return;
         for (uint i = 0; i < ix.Count; i++)
-            if (string.Equals(ix.Name[i], name, StringComparison.OrdinalIgnoreCase)) { Reveal(i); selected = i; return; }
+            if (ix.IsAlive(i) && string.Equals(ix.Name[i], name, StringComparison.OrdinalIgnoreCase)) { Reveal(i); return; }
+    });
+
+    public void SelectAlsoForShot(string name) => Later(() =>
+    {
+        if (ix == null) return;
+        for (uint i = 0; i < ix.Count; i++)
+            if (ix.IsAlive(i) && string.Equals(ix.Name[i], name, StringComparison.OrdinalIgnoreCase)) { sel.Add(i); return; }
     });
 
     public void TypeForShot(string text) => Later(() => { searchFocus = true; SetQuery(text); });
 
     public void ScrollAboutForShot(float px) => Later(() => aboutScrollTarget = px);
 
+    public void MenuForShot(float x, float y) => Later(() => OpenMenuAt(x, y, hover != NoId ? hover : selected));
+
     // ---------- toasts ----------
 
-    readonly List<(string text, float t)> toasts = new();
-    public void Toast(string s) { toasts.Add((s, 0)); if (toasts.Count > 4) toasts.RemoveAt(0); }
+    sealed class ToastItem
+    {
+        public string Text = "";
+        public float T;
+        public string? ActionLabel;
+        public Action? Action;
+        public SKRect R;
+    }
+
+    readonly List<ToastItem> toasts = new();
+
+    public void Toast(string s, string? actionLabel = null, Action? action = null)
+    {
+        toasts.Add(new ToastItem { Text = s, ActionLabel = actionLabel, Action = action });
+        if (toasts.Count > 4) toasts.RemoveAt(0);
+    }
 }

@@ -59,10 +59,12 @@ public sealed unsafe class NativeScanBackend : IScanBackend
                 }
             }
             if (n > 0) name[0] = root;
-            return new StorageIndex
+            string note;
+            fixed (char* nb = buf) { int len = explo_note(ix, nb, buf.Length); note = new string(buf, 0, Math.Min(len, buf.Length - 1)); }
+            return new StorageIndex(root, (ScanMethod)explo_method(ix), parent, first, kids, flags, size, name)
             {
-                RootPath = root, Method = (ScanMethod)explo_method(ix), Elapsed = sw.Elapsed,
-                Parent = parent, FirstChild = first, ChildCount = kids, Flags = flags, Size = size, Name = name,
+                Elapsed = sw.Elapsed,
+                Note = note.Length > 0 ? note : null,
             };
         }
         finally { explo_free(ix); }
@@ -97,6 +99,7 @@ public sealed unsafe class NativeScanBackend : IScanBackend
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern void explo_free(IntPtr ix);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern int explo_method(IntPtr ix);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern uint explo_count(IntPtr ix);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern int explo_note(IntPtr ix, char* buf, int cap);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern int explo_node(IntPtr ix, uint id, NodeInfo* info);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] static extern int explo_name(IntPtr ix, uint id, char* buf, int cap);
 }

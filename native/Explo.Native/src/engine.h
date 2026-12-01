@@ -9,7 +9,7 @@
 
 namespace explo {
 
-std::shared_ptr<VolScan> ScanTarget(const std::wstring& target, bool forceWalk, ScanProgress* prog, std::wstring* note, unsigned threads = 0);
+std::shared_ptr<VolScan> ScanTarget(const std::wstring& target, bool forceWalk, ScanProgress* prog, std::wstring* note, unsigned threads = 0, bool mftOnly = false);
 
 struct SearchQuery {
     std::vector<std::wstring> terms;  // folded

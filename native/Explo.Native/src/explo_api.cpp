@@ -24,6 +24,7 @@ struct ExploIndex {
     // children of every node are the contiguous ids [first, first + count). Model::kids is unused.
     std::unique_ptr<Model> m;
     int32_t method = EXPLO_METHOD_NONE;
+    std::wstring note;             // why the MFT path was not used, empty if it was
     // Search state, built on the first search (upstream: App::allFiles / App::allMask).
     std::mutex searchMu;
     bool searchReady = false;
@@ -108,6 +109,8 @@ int32_t CopyOut(const std::wstring_view& s, wchar_t* buf, int32_t cap) {
     return (int32_t)std::min<size_t>(s.size(), INT32_MAX);
 }
 
+thread_local std::wstring g_lastNote;  // note of the last explo_scan on this thread
+
 bool ValidId(const ExploIndex* ix, uint32_t id) { return ix && ix->m && id < ix->m->n.size(); }
 
 }  // namespace
@@ -120,7 +123,7 @@ EXPLO_API ExploIndex* explo_scan(const wchar_t* root, int32_t flags, explo_progr
     int32_t dummy = 0;
     if (!error) error = &dummy;
     *error = 0;
-    if (!root || !root[0] || (flags != EXPLO_SCAN_AUTO && flags != EXPLO_SCAN_WALK_ONLY)) { *error = ERROR_INVALID_PARAMETER; return nullptr; }
+    if (!root || !root[0] || (flags != EXPLO_SCAN_AUTO && flags != EXPLO_SCAN_WALK_ONLY && flags != EXPLO_SCAN_MFT_ONLY)) { *error = ERROR_INVALID_PARAMETER; return nullptr; }
     try {
         std::wstring target = root;
         // "X:" means the drive root, as in WarpTree's ScanTarget; anything else is made absolute.
@@ -143,7 +146,8 @@ EXPLO_API ExploIndex* explo_scan(const wchar_t* root, int32_t flags, explo_progr
         prog.cb = progress;
         prog.user = user;
         std::wstring note;
-        auto scan = ScanTarget(target, flags == EXPLO_SCAN_WALK_ONLY, &prog, &note);
+        auto scan = ScanTarget(target, flags == EXPLO_SCAN_WALK_ONLY, &prog, &note, 0, flags == EXPLO_SCAN_MFT_ONLY);
+        g_lastNote = note;
         if (prog.Cancelled()) { *error = ERROR_CANCELLED; return nullptr; }
         if (!scan) { *error = EXPLO_E_SCAN_FAILED; return nullptr; }
         int32_t method = scan->mft ? EXPLO_METHOD_MFT : EXPLO_METHOD_WALK;
@@ -157,6 +161,7 @@ EXPLO_API ExploIndex* explo_scan(const wchar_t* root, int32_t flags, explo_progr
         auto* ix = new ExploIndex();
         ix->m = std::move(flat);
         ix->method = method;
+        ix->note = std::move(note);
         return ix;
     } catch (const std::bad_alloc&) {
         *error = ERROR_NOT_ENOUGH_MEMORY;
@@ -169,6 +174,10 @@ EXPLO_API ExploIndex* explo_scan(const wchar_t* root, int32_t flags, explo_progr
 EXPLO_API void explo_free(ExploIndex* ix) { delete ix; }
 
 EXPLO_API int32_t explo_method(const ExploIndex* ix) { return ix ? ix->method : EXPLO_METHOD_NONE; }
+
+EXPLO_API int32_t explo_last_note(wchar_t* buf, int32_t cap) { return CopyOut(g_lastNote, buf, cap); }
+
+EXPLO_API int32_t explo_note(const ExploIndex* ix, wchar_t* buf, int32_t cap) { return ix ? CopyOut(ix->note, buf, cap) : CopyOut(L"", buf, cap); }
 
 EXPLO_API uint32_t explo_count(const ExploIndex* ix) { return ix && ix->m ? (uint32_t)ix->m->n.size() : 0; }
 

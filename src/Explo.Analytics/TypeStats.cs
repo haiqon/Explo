@@ -32,6 +32,8 @@ public static class TypeStats
     public static IReadOnlyList<TypeStat> ByExtension(StorageIndex ix, uint root = 0)
     {
         var map = new Dictionary<string, (int n, ulong b)>(StringComparer.OrdinalIgnoreCase);
+        using var _ = ix.ReadLock();
+        if (!ix.IsAlive(root)) return Array.Empty<TypeStat>();
         var stack = new Stack<uint>(); stack.Push(root);
         while (stack.Count > 0)
         {

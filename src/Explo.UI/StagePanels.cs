@@ -116,7 +116,7 @@ public sealed partial class Stage
         if (ui.Button("open", Btn(96), "Open folder")) PickRoot();
         if (ui.Button("rescan", Btn(72), "Rescan", enabled: scanRoot != null && !scanning) && scanRoot != null) Scan(scanRoot);
         if (ui.Button("fit", Btn(52), "Fit", enabled: ix != null)) FitTo(selected, true);
-        if (ui.Button("up", Btn(44), "Up", enabled: ix != null && selected != 0) && ix != null) { selected = ix.Parent[selected]; FitTo(selected, true); }
+        if (ui.Button("up", Btn(44), "Up", enabled: ix != null && selected != 0) && ix != null) { Select(ix.Parent[selected]); FitTo(selected, true); }
 
         float settingsW = 92, infoW = 58;
         var sr = new SKRect(x, y0, r.Right - 10 - settingsW - infoW - 16, y1);
@@ -202,7 +202,7 @@ public sealed partial class Stage
             P.Text($"{share:P1} of {P.Fit(ix.Name[0], 140, 11.5f)}", x, y, 11.5f, Theme.Dim);
             y += 18;
         }
-        if (dir) { P.Text($"{ix.ChildCount[id]:N0} items inside", x, y, 11.5f, Theme.Dim); y += 18; }
+        if (dir) { P.Text($"{ix.ChildCount(id):N0} items inside", x, y, 11.5f, Theme.Dim); y += 18; }
         y += 8;
 
         if (dir) DrawCategories(id, x, ref y, w, r.Bottom - 70);
@@ -311,20 +311,38 @@ public sealed partial class Stage
     {
         for (int i = toasts.Count - 1; i >= 0; i--)
         {
-            var (s, t) = toasts[i];
-            t += dt;
-            if (t > 4) { toasts.RemoveAt(i); continue; }
-            toasts[i] = (s, t);
+            var t = toasts[i];
+            // A toast with an action (Undo) stays longer, and does not fade while the pointer is on it.
+            float life = t.Action != null ? 8 : 4;
+            if (!(t.Action != null && t.R.Contains(ui.Mx, ui.My))) t.T += dt;
+            if (t.T > life) toasts.RemoveAt(i);
         }
         float y = dockR.Top - 16;
         if (resultsR.Width > 0) y = resultsR.Top - 10;
-        foreach (var (s, t) in toasts.AsEnumerable().Reverse())
+        if (opsR.Width > 0) y = Math.Min(y, H - 84 - 4);
+        for (int i = toasts.Count - 1; i >= 0; i--)
         {
-            float a = Math.Clamp(Math.Min(t * 5, (4 - t) * 2), 0, 1);
-            float tw = P.Measure(s, 12) + 32;
+            var t = toasts[i];
+            float life = t.Action != null ? 8 : 4;
+            float a = Math.Clamp(Math.Min(t.T * 5, (life - t.T) * 2), 0, 1);
+            string s = P.Fit(t.Text, Math.Min(640, W - 80), 12);
+            float bw = t.ActionLabel != null ? P.Measure(t.ActionLabel, 12, true) + 24 : 0;
+            float tw = P.Measure(s, 12) + 32 + (bw > 0 ? bw + 10 : 0);
             var r = new SKRect(W / 2 - tw / 2, y - 34 + (1 - a) * 8, W / 2 + tw / 2, y + (1 - a) * 8);
+            t.R = r;
+            ui.Block(r);
             P.Glass(r, 17, a);
-            P.Text(s, r.MidX, r.MidY, 12, Theme.Text.A(a), false, 0);
+            P.Text(s, r.Left + 16, r.MidY, 12, Theme.Text.A(a));
+            if (t.ActionLabel != null && t.Action != null)
+            {
+                var br = new SKRect(r.Right - 6 - bw, r.Top + 5, r.Right - 6, r.Bottom - 5);
+                if (ui.Button("toast" + t.GetHashCode(), br, t.ActionLabel, primary: true, size: 12))
+                {
+                    var act = t.Action;
+                    toasts.Remove(t);
+                    act();
+                }
+            }
             y -= 42;
         }
     }

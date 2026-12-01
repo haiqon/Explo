@@ -15,7 +15,7 @@ extern "C" {
 #endif
 typedef struct ExploIndex ExploIndex;
 
-enum { EXPLO_SCAN_AUTO = 0, EXPLO_SCAN_WALK_ONLY = 1 };          // flags for explo_scan
+enum { EXPLO_SCAN_AUTO = 0, EXPLO_SCAN_WALK_ONLY = 1, EXPLO_SCAN_MFT_ONLY = 2 };   // MFT_ONLY: API 1.1, fails instead of walking          // flags for explo_scan
 enum { EXPLO_METHOD_NONE = 0, EXPLO_METHOD_MFT = 1, EXPLO_METHOD_WALK = 2 };
 enum { EXPLO_NODE_DIR = 1 };
 
@@ -37,6 +37,10 @@ typedef int32_t (*explo_progress_fn)(uint64_t items, void* user);
 EXPLO_API ExploIndex* explo_scan(const wchar_t* root, int32_t flags, explo_progress_fn progress, void* user, int32_t* error); // error: 0 ok, else Win32 error / negative engine code
 EXPLO_API void        explo_free(ExploIndex* ix);
 EXPLO_API int32_t     explo_method(const ExploIndex* ix);
+// Added in API 1.1: why the MFT reader was not used (e.g. "no admin: walking"), empty when it was. Returns the length.
+EXPLO_API int32_t     explo_note(const ExploIndex* ix, wchar_t* buf, int32_t cap);
+// API 1.1: the note of the last explo_scan on the calling thread, also when it failed.
+EXPLO_API int32_t     explo_last_note(wchar_t* buf, int32_t cap);
 EXPLO_API uint32_t    explo_count(const ExploIndex* ix);   // node 0 is the root
 EXPLO_API int32_t     explo_node(const ExploIndex* ix, uint32_t id, ExploNodeInfo* out); // 1 ok, 0 bad id
 EXPLO_API int32_t     explo_name(const ExploIndex* ix, uint32_t id, wchar_t* buf, int32_t cap); // returns full length (excl. NUL); writes up to cap-1 + NUL

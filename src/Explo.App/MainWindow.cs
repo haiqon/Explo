@@ -15,6 +15,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Explo.Core;
+using Explo.Shell;
 using Explo.UI;
 using Explo.Workspaces;
 using Keys = Explo.UI.Keys;
@@ -69,6 +70,11 @@ sealed class Surface : Control, IHost
         window = w; stage = s;
         stage.Host = this;
         Focusable = true; ClipToBounds = true;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DragEnterEvent, OnDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => stage.Push(new In { Kind = InKind.DragLeave }));
+        AddHandler(DragDrop.DropEvent, OnDrop);
     }
 
     public void Start(string root)
@@ -145,7 +151,7 @@ sealed class Surface : Control, IHost
 
     static void Ui(Action a) => Dispatcher.UIThread.Post(a);
 
-    static readonly Cursor[] Cursors = { new(StandardCursorType.Arrow), new(StandardCursorType.Hand), new(StandardCursorType.Ibeam), new(StandardCursorType.SizeAll) };
+    static readonly Cursor[] Cursors = { new(StandardCursorType.Arrow), new(StandardCursorType.Hand), new(StandardCursorType.Ibeam), new(StandardCursorType.SizeAll), new(StandardCursorType.No) };
     int lastCursor = -1;
     public void SetCursor(int kind)
     {
@@ -167,6 +173,88 @@ sealed class Surface : Control, IHost
         if (path != null) done(path);
     });
 
+    IntPtr Hwnd => window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+    static IShellService Shell => PlatformServices.Get<IShellService>() ?? new DefaultShellService();
+
+    public void OpenWith(string path) => Ui(() => { try { Shell.OpenWith(path, Hwnd); } catch (Exception ex) { stage.Later(() => stage.Toast(ex.Message)); } });
+
+    public void SystemProperties(string path) => Ui(() => { try { Shell.ShowProperties(path, Hwnd); } catch (Exception ex) { stage.Later(() => stage.Toast(ex.Message)); } });
+
+    public bool ShowSystemMenu(IReadOnlyList<string> paths, bool background, float x, float y, bool extended, Action<string> intercepted)
+    {
+        var shell = Shell;
+        if (!shell.CanShowContextMenu) return false;
+        Ui(() =>
+        {
+            var p = this.PointToScreen(new Point(x, y));
+            try
+            {
+                var r = shell.ShowContextMenu(paths, background, Hwnd, p.X, p.Y, extended);
+                if (r.InterceptedVerb != null) intercepted(r.InterceptedVerb);
+            }
+            catch (Exception ex) { stage.Later(() => stage.Toast(ex.Message)); }
+        });
+        return true;
+    }
+
+    // ---------- drag and drop ----------
+
+    PointerPressedEventArgs? lastPress;
+
+    public void StartDrag(IReadOnlyList<string> paths) => Ui(async () =>
+    {
+        var press = lastPress;
+        if (press == null || paths.Count == 0) return;
+        var items = new List<IStorageItem>();
+        foreach (var path in paths)
+        {
+            IStorageItem? it = Directory.Exists(path) ? await window.StorageProvider.TryGetFolderFromPathAsync(path)
+                                                      : await window.StorageProvider.TryGetFileFromPathAsync(path);
+            if (it != null) items.Add(it);
+        }
+        if (items.Count == 0) return;
+#pragma warning disable CS0618 // DataObject: the files format still goes through it in Avalonia 11
+        var data = new DataObject();
+        data.Set(DataFormats.Files, items);
+        await DragDrop.DoDragDrop(press, data, DragDropEffects.Copy | DragDropEffects.Move);
+#pragma warning restore CS0618
+        // The system's drag loop ate the button release.
+        var pos = press.GetPosition(this);
+        stage.Push(new In { Kind = InKind.Up, Button = 0, X = (float)pos.X, Y = (float)pos.Y });
+        stage.Push(new In { Kind = InKind.DragLeave });
+    });
+
+#pragma warning disable CS0618
+    static string[] Files(DragEventArgs e) =>
+        e.Data.GetFiles()?.Select(f => f.TryGetLocalPath()).Where(p => p != null).Select(p => p!).ToArray() ?? Array.Empty<string>();
+#pragma warning restore CS0618
+
+    In DragEv(InKind k, DragEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        var m = e.KeyModifiers;
+        return new In { Kind = k, X = (float)p.X, Y = (float)p.Y, Files = Files(e), Ctrl = m.HasFlag(KeyModifiers.Control), Shift = m.HasFlag(KeyModifiers.Shift), Alt = m.HasFlag(KeyModifiers.Alt) };
+    }
+
+    static DragDropEffects ToEffect(int e) => e == 1 ? DragDropEffects.Copy : e == 2 ? DragDropEffects.Move : DragDropEffects.None;
+
+    void OnDragOver(object? sender, DragEventArgs e)
+    {
+        var ev = DragEv(InKind.DragOver, e);
+        stage.Push(ev);
+        // The folder under the pointer is found by the last frame; the effect follows Explorer's rules.
+        e.DragEffects = ToEffect(stage.DropEffect(ev.Files!, ev.Ctrl, ev.Shift));
+        e.Handled = true;
+    }
+
+    void OnDrop(object? sender, DragEventArgs e)
+    {
+        var ev = DragEv(InKind.Drop, e);
+        e.DragEffects = ToEffect(stage.DropEffect(ev.Files!, ev.Ctrl, ev.Shift));
+        stage.Push(ev);
+        e.Handled = true;
+    }
+
     // ---------- input ----------
 
     In Ev(InKind k, PointerEventArgs e)
@@ -182,6 +270,7 @@ sealed class Surface : Control, IHost
         var kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
         int b = kind == PointerUpdateKind.LeftButtonPressed ? 0 : kind == PointerUpdateKind.RightButtonPressed ? 1 : kind == PointerUpdateKind.MiddleButtonPressed ? 2 : -1;
         if (b < 0) return;
+        if (b == 0) lastPress = e;
         e.Pointer.Capture(this);
         var ev = Ev(InKind.Down, e); ev.Button = b; ev.Clicks = e.ClickCount;
         stage.Push(ev);
@@ -210,7 +299,9 @@ sealed class Surface : Control, IHost
         var m = e.KeyModifiers;
         stage.Push(new In { Kind = InKind.Key, Key = Map(e.Key), Ctrl = m.HasFlag(KeyModifiers.Control) || m.HasFlag(KeyModifiers.Meta), Shift = m.HasFlag(KeyModifiers.Shift), Alt = m.HasFlag(KeyModifiers.Alt) });
         // Letters must still produce text input (type-to-search), so only non-text keys are marked handled.
-        e.Handled = e.Key is Key.Tab or Key.Enter or Key.Escape or Key.Back or Key.F1 or Key.F5 or Key.F11 or Key.Home || m.HasFlag(KeyModifiers.Control);
+        e.Handled = e.Key is Key.Tab or Key.Enter or Key.Escape or Key.Back or Key.Delete or Key.F1 or Key.F2 or Key.F5 or Key.F10 or Key.F11
+                    or Key.Home or Key.End or Key.Left or Key.Right or Key.Up or Key.Down or Key.Apps
+                    || m.HasFlag(KeyModifiers.Control) || m.HasFlag(KeyModifiers.Alt);
     }
 
     protected override void OnTextInput(TextInputEventArgs e)
@@ -225,7 +316,8 @@ sealed class Surface : Control, IHost
         Key.Tab => Keys.Tab, Key.Space => Keys.Space, Key.Left => Keys.Left, Key.Right => Keys.Right,
         Key.Up => Keys.Up, Key.Down => Keys.Down, Key.Home => Keys.Home, Key.End => Keys.End,
         Key.PageUp => Keys.PageUp, Key.PageDown => Keys.PageDown, Key.F => Keys.F, Key.O => Keys.O, Key.R => Keys.R,
-        Key.S => Keys.S, Key.OemComma => Keys.Comma, Key.OemQuestion => Keys.Slash, Key.Divide => Keys.Slash,
+        Key.S => Keys.S, Key.A => Keys.A, Key.C => Keys.C, Key.D => Keys.D, Key.N => Keys.N, Key.V => Keys.V,
+        Key.X => Keys.X, Key.Y => Keys.Y, Key.Z => Keys.Z, Key.Apps => Keys.Apps, Key.F10 => Keys.F10, Key.OemComma => Keys.Comma, Key.OemQuestion => Keys.Slash, Key.Divide => Keys.Slash,
         Key.F1 => Keys.F1, Key.F2 => Keys.F2, Key.F5 => Keys.F5, Key.F11 => Keys.F11,
         _ => Keys.Other,
     };

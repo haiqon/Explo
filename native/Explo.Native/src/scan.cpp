@@ -7,7 +7,7 @@
 
 namespace explo {
 
-std::shared_ptr<VolScan> ScanTarget(const std::wstring& targetIn, bool forceWalk, ScanProgress* prog, std::wstring* note, unsigned threads) {
+std::shared_ptr<VolScan> ScanTarget(const std::wstring& targetIn, bool forceWalk, ScanProgress* prog, std::wstring* note, unsigned threads, bool mftOnly) {
     auto s = std::make_shared<VolScan>();
     std::wstring t = targetIn;
     if (t.size() == 2 && t[1] == L':') t += L'\\';
@@ -29,7 +29,8 @@ std::shared_ptr<VolScan> ScanTarget(const std::wstring& targetIn, bool forceWalk
             if (prog && prog->Cancelled()) return nullptr;  // Explo: cancelled, do not fall back to a walk
             if (note) *note = L"MFT failed (" + err + L"), walking";
         } else if (note) *note = L"no admin: walking";
-    }
+    } else if (note) *note = !isDrive ? L"not a drive root: walking" : forceWalk ? L"walk requested" : L"file system is " + s->fs + L": walking";
+    if (mftOnly) { if (note) { auto p = note->rfind(L", walking"); if (p != std::wstring::npos) note->resize(p); auto q = note->rfind(L": walking"); if (q != std::wstring::npos) note->resize(q); } return nullptr; }  // Explo: MFT or nothing
     s->nodes.clear(); s->names.clear();
     if (prog) prog->Reset();
     if (!ScanWalk(t, *s, prog, threads)) return nullptr;

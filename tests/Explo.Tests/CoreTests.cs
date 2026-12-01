@@ -69,7 +69,7 @@ public class StorageTests : IClassFixture<Fixture>
         Assert.Equal(managed.FileCount, native.FileCount);
         Assert.Equal(managed.Count, native.Count);
         AssertConsistent(native);
-        Assert.Contains("Canvas.cs", native.PathOf((uint)Array.IndexOf(native.Name, "Canvas.cs")));
+        Assert.Contains("Canvas.cs", native.PathOf(native.Find(Path.Combine(fx.Root, "src", "deep", "inner", "Canvas.cs"))!.Value));
     }
 
     [Fact]

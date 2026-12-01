@@ -1,11 +1,13 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Explo.Platform.Windows</RootNamespace>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Explo.Core\Explo.Core.csproj" />
     <ProjectReference Include="..\Explo.Shell\Explo.Shell.csproj" />
     <ProjectReference Include="..\Explo.StorageEngine\Explo.StorageEngine.csproj" />
+    <ProjectReference Include="..\Explo.FileSystem\Explo.FileSystem.csproj" />
   </ItemGroup>
 </Project>
 

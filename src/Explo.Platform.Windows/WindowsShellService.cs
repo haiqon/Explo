@@ -1,4 +1,8 @@
 // Explo, MIT License. See LICENSE.
+// Open With, Properties and the context-menu flow follow UltraExplorer (https://github.com/So2K/UltraExplorer),
+//   src/UltraExplorer/Services/NativeShellService.cs and MainWindow.ShellMenus.cs.
+//   Copyright (c) 2026 UltraExplorer contributors, MIT License.
+
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -6,51 +10,76 @@ using Explo.Shell;
 
 namespace Explo.Platform.Windows;
 
-/// <summary>Windows shell backend: Explorer selection and the Recycle Bin. Plain Win32, no WPF or WinForms.</summary>
+/// <summary>Windows shell backend: Explorer, Open With, the Properties sheet and Explorer's own context menu.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsShellService : IShellService
 {
-    public void Open(string pathOrUrl)
+    public void Open(string path)
     {
-        try { Process.Start(new ProcessStartInfo(pathOrUrl) { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }
     }
 
     public void Reveal(string path)
     {
-        try { Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { "/select,", path }, UseShellExecute = false }); }
+        try
+        {
+            var psi = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            if (Directory.Exists(path)) psi.ArgumentList.Add(path);
+            else { psi.ArgumentList.Add("/select,"); psi.ArgumentList.Add(path); }
+            Process.Start(psi);
+        }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
     }
 
-    public bool SupportsTrash => true;
+    public bool CanOpenWith => true;
 
-    public bool MoveToTrash(string path)
+    public void OpenWith(string path, IntPtr owner)
     {
-        var op = new SHFILEOPSTRUCT
-        {
-            wFunc = FO_DELETE,
-            pFrom = path + "\0\0",
-            fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT,
-        };
-        return SHFileOperationW(ref op) == 0 && !op.fAnyOperationsAborted;
+        var info = new OpenAsInfo { cszFile = path, cszClass = null, oaifInFlags = OaifAllowRegistration | OaifExec };
+        SHOpenWithDialog(owner, ref info);
     }
 
-    const uint FO_DELETE = 3;
-    const ushort FOF_SILENT = 0x4, FOF_NOCONFIRMATION = 0x10, FOF_ALLOWUNDO = 0x40, FOF_NOERRORUI = 0x400;
+    public bool CanShowProperties => true;
+
+    public void ShowProperties(string path, IntPtr owner) => SHObjectProperties(owner, ShopFilePath, path, null);
+
+    public bool CanShowContextMenu => true;
+
+    /// <summary>Must be called on the owner window's thread (STA, with a message loop).</summary>
+    public ShellMenuResult ShowContextMenu(IReadOnlyList<string> paths, bool background, IntPtr owner, int screenX, int screenY, bool extended)
+    {
+        if (paths.Count == 0) return default;
+        var menu = background
+            ? ShellContextMenu.ForFolderBackground(paths[0], owner, extended)
+            : ShellContextMenu.ForItems(paths, owner, extended, offerNew: true);
+        if (menu == null) return default;
+        using (menu)
+        {
+            var choice = menu.Show(owner, screenX, screenY);
+            if (choice.Pick != ShellMenuPick.Shell) return new ShellMenuResult(true, null);
+            // Explo runs these itself: deleting goes through its queue (undo), renaming through its own field.
+            if (!choice.IsNew && choice.Verb is "delete" or "rename") return new ShellMenuResult(true, choice.Verb);
+            menu.Invoke(choice, screenX, screenY);
+            return new ShellMenuResult(true, null);
+        }
+    }
+
+    const int ShopFilePath = 2;
+    const int OaifAllowRegistration = 0x1, OaifExec = 0x4;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct SHFILEOPSTRUCT
+    struct OpenAsInfo
     {
-        public IntPtr hwnd;
-        public uint wFunc;
-        public string pFrom;
-        public string? pTo;
-        public ushort fFlags;
-        [MarshalAs(UnmanagedType.Bool)] public bool fAnyOperationsAborted;
-        public IntPtr hNameMappings;
-        public string? lpszProgressTitle;
+        public string cszFile;
+        public string? cszClass;
+        public int oaifInFlags;
     }
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    static extern int SHFileOperationW(ref SHFILEOPSTRUCT op);
+    static extern int SHOpenWithDialog(IntPtr hwnd, ref OpenAsInfo info);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool SHObjectProperties(IntPtr hwnd, int type, string obj, string? page);
 }

@@ -1,7 +1,8 @@
 // Explo, MIT License. See LICENSE.
 // Console smoke test for Explo.Native.
-//   native_smoke.exe <folder> [walk|auto|cancel] [query]
+//   native_smoke.exe <folder> [walk|auto|mft|cancel] [query]
 // walk (default) = EXPLO_SCAN_WALK_ONLY, auto = EXPLO_SCAN_AUTO,
+// mft = EXPLO_SCAN_MFT_ONLY (fails with the reason instead of walking),
 // cancel = walk with a progress callback that cancels on its first call (expects error 1223).
 #include "explo_native.h"
 #include <cstdio>
@@ -37,10 +38,10 @@ static std::wstring PathOf(const ExploIndex* ix, uint32_t id) {
 }
 
 int wmain(int argc, wchar_t** argv) {
-    if (argc < 2) { fwprintf(stderr, L"usage: native_smoke <folder> [walk|auto|cancel] [query]\n"); return 2; }
+    if (argc < 2) { fwprintf(stderr, L"usage: native_smoke <folder> [walk|auto|mft|cancel] [query]\n"); return 2; }
     std::wstring mode = argc > 2 ? argv[2] : L"walk";
     const wchar_t* query = argc > 3 ? argv[3] : L"*.cpp";
-    int32_t flags = mode == L"auto" ? EXPLO_SCAN_AUTO : EXPLO_SCAN_WALK_ONLY;
+    int32_t flags = mode == L"auto" ? EXPLO_SCAN_AUTO : mode == L"mft" ? EXPLO_SCAN_MFT_ONLY : EXPLO_SCAN_WALK_ONLY;
     bool cancel = mode == L"cancel";
 
     wprintf(L"api version : %d\n", explo_api_version());
@@ -52,6 +53,7 @@ int wmain(int argc, wchar_t** argv) {
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     wprintf(L"scan        : %hs, error=%d, %.1f ms, progress calls=%llu, last=%llu\n", ix ? "ok" : "FAILED", err, ms,
             (unsigned long long)g_calls.load(), (unsigned long long)g_last.load());
+    if (!ix) { wchar_t nb[512]; explo_last_note(nb, 512); wprintf(L"note        : %ls\n", nb[0] ? nb : L"(none)"); }
     if (cancel) {
         bool pass = !ix && err == 1223;
         wprintf(L"cancel test : %ls\n", pass ? L"PASS (ERROR_CANCELLED)" : L"FAIL");
@@ -63,6 +65,7 @@ int wmain(int argc, wchar_t** argv) {
     int32_t method = explo_method(ix);
     uint32_t count = explo_count(ix);
     wprintf(L"method      : %d (%ls)\n", method, method == EXPLO_METHOD_MFT ? L"MFT" : method == EXPLO_METHOD_WALK ? L"walk" : L"none");
+    { wchar_t nb[512]; explo_note(ix, nb, 512); wprintf(L"note        : %ls\n", nb[0] ? nb : L"(none)"); }
     wprintf(L"nodes       : %u\n", count);
 
     // Structural check: CSR consistency and dir totals = sum of children.

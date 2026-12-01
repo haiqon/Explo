@@ -18,16 +18,18 @@ public sealed class Treemap
 {
     readonly StorageIndex ix;
     readonly Dictionary<uint, (Box box, (uint id, Box b)[] items)> cache = new();
+    int version = -1;
 
     public Treemap(StorageIndex index) { ix = index; }
 
     public (uint id, Box b)[] Layout(uint folder, Box box, int maxItems = 400)
     {
+        if (version != ix.Version) { cache.Clear(); version = ix.Version; }
         if (cache.TryGetValue(folder, out var hit) && hit.box == box) return hit.items;
-        var kids = ix.ChildIds(folder).Where(c => ix.Size[c] > 0).Take(maxItems).ToArray();
+        var kids = ix.ChildIds(folder).Where(c => ix.Size[(int)c] > 0).Take(maxItems).ToArray();
         var res = new List<(uint, Box)>(kids.Length);
         double total = 0;
-        foreach (var k in kids) total += ix.Size[k];
+        foreach (var k in kids) total += ix.Size[(int)k];
         if (total > 0 && box.W > 0 && box.H > 0) Squarify(kids, 0, total, box, res);
         var arr = res.ToArray();
         if (cache.Count > 20000) cache.Clear();
@@ -44,9 +46,9 @@ public sealed class Treemap
             int end = start; double rowSum = 0, best = double.MaxValue;
             while (end < kids.Length)
             {
-                double s = ix.Size[kids[end]] * scale, sum = rowSum + s;
+                double s = ix.Size[(int)kids[end]] * scale, sum = rowSum + s;
                 double minV = double.MaxValue, maxV = 0;
-                for (int i = start; i <= end; i++) { double v = ix.Size[kids[i]] * scale; minV = Math.Min(minV, v); maxV = Math.Max(maxV, v); }
+                for (int i = start; i <= end; i++) { double v = ix.Size[(int)kids[i]] * scale; minV = Math.Min(minV, v); maxV = Math.Max(maxV, v); }
                 // Worst aspect ratio in the row if this item joins it.
                 double worst = Math.Max(side * side * maxV / (sum * sum), sum * sum / (side * side * minV));
                 if (worst > best) break;
@@ -57,7 +59,7 @@ public sealed class Treemap
             bool horizontal = box.W >= box.H; // row runs along the short side
             for (int i = start; i < end; i++)
             {
-                float len = (float)(ix.Size[kids[i]] * scale / thick);
+                float len = (float)(ix.Size[(int)kids[i]] * scale / thick);
                 var b = horizontal ? new Box(box.X, box.Y + pos, thick, len) : new Box(box.X + pos, box.Y, len, thick);
                 res.Add((kids[i], b));
                 pos += len;

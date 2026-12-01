@@ -85,11 +85,10 @@ public sealed class ManagedWalkScanner : IScanBackend
             }
         }
 
-        return new StorageIndex
+        int m = (int)next;
+        return new StorageIndex(root, ScanMethod.ManagedWalk, parent[..m], first[..m], nkids[..m], flags[..m], size[..m], name[..m])
         {
-            RootPath = root, Method = ScanMethod.ManagedWalk, Elapsed = sw.Elapsed,
-            Parent = parent[..(int)next], FirstChild = first[..(int)next], ChildCount = nkids[..(int)next],
-            Flags = flags[..(int)next], Size = size[..(int)next], Name = name[..(int)next],
+            Elapsed = sw.Elapsed,
         };
     }
 }

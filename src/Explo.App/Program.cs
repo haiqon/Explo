@@ -4,6 +4,7 @@
 
 using Avalonia;
 using Explo.Core;
+using Explo.FileSystem;
 using Explo.Indexer;
 using Explo.Shell;
 using Explo.StorageEngine;
@@ -25,6 +26,7 @@ static class Program
 
         // Headless: renders the real UI into a PNG without a window.
         //   Explo --shot out.png --root <folder> [--size 1600x1000] [--about] [--scroll px] [--select name] [--search text]
+        //         [--also name,name] [--menu x,y] [--dialog rename|delete|properties|conflict|duplicate]
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
 
@@ -54,14 +56,19 @@ static class Bootstrap
         if (OperatingSystem.IsWindows())
         {
             PlatformServices.Register<IShellService>(new Explo.Platform.Windows.WindowsShellService());
+            PlatformServices.Register<IFileClipboard>(new Explo.Platform.Windows.WindowsClipboard());
+            PlatformServices.Register<ITrash>(new Explo.Platform.Windows.WindowsTrash());
             if (Explo.Platform.Windows.NativeScanBackend.Available)
                 PlatformServices.Register<IScanBackend[]>(new IScanBackend[] { new Explo.Platform.Windows.NativeScanBackend() });
         }
-        // Linux / macOS backends register here when they exist; the shared defaults cover the rest.
+        else if (OperatingSystem.IsLinux())
+            PlatformServices.Register<ITrash>(new FreedesktopTrash(null));
+        // Further Linux / macOS backends register here when they exist; the shared defaults cover the rest.
     }
 
     public static Stage CreateStage(WorkspaceState state) =>
-        new(IndexService.FromPlatform(), PlatformServices.Get<IShellService>() ?? new DefaultShellService(), state);
+        new(IndexService.FromPlatform(), PlatformServices.Get<IShellService>() ?? new DefaultShellService(), state,
+            PlatformServices.Get<IFileClipboard>(), PlatformServices.Get<ITrash>());
 }
 
 static class Shot
@@ -87,6 +94,14 @@ static class Shot
         if (args.Contains("--about")) stage.OpenSettings(1);
         if (args.Contains("--general")) stage.OpenSettings(0);
         if (args.Contains("--move")) stage.Push(new In { Kind = InKind.Move, X = w * 0.42f, Y = h * 0.45f });
+        if (Arg("--also", "") is { Length: > 0 } also) foreach (var n in also.Split(',')) stage.SelectAlsoForShot(n);
+        if (Arg("--menu", "") is { Length: > 0 } menuAt)
+        {
+            var xy = menuAt.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            stage.Push(new In { Kind = InKind.Move, X = xy[0], Y = xy[1] });
+            stage.MenuForShot(xy[0], xy[1]);
+        }
+        if (Arg("--dialog", "") is { Length: > 0 } dlg) stage.DialogForShot(dlg);
         float scroll = float.Parse(Arg("--scroll", "0"), System.Globalization.CultureInfo.InvariantCulture);
 
         for (int i = 0; i < 150; i++)

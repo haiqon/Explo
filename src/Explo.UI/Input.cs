@@ -10,20 +10,30 @@ public interface IHost
     /// <summary>Request another frame.</summary>
     void Frame();
     void Title(string s);
-    /// <summary>0 arrow, 1 hand, 2 text, 3 move.</summary>
+    /// <summary>0 arrow, 1 hand, 2 text, 3 move, 4 no-drop.</summary>
     void SetCursor(int kind);
     void PickFolder(Action<string> done);
     void CopyText(string text);
     void ToggleFullscreen();
+
+    /// <summary>Starts an operating-system drag of these files (to other apps, or back onto Explo).</summary>
+    void StartDrag(IReadOnlyList<string> paths);
+    /// <summary>
+    /// Shows the system context menu at a point of the window. A verb Explo runs itself (delete, rename) comes
+    /// back through <paramref name="intercepted"/>; false when the platform has no such menu.
+    /// </summary>
+    bool ShowSystemMenu(IReadOnlyList<string> paths, bool background, float x, float y, bool extended, Action<string> intercepted);
+    void OpenWith(string path);
+    void SystemProperties(string path);
 }
 
-public enum InKind { Move, Down, Up, Wheel, Key, Text, Leave }
+public enum InKind { Move, Down, Up, Wheel, Key, Text, Leave, DragOver, Drop, DragLeave }
 
 /// <summary>UI-framework-neutral key codes; the window maps its own keys onto these.</summary>
 public enum Keys
 {
     None, Escape, Enter, Back, Delete, Tab, Space, Left, Right, Up, Down, Home, End, PageUp, PageDown,
-    F, O, R, S, Comma, Slash, F1, F2, F5, F11, Other,
+    A, C, D, F, N, O, R, S, V, X, Y, Z, Comma, Slash, F1, F2, F5, F10, F11, Apps, Other,
 }
 
 public struct In
@@ -35,4 +45,5 @@ public struct In
     public bool Ctrl, Shift, Alt;
     public Keys Key;
     public string? Text;
+    public string[]? Files;
 }
