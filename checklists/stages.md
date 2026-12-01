@@ -81,6 +81,18 @@ what changed. Destructive tests run only in temporary folders.
 - [ ] Password prompt; writing into archives; drag out of an archive tab
 - [ ] Hand check with the real mouse: double-click an archive, extract by menu, Open with from inside
 
+## 08 Advanced Search: done
+
+- [x] Query language ported from UltraExplorer (phrases, patterns, OR, NOT, ext/file/folder/path/wfn)
+- [x] Index filters: size (comparisons, ranges, names), type, depth, regex; values that don't parse are shown
+- [x] On-disk filters for the remaining candidates: dm:/dc: (named spans, last N units, dates, ranges), content:
+- [x] Ranking ported from UltraExplorer's SearchRanking; sort:size|name|date
+- [x] Results panel: chips, highlights, folder, size, keyboard, wheel, progress; recent searches; syntax help
+- [x] "Search in this folder"
+- [x] Tests: language, index filters, bad values, size/date parsing, dates and contents on disk (block
+      boundary, UTF-16, binary skip), ranking and highlights, panel keys on a Stage
+- [ ] Machine-wide search (an index of every drive, or Everything as an optional backend)
+
 ## Next
 
 

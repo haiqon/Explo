@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **07, Archive Manager** (06 Universal Quick Look done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **08, Advanced Search** (07 Archive Manager done).
 
 ## Decisions
 
@@ -43,7 +43,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **07, Archive Manager** (06 Uni
   folder, picked entries to a chosen folder), compress to zip and test on the operation queue, with
   Undo; zip/tar/gz by .NET, other formats through an installed 7-Zip process; zip-slip and link
   protection; Zone.Identifier carried onto extracted files on Windows.
-- `tests/Explo.Tests`: 72 tests pass (17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Advanced search (stage 08): query language with index filters (name, path, size, type, depth, regex)
+  and on-disk filters (dates, contents), ranking, results panel with keyboard, recent searches.
+- `tests/Explo.Tests`: 80 tests pass (8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -61,6 +63,11 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Search covers the open tab's root (its index), not the whole machine; dates and contents are read
+  from disk at search time (no date column in the index yet), so `dm:` over hundreds of thousands of
+  items takes seconds. Content search reads text files up to 64 MB (UTF-8, UTF-16 with a mark, or
+  ASCII-compatible code pages); no Office/PDF text extraction.
 
 - Archives: no password prompt (encrypted archives are refused with a message); no writing into an
   archive (add, delete, rename inside); items can't be dragged out of an archive tab (Extract to… or

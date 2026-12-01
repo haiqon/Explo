@@ -273,15 +273,9 @@ public sealed partial class Stage : IDisposable
         }
         if (searchFocus)
         {
-            switch (k)
-            {
-                case Keys.Escape: if (query.Length > 0) SetQuery(""); else searchFocus = false; return;
-                case Keys.Back: if (query.Length > 0) SetQuery(ctrl ? "" : query[..^1]); return;
-                case Keys.Enter: if (searchResults.Count > 0) Reveal(searchResults[0]); return;
-                case Keys.Down: if (searchResults.Count > 0) Reveal(searchResults[0]); return;
-                // While typing, letters are text: only Ctrl shortcuts and function keys act.
-                default: if (!ctrl && k is not (Keys.F5 or Keys.F11)) return; break;
-            }
+            if (SearchKey(k)) return;
+            // While typing, letters are text: only Ctrl shortcuts and function keys act.
+            if (!ctrl && k is not (Keys.F5 or Keys.F11)) return;
         }
         if (TabKey(k)) return;
         if (FileKey(k)) return;

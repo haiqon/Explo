@@ -61,7 +61,9 @@ XAML/WPF code is not carried over.
 | `Services/NativeShellService.cs` (naming rules, duplicate names, batch checks, clipboard payload) | `src/Explo.FileSystem/NameRules.cs`, `FileOperations.cs`, `src/Explo.Platform.Windows/WindowsClipboard.cs` | ported / adapted |
 | `Services/NativeShellService.cs`, `MainWindow.ShellMenus.cs` (Open With, Properties, menu flow) | `src/Explo.Platform.Windows/WindowsShellService.cs` | adapted |
 | `ViewModels/MainViewModel.cs` (`ShouldMove` drop rule) | `src/Explo.UI/StageDrag.cs` | ported |
-| `Services/Search/` ranking, Everything client | Explo.Search, Explo.Platform.Windows | planned |
+| `Services/Search/SearchQuery.cs` (tokens, quotes, OR bars, `!`, wildcards, `ext:` `file:` `folder:` `path:` `wfn:`, `Quality`, `Highlights`) | `src/Explo.Search/SearchQuery.cs` | ported, extended (size, type, depth, regex, dates, content, sort) |
+| `Services/Search/SearchRanking.cs` (here / below / elsewhere, noisy places, quality, nearness, folders first, depth) | `src/Explo.Search/NameSearch.cs` (`Rank`) | adapted (on index ids instead of path strings) |
+| `Services/Search/EverythingClient.cs`, `FolderWalk.cs` | — | not ported: Explo searches its own index of the open root |
 | `Services/Explorer*` (Explorer replacement, dialog integration) | Explo.Platform.Windows | planned |
 | `QuickPreviewWindow.cs` (file sequence, previous / next, image zoom about the pointer, open / open with), `Controls/HoverPreviewCard.cs` (Space for Quick Look) | `src/Explo.UI/StageQuickLook.cs` | adapted (in-window glass overlay instead of a WPF window) |
 | `Services/UniversalThumbnail.cs` (which formats get content previews, real-header fallback) | `src/Explo.Preview/PreviewService.cs` | adapted |

@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Explo.StorageEngine\Explo.StorageEngine.csproj" />
+    <ProjectReference Include="..\Explo.Analytics\Explo.Analytics.csproj" />
   </ItemGroup>
 </Project>
 

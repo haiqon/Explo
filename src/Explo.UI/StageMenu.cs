@@ -78,6 +78,7 @@ public sealed partial class Stage
                 Add("Open in new tab", "", () => NewTab(folder));
                 if (IsSplit) Add("Open on the other side", "", () => OpenOnOtherSide(folder));
             }
+            if (dir) { var fid = items[0]; Add("Search in this folder", "", () => SearchIn(fid)); }
             if (one && !dir && shell.CanOpenWith) Add("Open with…", "", OpenWith);
             Add(InArchive ? "Show archive in folder" : "Show in folder", "", () => shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(selected)), one);
             L.Add(MenuItem.Line);

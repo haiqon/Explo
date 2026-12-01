@@ -29,6 +29,8 @@ public sealed class WorkspaceState
     public int SplitTab { get; set; } = -1;
     /// <summary>Where the split divides the window, 0..1.</summary>
     public double SplitAt { get; set; } = 0.5;
+    /// <summary>Searches that were used (a result revealed or opened), newest first.</summary>
+    public List<string> RecentSearches { get; set; } = new();
 
     static string FilePath => ExploPaths.File("workspace.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };

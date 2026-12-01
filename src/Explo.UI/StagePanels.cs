@@ -33,31 +33,6 @@ public sealed partial class Stage
     ref PreviewResult? preview => ref cur.preview;
     ref bool previewBusy => ref cur.previewBusy;
 
-    void SetQuery(string q)
-    {
-        query = q;
-        searchCts?.Cancel();
-        if (search == null || q.Trim().Length == 0) { searchHits.Clear(); searchResults.Clear(); searchBusy = false; return; }
-        var cts = searchCts = new CancellationTokenSource();
-        var s = search;
-        searchBusy = true;
-        var pane = cur;
-        Task.Run(() =>
-        {
-            try
-            {
-                var found = s.Find(q, 2000, cts.Token);
-                Later(pane, () =>
-                {
-                    if (cts != searchCts) return;
-                    searchHits.Clear(); foreach (var id in found) searchHits.Add(id);
-                    searchResults = found.Take(8).ToList(); searchBusy = false;
-                });
-            }
-            catch (OperationCanceledException) { }
-        });
-    }
-
     void LayoutPanels()
     {
         headerR = new SKRect(16, 16, Math.Min(W - 16, 16 + Math.Max(360, W * 0.45f)), 60);
@@ -68,13 +43,7 @@ public sealed partial class Stage
         LayoutTabs();
         ui.Block(headerR); ui.Block(dockR);
         if (infoOpen && ix != null) ui.Block(infoR);
-        resultsR = SKRect.Empty;
-        if (query.Length > 0 && searchFocus)
-        {
-            float rh = 30 * Math.Max(1, searchResults.Count) + 12;
-            resultsR = new SKRect(dockR.MidX - 180, dockR.Top - 10 - rh, dockR.MidX + 180, dockR.Top - 10);
-            ui.Block(resultsR);
-        }
+        LayoutResults();
     }
 
     void DrawPanels()
@@ -151,42 +120,15 @@ public sealed partial class Stage
         }
         float tx = r.Left + 30;
         if (query.Length == 0)
-            P.Text(searchFocus ? "Type a name or *.ext" : "Search  ( / )", tx, cy, 12, Theme.Dim.A(0.8f));
+            P.Text(searchFocus ? "Name, *.ext, size:>1gb, dm:today…" : "Search  ( / )", tx, cy, 12, Theme.Dim.A(0.8f));
         else
         {
             float w = P.Text(P.Fit(query, r.Width - 90, 12.5f), tx, cy, 12.5f, Theme.Text);
-            string count = searchBusy ? "…" : $"{searchHits.Count:N0}";
+            string count = searchBusy ? "…" : query.Trim().Length == 0 ? "" : $"{searchHits.Count:N0}";
             P.Text(count, r.Right - 14, cy, 11, Theme.Dim, false, 1);
             if (searchFocus && (int)(time * 2) % 2 == 0) P.Line(tx + w + 2, cy - 7, tx + w + 2, cy + 7, Theme.Accent, 1.4f);
         }
         if (searchFocus) Anim.Busy = true; // caret blink
-    }
-
-    void DrawResults()
-    {
-        var r = resultsR;
-        P.Glass(r, 14);
-        if (ix == null) return;
-        if (searchResults.Count == 0)
-        {
-            P.Text(searchBusy ? "Searching…" : "No matches", r.MidX, r.MidY, 12, Theme.Dim, false, 0);
-            return;
-        }
-        float y = r.Top + 6;
-        foreach (var id in searchResults)
-        {
-            var row = new SKRect(r.Left + 6, y, r.Right - 6, y + 30);
-            bool hot = ui.Hot(row);
-            if (hot) { ui.Cursor = 1; P.Fill(row, 8, Theme.CtlHot.A(0.8f)); }
-            if (hot && ui.Pressed) ui.Active = "res" + id;
-            if (ui.Active == "res" + id && ui.Released && hot) Reveal(id);
-            P.Circle(row.Left + 12, row.MidY, 4, Theme.Hues[CategoryHue(ix.Name[id])]);
-            string size = Theme.Bytes(ix.Size[id]);
-            float sw = P.Measure(size, 11);
-            P.Text(P.Fit(ix.Name[id], row.Width - sw - 44, 12.5f), row.Left + 24, row.MidY, 12.5f, Theme.Text);
-            P.Text(size, row.Right - 10, row.MidY, 11, Theme.Dim, false, 1);
-            y += 30;
-        }
     }
 
     void DrawInfo()

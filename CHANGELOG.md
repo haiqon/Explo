@@ -3,6 +3,14 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Advanced search: words, "phrases", `*`/`?` patterns, `a|b`, `!not`, paths; `ext:`, `file:`, `folder:`,
+  `path:`, `wfn:`; `size:` (comparisons, ranges, Everything's size names), `type:`, `depth:` and `regex:`
+  answered from the index; `dm:` / `dc:` (today, last7days, 2026-03, ranges…) and `content:` checked on
+  disk for what passes the rest, with progress and cancel; `sort:size|name|date`. Results are ranked
+  (what is in the selected folder first, then below it; node_modules, .git, AppData and the like last;
+  exact names before partial ones) in a larger panel: filters as chips, unreadable values flagged,
+  highlighted names, folder and size, ↑ ↓ / Enter / Ctrl+Enter, wheel scrolling. With the box empty it
+  shows recent searches and the syntax. "Search in this folder" on folders.
 - Archives: zip, tar, tar.gz and gz are read by .NET itself; 7z, rar, iso, cab and the rest of 7-Zip's
   formats through an installed 7-Zip, run as a separate program. Double-click (or "Open archive") opens
   an archive in a tab of its own, shown in every view like a folder (read-only: changes are refused with

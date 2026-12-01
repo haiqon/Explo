@@ -56,6 +56,10 @@ sealed class Pane
     public readonly HashSet<uint> searchHits = new();
     public List<uint> searchResults = new();
     public CancellationTokenSource? searchCts;
+    public Explo.Search.SearchQuery? parsedQuery;
+    public string? searchNote;
+    public (int done, int total) searchProgress;
+    public int resultSel, resultScroll;
     public readonly Dictionary<uint, IReadOnlyList<TypeStat>> categories = new();
     public readonly HashSet<uint> categoriesPending = new();
     public uint previewFor = uint.MaxValue;
