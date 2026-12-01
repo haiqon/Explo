@@ -98,7 +98,7 @@ public sealed partial class Stage
         foreach (var (k, d) in new[]
         {
             ("Wheel", "zoom at the cursor"), ("Drag / right-drag", "pan"), ("Click / double-click", "select / fly in or open"),
-            ("F, Home, Backspace", "fit selection, fit all, go up"), ("/ or Ctrl+F", "search (filters: size:, type:, dm:, content:…)"), ("↑ ↓, Enter, Ctrl+Enter", "pick a result, go to it, open it"), ("Ctrl+B", "spaces: workspaces, places, marks"), ("Ctrl+O, F5", "open folder, rescan"),
+            ("F, Home, Backspace", "fit selection, fit all, go up"), ("/ or Ctrl+F", "search (filters: size:, type:, dm:, content:…)"), ("↑ ↓, Enter, Ctrl+Enter", "pick a result, go to it, open it"), ("Ctrl+B", "spaces: workspaces, places, marks"), ("Ctrl+K, Ctrl+Shift+P", "command palette"), ("Ctrl+O, F5", "open folder, rescan"),
             ("Ctrl+C / X / V, Ctrl+D", "copy / cut / paste, duplicate"), ("F2, Ctrl+Shift+N", "rename, new folder"),
             ("Del / Shift+Del, Ctrl+Z", "Recycle Bin / delete permanently, undo"), ("Ctrl / Shift+click, box drag", "select several"),
             ("Right-click, Alt+Enter", "menu, properties"), ("Ctrl+, / F1", "settings / about"), ("F11", "full screen"), ("1 to 8", "views: map, classic, tiles, bubbles, sunburst, flame, tree, city"),

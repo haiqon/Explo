@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **13, Developer Workspace** (12 Spatial Workspaces done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **14, Command Palette** (13 Developer Workspace done).
 
 ## Decisions
 
@@ -56,7 +56,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **13, Developer Workspace** (12
 - Developer workspace (stage 13): git status of every repository under the root through an installed
   git process; dots and rings on the map, branch and ahead/behind in the info panel, refreshed after
   changes on disk; Repositories card with project kinds, terminal and VS Code.
-- `tests/Explo.Tests`: 98 tests pass (3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Command palette (stage 14): Ctrl+K / Ctrl+Shift+P, all commands plus tabs, workspaces, places,
+  repositories, recent searches and paths; fuzzy ranking with recent commands first.
+- `tests/Explo.Tests`: 101 tests pass (3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -74,6 +76,9 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Command palette: shortcuts are fixed (no rebinding); the palette lists commands, not files (file names
+  are found with the search box).
 
 - Git: status only (no staging, commit, diff, log or blame inside Explo); badges are on the map, not in
   the other views; a repository is read whole on every refresh (fine for typical repos, seconds for

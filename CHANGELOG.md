@@ -3,6 +3,13 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Command palette (Ctrl+K or Ctrl+Shift+P): every command (files, edit, views, tabs, tools, developer,
+  settings) with its shortcut, greyed out when it needs a selection or something to paste, plus the
+  other tabs, saved workspaces, places, repositories and recent searches to go to. Fuzzy matching
+  (letters in order; word starts and runs rank higher; several words match independently; other words
+  such as "trash" or "delete" find "Move to Recycle Bin"), matched letters highlighted. Recently run
+  commands come first, and rank higher when typing; a typed path that exists can be gone to. ↑ ↓,
+  Page Up/Down, Enter, Escape, Ctrl+Backspace clears, mouse hover and click.
 - Developer workspace: every git repository in the shown folder (and the one it lies in) is read with
   the installed git, run as its own process (`status --porcelain=v2`, no index lock taken). Changed
   files get a dot on the map (amber modified, green added or untracked, blue renamed, red deleted or

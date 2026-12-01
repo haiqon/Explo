@@ -148,6 +148,17 @@ what changed. Destructive tests run only in temporary folders.
 - [ ] Not tested by hand: the terminal and VS Code actually opening from a click (process start only
       checked by reading the code; no automated check launches them)
 
+## 14 Command Palette: done
+
+- [x] Ctrl+K and Ctrl+Shift+P open it over the map; typed text goes to it, not to the search box
+- [x] Every menu and keyboard command, with shortcut and a greyed state when it does not apply
+- [x] Go-to entries: other tabs, workspaces, places, repositories, recent searches, an existing path
+- [x] Fuzzy matching with word-start and run bonuses, multi-word, keywords, highlighted letters
+- [x] Recent commands first (kept in the workspace state), ranked higher while typing
+- [x] Keys (↑ ↓ PgUp PgDn Enter Esc Backspace Ctrl+Backspace), hover, click, click outside closes
+- [x] Tests: matcher ranking, open/filter/run by keys, recent order, Escape, keywords, views, paths
+- [ ] Not tested by hand: the palette with a real keyboard and mouse in the window
+
 ## Next
 
 

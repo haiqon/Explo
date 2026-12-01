@@ -168,7 +168,7 @@ public sealed partial class Stage : IDisposable
             if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
-            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null;
+            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
@@ -186,6 +186,7 @@ public sealed partial class Stage : IDisposable
             DrawTimeline();
             DrawSpaces();
             DrawRepos();
+            DrawPalette();
             ui.Enabled = !modal;
             DrawMenu();
             ui.Enabled = dialogs.Count == 0;
@@ -199,7 +200,7 @@ public sealed partial class Stage : IDisposable
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
             return Anim.Busy || tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
-                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null;
+                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null;
         }
     }
 
@@ -273,6 +274,7 @@ public sealed partial class Stage : IDisposable
     {
         if (dialogs.Count > 0) { DialogKey(k); return; }
         if (menu != null) { MenuKey(k); return; }
+        if (PaletteKey(k)) return;
         if (QuickLookKey(k)) return;
         if (DupesKey(k)) return;
         if (CleanupKey(k)) return;
@@ -302,6 +304,8 @@ public sealed partial class Stage : IDisposable
             case Keys.Back: if (ix != null && selected != 0) { Select(ix.Parent[selected]); FitTo(selected, true); } break;
             case Keys.O when ctrl: PickRoot(); break;
             case Keys.B when ctrl: OpenSpaces(); break;
+            case Keys.K when ctrl: OpenPalette(); break;
+            case Keys.P when ctrl && shift: OpenPalette(); break;
             case Keys.F5: if (scanRoot != null) Scan(scanRoot); break;
             case Keys.Comma when ctrl: settingsOpen = true; settingsTab = 0; break;
             case Keys.F1: settingsOpen = true; settingsTab = 1; break;
@@ -315,6 +319,7 @@ public sealed partial class Stage : IDisposable
     {
         if (string.IsNullOrEmpty(s)) return;
         if (dialogs.Count > 0) { DialogText(s); return; }
+        if (PaletteText(s)) return;
         // Letters are shortcuts on the map; they become text only once the search box has focus (/, Ctrl+F or a click).
         if (settingsOpen || menu != null || !searchFocus) return;
         if (query.Length == 0 && s == "/") return; // the key that opened the box
