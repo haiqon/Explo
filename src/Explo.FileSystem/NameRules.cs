@@ -101,6 +101,14 @@ public static class NameRules
         return name;
     }
 
-    public static bool SameVolume(string a, string b) =>
-        string.Equals(Path.GetPathRoot(Path.GetFullPath(a)), Path.GetPathRoot(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// True when a rename can move one onto the other. Windows: the same drive or share. Linux: the same mount
+    /// (every path has the root "/" there, so the mount table decides). Elsewhere: the same path root.
+    /// </summary>
+    public static bool SameVolume(string a, string b)
+    {
+        a = Path.GetFullPath(a); b = Path.GetFullPath(b);
+        if (!OperatingSystem.IsWindows() && Mounts.MountPointOf(a) is { } ma && Mounts.MountPointOf(b) is { } mb) return ma == mb;
+        return string.Equals(Path.GetPathRoot(a), Path.GetPathRoot(b), PathComparison);
+    }
 }

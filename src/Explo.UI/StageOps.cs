@@ -101,6 +101,9 @@ public sealed partial class Stage
         Ops.UndoLast();
     }
 
+    /// <summary>What the platform calls its trash: Recycle Bin on Windows, Trash elsewhere.</summary>
+    string Bin => Ops.Trash?.DisplayName ?? (OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash");
+
     void TrashSelection()
     {
         if (ReadOnlyHere()) return;
@@ -116,7 +119,7 @@ public sealed partial class Stage
         var paths = SelectedPaths();
         if (paths.Length == 0) return;
         string what = paths.Length == 1 ? $"\"{Path.GetFileName(paths[0])}\"" : Items(paths.Length);
-        Confirm(noTrash ? "This can't go to the Recycle Bin" : "Delete permanently?",
+        Confirm(noTrash ? $"This can't go to the {Bin}" : "Delete permanently?",
                 $"{what} will be deleted permanently. This cannot be undone.",
                 "Delete", danger: true, () => Ops.Enqueue(OpKind.Delete, paths));
     }
@@ -174,7 +177,7 @@ public sealed partial class Stage
                 else if (op.Kind == OpKind.Undo) Toast("Undone: " + op.Reverses?.Title);
                 else if (op.CanUndo) Toast(msg, "Undo", () => { if (op.CanUndo && Ops.LastUndoable == op) Ops.UndoLast(); else Toast("Only the most recent operation can be undone"); });
                 else Toast(msg);
-                if (op.Irreversible) Toast("A replaced item could not go to the Recycle Bin and was deleted.");
+                if (op.Irreversible) Toast($"A replaced item could not go to the {Bin} and was deleted.");
                 break;
             case OpState.Failed: Toast($"{op.Title} failed: {op.Error}"); break;
             case OpState.Cancelled:

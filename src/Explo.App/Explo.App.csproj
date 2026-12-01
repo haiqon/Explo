@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Explo.UI\Explo.UI.csproj" />
     <ProjectReference Include="..\Explo.Platform.Windows\Explo.Platform.Windows.csproj" />
+    <ProjectReference Include="..\Explo.Platform.Linux\Explo.Platform.Linux.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,7 +21,7 @@
   </ItemGroup>
 
   <!-- Native storage engine (Windows x64), built by native/build.ps1. Optional: without it the managed walk is used. -->
-  <ItemGroup Condition="Exists('..\..\native\build\Explo.Native.dll')">
+  <ItemGroup Condition="Exists('..\..\native\build\Explo.Native.dll') And ('$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('win')))">
     <None Include="..\..\native\build\Explo.Native.dll" Link="Explo.Native.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

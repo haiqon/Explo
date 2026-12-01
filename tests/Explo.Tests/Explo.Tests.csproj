@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Explo.UI\Explo.UI.csproj" />
     <ProjectReference Include="..\..\src\Explo.Platform.Windows\Explo.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\src\Explo.Platform.Linux\Explo.Platform.Linux.csproj" />
   </ItemGroup>
   <ItemGroup Condition="Exists('..\..\native\build\Explo.Native.dll')">
     <None Include="..\..\native\build\Explo.Native.dll" Link="Explo.Native.dll" CopyToOutputDirectory="PreserveNewest" />

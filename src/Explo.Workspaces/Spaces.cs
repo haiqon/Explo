@@ -115,7 +115,7 @@ public sealed class SpacesStore
 
     public void AddPlace(Place p)
     {
-        Places.RemoveAll(x => x.Path.Equals(p.Path, StringComparison.OrdinalIgnoreCase));
+        Places.RemoveAll(x => x.Path.Equals(p.Path, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
         Places.Add(p);
         Changed();
     }

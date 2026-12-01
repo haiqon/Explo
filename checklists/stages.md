@@ -179,6 +179,18 @@ what changed. Destructive tests run only in temporary folders.
       running by itself and stopping when switched off
 - [ ] Not tested by hand: editing a rule through the dialogs and the folder picker in the window
 
+## 16 Linux compatibility: done as far as this machine allows
+
+- [x] `Explo.Platform.Linux`: shell (xdg-open, FileManager1.ShowItems over dbus-send, fallback), file
+      clipboard (wl-clipboard / xclip; gnome-copied-files or uri-list), registered behind IsLinux()
+- [x] Walk skips pseudo filesystems from /proc/self/mountinfo (octal escapes handled)
+- [x] SameVolume from the mount table on Linux (moves across mounts copy then delete; trash refuses them)
+- [x] Path comparisons in new code follow the platform (case-sensitive on Linux)
+- [x] Trash named by platform in every message and command
+- [x] `dotnet publish -r linux-x64` builds; the Windows native DLL is left out of it
+- [x] Tests (on Windows): mountinfo parsing, mount lookup, file URIs, clipboard formats
+- [ ] Run on Linux: not possible here (no Linux machine, VM, WSL or Docker); see manual-qa.md "Linux"
+
 ## Next
 
 

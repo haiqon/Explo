@@ -27,6 +27,8 @@ public sealed class ManagedWalkScanner : IScanBackend
         var sw = Stopwatch.StartNew();
         long items = 0, lastReport = 0;
         var top = new Tmp { Name = root, Dir = true };
+        // Linux: /proc, /sys, /dev and other pseudo filesystems are listed but not walked.
+        var skip = Mounts.VirtualMountPoints();
 
         void Walk(Tmp node, string path, int depth)
         {
@@ -38,7 +40,11 @@ public sealed class ManagedWalkScanner : IScanBackend
             {
                 var k = new Tmp { Name = e.Name, Dir = e.IsDirectory, Size = (ulong)Math.Max(0, e.Size) };
                 kids.Add(k);
-                if (e.IsDirectory && !e.IsLink) subdirs.Add((k, Path.Combine(path, e.Name)));
+                if (e.IsDirectory && !e.IsLink)
+                {
+                    var sub = Path.Combine(path, e.Name);
+                    if (skip.Count == 0 || !skip.Contains(sub)) subdirs.Add((k, sub));
+                }
             }
             node.Kids = kids;
             long n = Interlocked.Add(ref items, entries.Count);

@@ -3,6 +3,14 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Fix (Linux): moving a folder to another mount no longer fails with a cross-device error (the mount
+  table decides what a rename can do); the trash no longer accepts items from other mounts. The trash is
+  called by its platform's name everywhere (Recycle Bin on Windows, Trash elsewhere).
+- Linux (built for linux-x64, not yet run on Linux; see docs/LINUX.md): `Explo.Platform.Linux` with a
+  shell service (xdg-open; "Show in folder" through the freedesktop FileManager1 D-Bus call) and the
+  system file clipboard through wl-clipboard or xclip in the formats GNOME-family and KDE file managers
+  use. The walk leaves out /proc, /sys, /dev and other pseudo filesystems. The Windows-only native DLL
+  is no longer put into non-Windows publish output.
 - Automation ("Automation…" on the background or in the palette, "New rule for this folder…" on
   folders): rules that move, copy, rename or recycle the files of a folder (optionally its subfolders)
   that match a condition written in the search language. Destinations take tokens ({type}, {ext},

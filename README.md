@@ -15,7 +15,7 @@ the disk, all in a fluid, spring-animated glass interface.
 ## Platforms
 
 Windows 11 x64 first. The UI, rendering, search and analytics are cross-platform (Avalonia +
-SkiaSharp + .NET 10); Linux support is planned. Windows-specific features live in
+SkiaSharp + .NET 10); a Linux build exists but has not been run on Linux yet (docs/LINUX.md). Windows-specific features live in
 `Explo.Platform.Windows`.
 
 ## Build and run

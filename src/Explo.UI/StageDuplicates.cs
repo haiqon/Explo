@@ -122,7 +122,7 @@ public sealed partial class Stage
             // The removed copies leave the list; groups with one file left are no longer duplicates.
             d.Report = new DuplicateReport
             {
-                Groups = r.Groups.Select(g => g with { Files = g.Files.Where(f => !go.Contains(f.Path, StringComparer.OrdinalIgnoreCase)).ToList() })
+                Groups = r.Groups.Select(g => g with { Files = g.Files.Where(f => !go.Contains(f.Path, NameRules.PathComparer)).ToList() })
                                  .Where(g => g.Files.Count > 1).ToList(),
                 FilesLooked = r.FilesLooked, BytesHashed = r.BytesHashed, CloudSkipped = r.CloudSkipped, Unreadable = r.Unreadable, HardLinks = r.HardLinks,
             };
@@ -135,7 +135,7 @@ public sealed partial class Stage
             Done();
         }
         else
-            Confirm("Delete duplicates permanently?", $"{Items(go.Length)} ({Theme.Bytes((ulong)freed)}) can't go to the Recycle Bin and will be deleted permanently. This cannot be undone.",
+            Confirm("Delete duplicates permanently?", $"{Items(go.Length)} ({Theme.Bytes((ulong)freed)}) can't go to the {Bin} and will be deleted permanently. This cannot be undone.",
                     "Delete", danger: true, () => { Ops.Enqueue(OpKind.Delete, go); Done(); });
     }
 
@@ -171,7 +171,7 @@ public sealed partial class Stage
         SKRect Btn(float w) { var b = new SKRect(bx - w, r.Top + 14, bx, r.Top + 46); bx -= w + 8; return b; }
         if (ui.Button("dup-close", Btn(38), "×", size: 18)) { CloseDuplicates(); return; }
         int marked = d.Marked.Count;
-        string trashLabel = marked == 0 ? "Move marked to Recycle Bin" : $"Move {marked:N0} to {(Ops.Trash?.DisplayName ?? "Recycle Bin")}";
+        string trashLabel = marked == 0 ? $"Move marked to {Bin}" : $"Move {marked:N0} to {Bin}";
         if (ui.Button("dup-trash", Btn(P.Measure(trashLabel, 12.5f) + 28), trashLabel, primary: marked > 0, enabled: marked > 0 && !d.Busy)) TrashMarked();
         string minLabel = $"Min size: {Theme.Bytes((ulong)MinSizes[d.MinSizeStep])}";
         if (ui.Button("dup-min", Btn(P.Measure(minLabel, 12.5f) + 28), minLabel, enabled: true))

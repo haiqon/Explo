@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **15, Automation System** (14 Command Palette done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **16, Linux compatibility** (15 Automation System done).
 
 ## Decisions
 
@@ -60,7 +60,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **15, Automation System** (14 C
   repositories, recent searches and paths; fuzzy ranking with recent commands first.
 - Automation (stage 15): rules (folder + search-language condition + move/copy/rename/recycle with
   tokens), previewed, run through the queue with Undo, or by themselves when files arrive.
-- `tests/Explo.Tests`: 108 tests pass (7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Linux (stage 16): `Explo.Platform.Linux` (xdg-open, FileManager1 reveal, wl-clipboard/xclip file
+  clipboard), pseudo filesystems skipped, mount-aware moves; `dotnet publish -r linux-x64` succeeds.
+- `tests/Explo.Tests`: 112 tests pass (4 for Linux logic, 7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -72,7 +74,8 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
 
 - MFT scanning in the app itself: the engine's record mode was verified elevated in the native smoke
   test (C: in 25 s, 3.94 M nodes). Explo is not run as administrator, so the app walks.
-- Linux: nothing runs there yet beyond what plain `net10.0` code implies.
+- Linux: built for linux-x64 and its logic unit-tested on Windows, but never run on Linux (no Linux
+  machine, VM or WSL here); `docs/LINUX.md` lists what is untested.
 - Interactive behaviour was checked by headless rendering, tests and launch/close of the window. Not
   yet exercised by hand: drag and drop with Explorer, the native Shell menu, Open with and Windows
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
@@ -137,5 +140,5 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
 2. Archive Manager.
 3. Quick Look backends: PDF (PDFium), media, archives, as Windows backends.
 4. Release pipeline: Explo.Setup.exe, license bundle check, CI build number and commit.
-5. Linux backend: shell service, clipboard, and a native or managed scanner (trash and watcher already
-   work there through the cross-platform implementations).
+5. Run Explo on a Linux desktop (GNOME and KDE, X11 and Wayland) and go through the Linux part of
+   `checklists/manual-qa.md`.

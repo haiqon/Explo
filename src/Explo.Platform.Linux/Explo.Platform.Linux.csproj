@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Explo.Platform.Linux</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Explo.Core\Explo.Core.csproj" />
+    <ProjectReference Include="..\Explo.Shell\Explo.Shell.csproj" />
+    <ProjectReference Include="..\Explo.FileSystem\Explo.FileSystem.csproj" />
+  </ItemGroup>
+</Project>

@@ -68,7 +68,11 @@ static class Bootstrap
                 PlatformServices.Register<IScanBackend[]>(new IScanBackend[] { new Explo.Platform.Windows.NativeScanBackend() });
         }
         else if (OperatingSystem.IsLinux())
+        {
             PlatformServices.Register<ITrash>(new FreedesktopTrash(null));
+            PlatformServices.Register<IShellService>(new Explo.Platform.Linux.LinuxShellService());
+            if (Explo.Platform.Linux.LinuxClipboard.TryCreate() is { } clip) PlatformServices.Register<IFileClipboard>(clip);
+        }
         // Further Linux / macOS backends register here when they exist; the shared defaults cover the rest.
     }
 

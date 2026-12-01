@@ -1,7 +1,7 @@
 # Architecture
 
 Decided 2026-12-01: **Avalonia 11 + SkiaSharp + .NET 10**, following Chop's custom rendering
-architecture. Windows 11 is the first target; Linux comes later. WPF is not used anywhere.
+architecture. Windows 11 is the first target; Linux builds (see LINUX.md) but is not yet tested on Linux. WPF is not used anywhere.
 
 ## Principles
 
@@ -15,7 +15,7 @@ architecture. Windows 11 is the first target; Linux comes later. WPF is not used
 3. **Platform code lives in backends.** Shared code depends on interfaces (`IShellService`,
    `IScanBackend`, `IPreviewProvider`, `IFileClipboard`, `ITrash`, `IChangeWatcherFactory`). `Explo.Platform.Windows` implements them with plain Win32
    and P/Invoke, marked `[SupportedOSPlatform("windows")]`, and is touched only behind
-   `OperatingSystem.IsWindows()`. A future `Explo.Platform.Linux` registers the same way.
+   `OperatingSystem.IsWindows()`. `Explo.Platform.Linux` registers the same way behind `OperatingSystem.IsLinux()`.
 4. **WarpTree's engine stays native.** `native/Explo.Native` is the C++20 MFT scanner, flat index and
    search, behind a flat C ABI. On other platforms, or without the DLL, the managed walk is used.
 
@@ -47,6 +47,8 @@ src/
   Explo.Platform.Windows WindowsShellService, ShellContextMenu, WindowsTrash (Recycle Bin with restore),
                          WindowsClipboard (CF_HDROP), UsnChangeWatcher + WindowsChangeWatcherFactory,
                          NativeScanBackend (P/Invoke)
+  Explo.Platform.Linux   LinuxShellService (xdg-open, FileManager1 over D-Bus), LinuxClipboard (wl-clipboard
+                         or xclip processes), file URI and clipboard format helpers
 native/
   Explo.Native           C++20 DLL from WarpTree: MFT reader, walk, model, search (C ABI v1.1)
 tests/
@@ -56,7 +58,7 @@ tests/
 
 Dependency direction: App → UI → (Rendering, Animation, Visualization, Preview, Workspaces, Search,
 Analytics, Indexer, Shell, Plugins) → (StorageEngine, FileSystem) → Core. Only App references
-Platform.Windows.
+Platform.Windows and Platform.Linux.
 
 ## Threading
 

@@ -50,7 +50,7 @@ public sealed partial class Stage
     AutoCard? autoCard;
     bool rulesErrorShown;
 
-    static readonly string[] ActionNames = { "Move to", "Copy to", "Rename", "Recycle Bin" };
+    string[] ActionNames => new[] { "Move to", "Copy to", "Rename", Bin };
 
     void OpenAutomation(string? newRuleFolder = null)
     {
@@ -129,7 +129,7 @@ public sealed partial class Stage
                 foreach (var s in steps) { Ops.Enqueue(OpKind.Rename, new[] { s.Source }, newName: Path.GetFileName(s.Destination!)); queued++; }
                 break;
             default:
-                foreach (var g in steps.GroupBy(s => Path.GetDirectoryName(s.Destination!)!, StringComparer.OrdinalIgnoreCase))
+                foreach (var g in steps.GroupBy(s => Path.GetDirectoryName(s.Destination!)!, NameRules.PathComparer))
                 {
                     try { Directory.CreateDirectory(g.Key); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast($"Could not make \"{g.Key}\": {ex.Message}"); continue; }
@@ -140,7 +140,7 @@ public sealed partial class Stage
         }
         var stored = Rules.Rules.FirstOrDefault(x => x.Id == rule.Id);
         if (stored != null) { var c = stored.Clone(); c.LastRunUtc = DateTime.UtcNow; c.LastCount = queued; Rules.Put(c); }
-        string verb = rule.Action switch { RuleAction.MoveTo => "moved", RuleAction.CopyTo => "copied", RuleAction.Rename => "renamed", _ => "sent to the Recycle Bin" };
+        string verb = rule.Action switch { RuleAction.MoveTo => "moved", RuleAction.CopyTo => "copied", RuleAction.Rename => "renamed", _ => $"sent to the {Bin}" };
         Toast($"{rule.Name}: {queued:N0} file{(queued == 1 ? "" : "s")} {verb}" + (quiet ? " (by itself)" : ""), "Undo", Undo);
         return queued;
     }
@@ -150,7 +150,7 @@ public sealed partial class Stage
         if (autoCard?.Plan is not { } plan || autoCard.Planning) return;
         if (plan.Errors.Count > 0 && plan.RunnableCount == 0) return;
         if (plan.Rule.Action == RuleAction.Trash)
-            Confirm("Send to the Recycle Bin?", $"{plan.RunnableCount:N0} files matched by \"{plan.Rule.Name}\" go to the Recycle Bin.", "Move to Recycle Bin", true, () => RunPlan(plan));
+            Confirm($"Send to the {Bin}?", $"{plan.RunnableCount:N0} files matched by \"{plan.Rule.Name}\" go to the {Bin}.", $"Move to {Bin}", true, () => RunPlan(plan));
         else RunPlan(plan);
         if (autoCard != null) autoCard.PlannedVersion = -1;   // plan again: what is left
     }
@@ -429,7 +429,7 @@ public sealed partial class Stage
                 var rel = Path.GetRelativePath(sel.Folder, st.Source);
                 P.Text(P.Fit(rel, half - 20, 12), pl.Left + 10, ry, 12, skip ? Theme.Dim : Theme.Text);
                 P.Text("→", pl.Left + half, ry, 12, Theme.Dim, false, 0);
-                string to = skip ? $"left alone: {st.Skipped}" : st.Destination == null ? "Recycle Bin" :
+                string to = skip ? $"left alone: {st.Skipped}" : st.Destination == null ? Bin :
                             sel.Action == RuleAction.Rename ? Path.GetFileName(st.Destination) : Path.GetDirectoryName(st.Destination)!;
                 P.Text(P.Fit(to, pl.Width - half - 30, 12), pl.Left + half + 16, ry, 12, skip ? Theme.Dim : sel.Action == RuleAction.Trash ? Theme.Warn : Theme.Ok);
             }
@@ -454,7 +454,7 @@ public sealed partial class Stage
         }
     }
 
-    static string Verb(RuleAction a) => a switch { RuleAction.MoveTo => "moved", RuleAction.CopyTo => "copied", RuleAction.Rename => "renamed", _ => "sent to the Recycle Bin" };
+    string Verb(RuleAction a) => a switch { RuleAction.MoveTo => "moved", RuleAction.CopyTo => "copied", RuleAction.Rename => "renamed", _ => $"sent to the {Bin}" };
 
     // ---------- headless helpers (tests, screenshots) ----------
 

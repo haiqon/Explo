@@ -135,7 +135,7 @@ public sealed class FileOperationQueue : IDisposable
 
     static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
 
-    static string Describe(FileOperation op)
+    string Describe(FileOperation op)
     {
         string items = op.Sources.Count == 1 ? $"\"{Path.GetFileName(Path.TrimEndingDirectorySeparator(op.Sources[0]))}\"" : Count(op.Sources.Count, "item");
         string into = "";
@@ -152,7 +152,7 @@ public sealed class FileOperationQueue : IDisposable
             OpKind.Duplicate => $"Duplicate {items}",
             OpKind.NewFolder => $"New folder \"{op.NewName}\"",
             OpKind.NewFile => $"New file \"{op.NewName}\"",
-            OpKind.Trash => $"Move {items} to the Recycle Bin",
+            OpKind.Trash => $"Move {items} to the {trash?.DisplayName ?? "Recycle Bin"}",
             OpKind.Delete => $"Delete {items} permanently",
             OpKind.Extract => op.Entries is { Count: > 0 } e
                 ? $"Extract {(e.Count == 1 ? "\"" + e[0].Split('/')[^1] + "\"" : Count(e.Count, "item"))} from {items}{into}"
@@ -519,7 +519,7 @@ public sealed class FileOperationQueue : IDisposable
 
     async Task TrashItems(Ctx c)
     {
-        if (trash == null) throw new IOException("There is no Recycle Bin on this system.");
+        if (trash == null) throw new IOException((OperatingSystem.IsWindows() ? "There is no Recycle Bin on this system." : "There is no trash on this system."));
         var items = NameRules.WithoutNested(c.Op.Sources);
         c.Op.TotalItems = items.Length;
         foreach (var p in items)

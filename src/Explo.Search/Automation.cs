@@ -146,7 +146,7 @@ public static class AutomationPlanner
                     if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return new PlannedStep(src, null, "the new name is not valid");
                     var dest = Path.Combine(fi.DirectoryName!, name);
                     if (string.Equals(dest, src, StringComparison.Ordinal)) return new PlannedStep(src, dest, "already named so");
-                    bool caseOnly = string.Equals(dest, src, StringComparison.OrdinalIgnoreCase);
+                    bool caseOnly = string.Equals(dest, src, Explo.FileSystem.NameRules.PathComparison);   // Windows: a change of case only
                     if (!taken.Add(dest)) return new PlannedStep(src, dest, "another file gets this name");
                     if (!caseOnly && (File.Exists(dest) || Directory.Exists(dest))) return new PlannedStep(src, dest, "a file with this name exists");
                     return new PlannedStep(src, dest);
@@ -154,7 +154,7 @@ public static class AutomationPlanner
             default:
                 {
                     var dir = Path.GetFullPath(Expand(rule.Target, fi, n, forName: false));
-                    if (string.Equals(Path.TrimEndingDirectorySeparator(dir), Path.TrimEndingDirectorySeparator(fi.DirectoryName!), StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(Path.TrimEndingDirectorySeparator(dir), Path.TrimEndingDirectorySeparator(fi.DirectoryName!), Explo.FileSystem.NameRules.PathComparison))
                         return new PlannedStep(src, Path.Combine(dir, fi.Name), "already there");
                     var dest = Path.Combine(dir, fi.Name);
                     if (!taken.Add(dest)) return new PlannedStep(src, dest, "another file goes to the same place");

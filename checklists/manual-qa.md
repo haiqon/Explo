@@ -42,3 +42,15 @@ mkdir $env:TEMP\explo-qa; dotnet run --project src\Explo.App -- $env:TEMP\explo-
 - [ ] Rename the selected file in Explorer: it stays selected under its new name
 - [ ] Unzip a large archive into the shown folder: the map keeps drawing smoothly while it updates
 - [ ] Header pill reads "live · USN journal" on NTFS; on a USB stick (FAT/exFAT) "file system events"
+
+## Linux (not yet done: no Linux machine was available)
+
+- [ ] Starts on GNOME (Wayland and X11) and KDE Plasma; text renders with a system font
+- [ ] Scan of / finishes without descending into /proc, /sys, /dev; home folder scan matches `du`
+- [ ] Watching: create, rename, delete in a terminal show on the map
+- [ ] Trash: Del moves to ~/.local/share/Trash (visible in the file manager's Trash), Undo restores
+- [ ] Move a folder to a USB stick or other mount: copied, then removed; Undo brings it back
+- [ ] Copy in Explo, paste in Nautilus / Dolphin; copy there, paste in Explo; cut keeps its meaning
+- [ ] Show in folder selects the item in Nautilus / Dolphin; Open uses the default application
+- [ ] Open terminal here; git badges with the distribution's git; 7z archives with 7zz
+- [ ] A second Explo window does not run automatic rules a second time
