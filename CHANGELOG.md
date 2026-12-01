@@ -3,6 +3,14 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Smart cleanup ("Clean up…" on the background, "Clean up this folder…" on folders): categories of what
+  can go, each saying what it is and what removing it costs: caches and junk (Thumbs.db, .DS_Store,
+  __pycache__, Office lock files, temp files and crash dumps older than a week) are checked; rebuildable
+  build output (node_modules beside a package.json, bin/obj beside a project file, Rust target, Gradle
+  build, web framework caches, .vs) and things to review (old logs, old installers in Downloads, large
+  files untouched for a year, empty folders) are not. Nothing in .git or system folders is offered.
+  Checked categories go to the Recycle Bin through the queue (Undo works), after a confirmation when
+  something has to be rebuilt.
 - Duplicate finder ("Find duplicates…" on the background, "Find duplicates in this folder" on folders):
   files with identical contents, found by size from the index, then a SHA-256 of their first and last
   16 KB, then a SHA-256 of the whole file; groups ordered by the space they waste. Online-only cloud files

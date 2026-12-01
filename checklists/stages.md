@@ -103,6 +103,17 @@ what changed. Destructive tests run only in temporary folders.
       card's trash flow on a Stage (refusal, keep-one, changed file, Undo)
 - [ ] Hash cache between runs; replace copies with hard links
 
+## 10 Smart Cleanup: done
+
+- [x] Rules: project-aware build output (node_modules, bin/obj, target, Gradle, web caches, .vs), Python
+      caches, OS junk, Office locks, old temp files and dumps, old logs, old installers in Downloads,
+      large files untouched for a year, empty folders; .git and system folders never offered
+- [x] Card: categories with safety tags and sizes, the picked category's items (reveal on click)
+- [x] Recycle Bin through the queue with Undo; confirmation for rebuildable and review categories
+- [x] Tests: every rule on a temp tree (including what must not match), the card's trash and Undo,
+      the confirmation for node_modules
+- [ ] Browser and app caches outside the open folder (per-app locations)
+
 ## Next
 
 

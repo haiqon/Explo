@@ -65,7 +65,7 @@ public sealed partial class Stage
             AddArchiveItems((l, s, r, e) => Add(l, s, r, e), items, background: true);
             L.Add(MenuItem.Line);
             Add("Copy path", "Ctrl+Shift+C", CopyPaths);
-            if (!InArchive) Add("Find duplicates…", "", () => FindDuplicates(0));
+            if (!InArchive) { Add("Find duplicates…", "", () => FindDuplicates(0)); Add("Clean up…", "", () => OpenCleanup(0)); }
             Add("Rescan", "F5", () => { if (scanRoot != null) Scan(scanRoot); });
             Add("Properties", "Alt+Enter", ShowProperties);
         }
@@ -79,7 +79,7 @@ public sealed partial class Stage
                 Add("Open in new tab", "", () => NewTab(folder));
                 if (IsSplit) Add("Open on the other side", "", () => OpenOnOtherSide(folder));
             }
-            if (dir) { var fid = items[0]; Add("Search in this folder", "", () => SearchIn(fid)); if (!InArchive) Add("Find duplicates in this folder", "", () => FindDuplicates(fid)); }
+            if (dir) { var fid = items[0]; Add("Search in this folder", "", () => SearchIn(fid)); if (!InArchive) { Add("Find duplicates in this folder", "", () => FindDuplicates(fid)); Add("Clean up this folder…", "", () => OpenCleanup(fid)); } }
             if (one && !dir && shell.CanOpenWith) Add("Open with…", "", OpenWith);
             Add(InArchive ? "Show archive in folder" : "Show in folder", "", () => shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(selected)), one);
             L.Add(MenuItem.Line);

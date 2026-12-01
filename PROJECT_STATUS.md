@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **09, Duplicate Finder** (08 Advanced Search done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **10, Smart Cleanup** (09 Duplicate Finder done).
 
 ## Decisions
 
@@ -47,7 +47,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **09, Duplicate Finder** (08 Ad
   and on-disk filters (dates, contents), ranking, results panel with keyboard, recent searches.
 - Duplicate finder (stage 09): size → edge hash → full SHA-256; hard links and cloud placeholders
   handled; marked copies go to the Recycle Bin with Undo; at least one copy always kept.
-- `tests/Explo.Tests`: 84 tests pass (4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Smart cleanup (stage 10): rule-based categories (safe / rebuildable / review) from the index plus
+  dates for the few that need them; Recycle Bin with Undo; confirmation for rebuildable items.
+- `tests/Explo.Tests`: 87 tests pass (3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
