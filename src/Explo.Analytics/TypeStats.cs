@@ -9,6 +9,8 @@ public sealed record TypeStat(string Extension, string Category, int Files, ulon
 public static class TypeStats
 {
     static readonly Dictionary<string, string> Categories = new(StringComparer.OrdinalIgnoreCase);
+    // Looked up by a span of the name: every view asks this for every visible file, every frame.
+    static readonly Dictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> ExtLookup = Categories.GetAlternateLookup<ReadOnlySpan<char>>();
 
     static TypeStats()
     {
@@ -25,8 +27,7 @@ public static class TypeStats
 
     public static string CategoryOf(string name)
     {
-        var ext = Path.GetExtension(name);
-        return Categories.TryGetValue(ext, out var c) ? c : "Other";
+        return ExtLookup.TryGetValue(Path.GetExtension(name.AsSpan()), out var c) ? c : "Other";
     }
 
     public static IReadOnlyList<TypeStat> ByExtension(StorageIndex ix, uint root = 0)

@@ -65,7 +65,8 @@ public sealed class StorageIndex
     public bool IsAlive(uint id) => id < Count && (Flags[(int)id] & DeadFlag) == 0;
     public int ChildCount(uint id) => kids[(int)id]?.Count ?? 0;
 
-    public IReadOnlyList<uint> ChildIds(uint id) => (IReadOnlyList<uint>?)kids[(int)id] ?? Array.Empty<uint>();
+    /// <summary>A folder's children, largest first. A struct: <c>foreach</c> over it allocates nothing.</summary>
+    public ChildList ChildIds(uint id) => new(kids[(int)id]);
 
     public int FileCount
     {
@@ -330,4 +331,20 @@ public interface IScanBackend
     /// <summary>True when this backend can scan the given path on this machine right now.</summary>
     bool CanScan(string root);
     StorageIndex Scan(string root, IProgress<long>? progress, CancellationToken ct);
+}
+
+/// <summary>
+/// The children of one folder, as the index holds them. Hot drawing loops walk these for every visible node
+/// every frame; as an interface the enumerator would be boxed each time, as this struct it is not.
+/// </summary>
+public readonly struct ChildList : IReadOnlyList<uint>
+{
+    readonly List<uint>? list;
+    public ChildList(List<uint>? list) => this.list = list;
+    public int Count => list?.Count ?? 0;
+    public uint this[int i] => list![i];
+    public List<uint>.Enumerator GetEnumerator() => (list ?? Empty).GetEnumerator();
+    IEnumerator<uint> IEnumerable<uint>.GetEnumerator() => GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    static readonly List<uint> Empty = new();
 }

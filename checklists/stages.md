@@ -191,6 +191,17 @@ what changed. Destructive tests run only in temporary folders.
 - [x] Tests (on Windows): mountinfo parsing, mount lookup, file URIs, clipboard formats
 - [ ] Run on Linux: not possible here (no Linux machine, VM, WSL or Docker); see manual-qa.md "Linux"
 
+## 17 Performance optimization: done
+
+- [x] `Explo --bench` (Release): scan, every view settled and flying, `--nodraw` for Explo's own work,
+      KB per frame, collections, search latency, memory
+- [x] Baseline on 1.04 M items; hot spots: per-item SKPaint/SKShader/SKPath, boxed child enumerators,
+      extension substrings, tree layout lists and closures, City buffer copies and box-comparing sort
+- [x] Fixed each; results in docs/PERFORMANCE.md (before/after tables)
+- [x] Pixel comparison with the previous build (map identical; other views within rounding, see doc)
+- [x] PerformanceTests: every view under 400 KB per settled frame (fails on the previous build)
+- [ ] City spatial grid, cached tree layout: measured, not done (docs/PERFORMANCE.md "Not done")
+
 ## Next
 
 

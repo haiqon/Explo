@@ -132,13 +132,12 @@ public sealed partial class Stage
                 var col = Rgb(Colors.Depth(depth));
                 float fade = (float)Math.Min(1.0, depth * 0.12);
                 P.Circle(fx, fy, fr, col.A(0.10f + 0.06f * (1 - fade) + (isHover ? 0.06f : 0)));
-                using var rim = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = (float)Math.Clamp(sr / 120.0, 1.0, 3.0), Color = col.A(dim ? 0.25f : 0.75f) };
-                P.C.DrawCircle(fx, fy, fr, rim);
+                float rimW = (float)Math.Clamp(sr / 120.0, 1.0, 3.0);
+                P.C.DrawCircle(fx, fy, fr, P.Stroker(rimW, col.A(dim ? 0.25f : 0.75f)));
                 if (fr > 30)
                 {
                     // Gloss along the top edge.
-                    using var gl = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = rim.StrokeWidth * 1.6f, Color = SKColors.White.A(0.10f), StrokeCap = SKStrokeCap.Round };
-                    P.C.DrawArc(new SKRect(fx - fr * 0.93f, fy - fr * 0.93f, fx + fr * 0.93f, fy + fr * 0.93f), 205, 50, false, gl);
+                    P.C.DrawArc(new SKRect(fx - fr * 0.93f, fy - fr * 0.93f, fx + fr * 0.93f, fy + fr * 0.93f), 205, 50, false, P.Stroker(rimW * 1.6f, SKColors.White.A(0.10f), SKStrokeCap.Round));
                 }
             }
             else
@@ -148,17 +147,13 @@ public sealed partial class Stage
                 if (fr > 3)
                 {
                     // A lit sphere: light from the upper left, WarpTree's file shader.
-                    using var sh = SKShader.CreateRadialGradient(new SKPoint(fx - fr * 0.45f, fy - fr * 0.6f), fr * 1.55f,
-                        new[] { Theme.Mix(col, SKColors.White, 0.45f), col, Theme.Mix(col, SKColors.Black, 0.55f) }, new[] { 0f, 0.45f, 1f }, SKShaderTileMode.Clamp);
-                    using var p = new SKPaint { IsAntialias = true, Shader = sh };
-                    P.C.DrawCircle(fx, fy, fr, p);
+                    P.Ball(fx, fy, fr, col);
                 }
                 else P.Circle(fx, fy, fr, col);
             }
             if (isSel || isHover || isDrop)
             {
-                using var o = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = isSel || isDrop ? 2.2f : 1.4f, Color = isDrop ? Theme.Ok : isSel ? Theme.Accent : SKColors.White.A(0.8f) };
-                P.C.DrawCircle(fx, fy, fr + 1, o);
+                P.C.DrawCircle(fx, fy, fr + 1, P.Stroker(isSel || isDrop ? 2.2f : 1.4f, isDrop ? Theme.Ok : isSel ? Theme.Accent : SKColors.White.A(0.8f)));
             }
             bDrawn.Add((node, fx, fy, fr));
             if (bDrawn.Count < 4000) drawn.Add((node, new SKRect(fx - fr, fy - fr, fx + fr, fy + fr)));
@@ -275,31 +270,24 @@ public sealed partial class Stage
                 double a0 = Math.Max(0.0, s0) * Math.Tau, a1 = Math.Min(1.0, s1) * Math.Tau;
                 if ((a1 - a0) * r1 < 0.6) return;
                 float ro = (float)Math.Min(r1, sR + 1), ri = (float)r0;
-                using var path = new SKPath();
+                // The sector in unit space around the centre (1 = ro), filled and outlined by the painter.
+                float k = Math.Max(1, ro), uo = ro / k, ui = ri / k;
+                var path = P.Scratch();
                 float start = (float)(a0 * 180 / Math.PI) - 90, sweep = (float)((a1 - a0) * 180 / Math.PI);
-                var outer = new SKRect(sCx - ro, sCy - ro, sCx + ro, sCy + ro);
                 if (sweep >= 359.99f)
                 {
-                    path.AddCircle(sCx, sCy, ro);
-                    if (ri >= 1) path.AddCircle(sCx, sCy, ri, SKPathDirection.CounterClockwise);
+                    path.AddCircle(0, 0, uo);
+                    if (ri >= 1) path.AddCircle(0, 0, ui, SKPathDirection.CounterClockwise);
                 }
                 else
                 {
-                    path.ArcTo(outer, start, sweep, true);
-                    if (ri >= 1) path.ArcTo(new SKRect(sCx - ri, sCy - ri, sCx + ri, sCy + ri), start + sweep, -sweep, false);
-                    else path.LineTo(sCx, sCy);
+                    path.ArcTo(new SKRect(-uo, -uo, uo, uo), start, sweep, true);
+                    if (ri >= 1) path.ArcTo(new SKRect(-ui, -ui, ui, ui), start + sweep, -sweep, false);
+                    else path.LineTo(0, 0);
                     path.Close();
                 }
-                using (var sh = SKShader.CreateRadialGradient(new SKPoint(sCx, sCy), Math.Max(1, ro),
-                           new[] { Theme.Mix(c, SKColors.White, 0.10f), c, Theme.Mix(c, SKColors.Black, 0.18f) },
-                           new[] { 0f, Math.Clamp((ri + ro) / 2 / Math.Max(1, ro), 0, 1), 1f }, SKShaderTileMode.Clamp))
-                using (var p = new SKPaint { IsAntialias = true, Shader = sh })
-                    P.C.DrawPath(path, p);
-                using (var hair = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, Color = new SKColor(0, 0, 0, 90) })
-                    P.C.DrawPath(path, hair);
-                if (isSel || isDrop)
-                    using (var o = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2.2f, Color = isDrop ? Theme.Ok : Theme.Accent })
-                        P.C.DrawPath(path, o);
+                P.RadialCushion(path, sCx, sCy, k, c, Math.Clamp((ri + ro) / 2 / k, 0, 1), new SKColor(0, 0, 0, 90), 1,
+                                isSel || isDrop ? (isDrop ? Theme.Ok : Theme.Accent) : null, 2.2f);
                 sCount++;
                 sHits.Add((node, ri, ro, (float)a0, (float)a1));
                 if (sCount < 4000)
@@ -307,7 +295,7 @@ public sealed partial class Stage
                     // Bounds of the sector: its four corners and the compass points it sweeps over.
                     float bx0 = float.MaxValue, by0 = float.MaxValue, bx1 = float.MinValue, by1 = float.MinValue;
                     void Add(double a, float rad) { float x = sCx + (float)Math.Sin(a) * rad, y = sCy - (float)Math.Cos(a) * rad; bx0 = Math.Min(bx0, x); bx1 = Math.Max(bx1, x); by0 = Math.Min(by0, y); by1 = Math.Max(by1, y); }
-                    foreach (var rad in new[] { ri, ro }) { Add(a0, rad); Add(a1, rad); for (int q = 0; q < 4; q++) { double qa = q * Math.Tau / 4; if (qa > a0 && qa < a1) Add(qa, rad); } }
+                    for (int w = 0; w < 2; w++) { float rad = w == 0 ? ri : ro; Add(a0, rad); Add(a1, rad); for (int q = 0; q < 4; q++) { double qa = q * Math.Tau / 4; if (qa > a0 && qa < a1) Add(qa, rad); } }
                     drawn.Add((node, new SKRect(bx0, by0, bx1, by1)));
                 }
                 double mid = (r0 + r1) / 2;
@@ -331,10 +319,7 @@ public sealed partial class Stage
             {
                 var r = new SKRect((float)x0, (float)y0, (float)Math.Max(x0 + 0.6, x1 - (x1 - x0 > 3 ? 1 : 0)), (float)y1);
                 // Rounded vertically, almost flat across: the flame graph's cushion.
-                using (var sh = SKShader.CreateLinearGradient(new SKPoint(0, r.Top), new SKPoint(0, r.Bottom),
-                           new[] { Theme.Mix(c, SKColors.White, 0.22f), c, Theme.Mix(c, SKColors.Black, 0.30f) }, new[] { 0f, 0.4f, 1f }, SKShaderTileMode.Clamp))
-                using (var p = new SKPaint { IsAntialias = r.Width > 3, Shader = sh })
-                    P.C.DrawRect(r, p);
+                P.Bar(r, c, r.Width > 3);
                 if (isSel || isDrop) P.Stroke(new SKRect(r.Left + 1, r.Top + 1, r.Right - 1, r.Bottom - 1), 2, isDrop ? Theme.Ok : Theme.Accent, 2);
                 sCount++;
                 sHits.Add((node, r.Left, r.Top, r.Right, r.Bottom));

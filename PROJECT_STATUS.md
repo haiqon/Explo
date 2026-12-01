@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **16, Linux compatibility** (15 Automation System done).
+Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **17, Performance optimization** (16 Linux compatibility done).
 
 ## Decisions
 
@@ -62,7 +62,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **16, Linux compatibility** (15
   tokens), previewed, run through the queue with Undo, or by themselves when files arrive.
 - Linux (stage 16): `Explo.Platform.Linux` (xdg-open, FileManager1 reveal, wl-clipboard/xclip file
   clipboard), pseudo filesystems skipped, mount-aware moves; `dotnet publish -r linux-x64` succeeds.
-- `tests/Explo.Tests`: 112 tests pass (4 for Linux logic, 7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Performance (stage 17): `--bench`; per-item Skia objects, enumerator boxing and extension substrings
+  removed from drawing; collections during the bench 1,196 to 58; see docs/PERFORMANCE.md.
+- `tests/Explo.Tests`: 113 tests pass (1 allocation guard, 4 for Linux logic, 7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -81,6 +83,10 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Performance: City tests every box against the view each frame (about 20 ms of its own work with a
+  million-item city in view), and Tree lays out the visible plant each frame (about 9 ms); frame times
+  were measured with Skia's CPU rasteriser, not the window's GPU path.
 
 - Automation: rules act on files, not folders; they run by themselves only while Explo is open (no
   background service, no schedule) and only on changes (files already there wait for "Run now");

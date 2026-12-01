@@ -31,6 +31,9 @@ static class Program
         //         [--tabs path;path] [--split] [--quicklook] [--dupes [--mark]] [--cleanup] [--timeline] [--spaces] [--git] [--repos] [--palette query] [--automation]
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
+        // Measurements (docs/PERFORMANCE.md): Explo --bench report.txt --root <folder> [--frames 120] [--nodraw]
+        if (args.Length >= 2 && args[0] == "--bench")
+            return Bench.Run(args);
 
         StartRoot = args.FirstOrDefault(a => !a.StartsWith("--") && (Directory.Exists(a) || File.Exists(a) && ArchiveFormats.IsBrowsable(a)));
         AppBuilder.Configure<ExploApp>()

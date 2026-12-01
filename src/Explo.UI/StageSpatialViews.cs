@@ -64,19 +64,10 @@ public sealed partial class Stage
         {
             var col = TypeColor(f.Node);
             if (Dimmed(f.Node)) col = Theme.Mix(col, Theme.Bg, 0.7f);
-            if (f.R > 3)
-            {
-                using var sh = SKShader.CreateRadialGradient(new SKPoint(f.X - f.R * 0.45f, f.Y - f.R * 0.6f), f.R * 1.55f,
-                    new[] { Theme.Mix(col, SKColors.White, 0.45f), col, Theme.Mix(col, SKColors.Black, 0.55f) }, new[] { 0f, 0.45f, 1f }, SKShaderTileMode.Clamp);
-                using var p = new SKPaint { IsAntialias = true, Shader = sh };
-                P.C.DrawCircle(f.X, f.Y, f.R, p);
-            }
+            if (f.R > 3) P.Ball(f.X, f.Y, f.R, col);
             else P.Circle(f.X, f.Y, f.R, col);
             if ((f.Flags & 48) != 0)
-            {
-                using var o = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = (f.Flags & 16) != 0 ? 2.2f : 1.4f, Color = (f.Flags & 16) != 0 ? Theme.Accent : SKColors.White.A(0.8f) };
-                P.C.DrawCircle(f.X, f.Y, f.R + 1, o);
-            }
+                P.C.DrawCircle(f.X, f.Y, f.R + 1, P.Stroker((f.Flags & 16) != 0 ? 2.2f : 1.4f, (f.Flags & 16) != 0 ? Theme.Accent : SKColors.White.A(0.8f)));
             if (drawn.Count < 4000) drawn.Add((f.Node, new SKRect(f.X - f.R, f.Y - f.R, f.X + f.R, f.Y + f.R)));
         }
         foreach (var l in ltree.Labels)
@@ -103,7 +94,15 @@ public sealed partial class Stage
     ref bool cityFitted => ref cur.cityFitted;
     SKPoint[] cityPos = Array.Empty<SKPoint>();
     SKColor[] cityCol = Array.Empty<SKColor>();
-    readonly List<(int box, double depth, float px)> cityVis = new();
+    /// <summary>How far the last frame filled the vertex buffer (the rest is already degenerate).</summary>
+    int cityUsed;
+    readonly SKPaint cityPaint = new() { IsAntialias = false };
+    // Boxes drawn this frame: index and sort key (terraces level by level first, then buildings far to near),
+    // in plain arrays so the sort compares numbers, not boxes.
+    int[] visBox = Array.Empty<int>();
+    double[] visKey = Array.Empty<double>();
+    float[] visPx = Array.Empty<float>();
+    int visCount;
     const int CityMaxBoxes = 30_000;
     readonly SKPoint[] cityCorners = new SKPoint[8];
 
@@ -134,11 +133,13 @@ public sealed partial class Stage
 
         // Which boxes are big enough on screen to draw: the nearest and largest win when there are too many.
         double focal = v.Height / (2 * Math.Tan(CityLayout.Fov / 2));
-        cityVis.Clear();
         var boxes = city.Boxes;
-        for (int i = 0; i < boxes.Count; i++)
+        var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(boxes);
+        if (visBox.Length < all.Length) { visBox = new int[all.Length]; visKey = new double[all.Length]; visPx = new float[all.Length]; }
+        visCount = 0;
+        for (int i = 0; i < all.Length; i++)
         {
-            var b = boxes[i];
+            ref readonly var b = ref all[i];
             double cx = (b.X0 + b.X1) * 0.5, cy = (b.Y0 + b.Y1) * 0.5, cz = (b.Z0 + b.Z1) * 0.5;
             double d = city.Depth(cx, cy, cz);
             double size = Math.Max(Math.Max(b.X1 - b.X0, b.Y1 - b.Y0), b.Z1 - b.Z0);
@@ -147,36 +148,44 @@ public sealed partial class Stage
             if (px < 1.2f) continue;
             if (!city.Project(cx, cy, cz, out var sx, out var sy)) { if (d > city.Near) continue; }
             else if (sx + px < v.Left || sx - px > v.Right || sy + px < v.Top || sy - px > v.Bottom) continue;
-            cityVis.Add((i, d, px));
+            visBox[visCount] = i;
+            visPx[visCount] = -px;   // ascending sort = largest first
+            visKey[visCount] = (b.Flags & 64) != 0 ? -1e15 + b.Z0 : -d;
+            visCount++;
         }
-        if (cityVis.Count > CityMaxBoxes)
+        if (visCount > CityMaxBoxes)
         {
-            cityVis.Sort((a, b) => b.px.CompareTo(a.px));
-            cityVis.RemoveRange(CityMaxBoxes, cityVis.Count - CityMaxBoxes);
+            // Keep the largest on screen: sort by size, then rebuild the keys of the kept ones.
+            Array.Sort(visPx, visBox, 0, visCount);
+            visCount = CityMaxBoxes;
+            for (int k = 0; k < visCount; k++)
+            {
+                ref readonly var b = ref all[visBox[k]];
+                visKey[k] = (b.Flags & 64) != 0 ? -1e15 + b.Z0 : -city.Depth((b.X0 + b.X1) * 0.5, (b.Y0 + b.Y1) * 0.5, (b.Z0 + b.Z1) * 0.5);
+            }
         }
-        // Terraces level by level, then buildings far to near.
-        cityVis.Sort((a, b) =>
-        {
-            var ba = boxes[a.box]; var bb = boxes[b.box];
-            bool ta = (ba.Flags & 64) != 0, tb = (bb.Flags & 64) != 0;
-            if (ta != tb) return ta ? -1 : 1;
-            if (ta && ba.Z0 != bb.Z0) return ba.Z0.CompareTo(bb.Z0);
-            return b.depth.CompareTo(a.depth);
-        });
+        Array.Sort(visKey, visBox, 0, visCount);
 
         // Ground under the city.
         DrawCityQuad(0, 0, 0, (float)CityLayout.World, 0, 0, (float)CityLayout.World, (float)CityLayout.World, 0, 0, (float)CityLayout.World, 0, new SKColor(22, 25, 31));
 
-        int need = cityVis.Count * 18;
-        if (cityPos.Length < need) { cityPos = new SKPoint[need]; cityCol = new SKColor[need]; }
+        // The vertex buffer is kept between frames; SKVertices takes whole arrays, so it grows in steps and the
+        // part past this frame's triangles is filled with degenerate ones (nothing drawn) instead of copying.
+        int need = visCount * 18;
+        if (cityPos.Length < need)
+        {
+            int cap = (need / 6144 + 1) * 6144;
+            Array.Resize(ref cityPos, cap); Array.Resize(ref cityCol, cap);
+            cityUsed = cap;
+        }
         int n = 0;
         var (ex, ey, ez) = city.Eye;
         const double Lx = -0.45, Ly = -0.30, Lz = 0.85;
         double ln = Math.Sqrt(Lx * Lx + Ly * Ly + Lz * Lz);
         float Shade(double nx, double ny, double nz) => (float)(0.40 + 0.70 * Math.Max(0, (nx * Lx + ny * Ly + nz * Lz) / ln));
-        foreach (var (bi, _, _) in cityVis)
+        for (int vi = 0; vi < visCount; vi++)
         {
-            var b = boxes[bi];
+            ref readonly var b = ref all[visBox[vi]];
             SKColor col = Rgb(b.Color);
             bool terrace = (b.Flags & 64) != 0;
             if (!terrace && Dimmed(b.Node)) col = Theme.Mix(col, new SKColor(40, 44, 52), 0.75f);
@@ -213,9 +222,17 @@ public sealed partial class Stage
         }
         if (n > 0)
         {
-            using var verts = SKVertices.CreateCopy(SKVertexMode.Triangles, cityPos.AsSpan(0, n).ToArray(), null, cityCol.AsSpan(0, n).ToArray());
-            using var p = new SKPaint { IsAntialias = false };
-            P.C.DrawVertices(verts, SKBlendMode.Dst, p);
+            // Shrink what is handed over when this frame needs far less than the buffer holds.
+            if (n < cityPos.Length / 4 && cityPos.Length > 6144)
+            {
+                int cap = (n / 6144 + 1) * 6144;
+                Array.Resize(ref cityPos, cap); Array.Resize(ref cityCol, cap);
+                cityUsed = Math.Min(cityUsed, cap);
+            }
+            if (cityUsed > n) { Array.Clear(cityPos, n, cityUsed - n); Array.Clear(cityCol, n, cityUsed - n); }
+            cityUsed = n;
+            using var verts = SKVertices.CreateCopy(SKVertexMode.Triangles, cityPos, null, cityCol);
+            P.C.DrawVertices(verts, SKBlendMode.Dst, cityPaint);
         }
         // Edges of the selected and hovered roofs.
         void Roof(uint id, SKColor c, float w)
@@ -225,10 +242,12 @@ public sealed partial class Stage
             var b = boxes[bi];
             if (!city.Project(b.X0, b.Y0, b.Z1, out var x0, out var y0) || !city.Project(b.X1, b.Y0, b.Z1, out var x1, out var y1) ||
                 !city.Project(b.X1, b.Y1, b.Z1, out var x2, out var y2) || !city.Project(b.X0, b.Y1, b.Z1, out var x3, out var y3)) return;
-            using var path = new SKPath();
+            var path = P.Scratch();
             path.MoveTo(x0, y0); path.LineTo(x1, y1); path.LineTo(x2, y2); path.LineTo(x3, y3); path.Close();
-            using var o = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = w, Color = c, StrokeJoin = SKStrokeJoin.Round };
+            var o = P.Stroker(w, c);
+            o.StrokeJoin = SKStrokeJoin.Round;
             P.C.DrawPath(path, o);
+            o.StrokeJoin = SKStrokeJoin.Miter;
         }
         foreach (var s in sel) Roof(s, Theme.Accent, 2);
         if (hover != NoId) Roof(hover, SKColors.White.A(0.8f), 1.4f);
@@ -240,7 +259,7 @@ public sealed partial class Stage
             if (bi >= 0) { hoverDraw = boxes[bi].Node; hoverDirDraw = ix.IsDir(hoverDraw) ? hoverDraw : ix.Parent[hoverDraw]; }
         }
         else if (mode == Mode.Pan || mode == Mode.Press) hoverDraw = hover;
-        P.Text($"{city.Boxes.Count:N0} boxes · {cityVis.Count:N0} drawn · left-drag orbits, right-drag pans, wheel zooms",
+        P.Text($"{city.Boxes.Count:N0} boxes · {visCount:N0} drawn · left-drag orbits, right-drag pans, wheel zooms",
                v.Left + 8, v.Bottom - 12, 11, Theme.Dim.A(0.8f));
     }
 
@@ -250,9 +269,8 @@ public sealed partial class Stage
     {
         if (!city.Project(x0, y0, z0, out var a, out var b) || !city.Project(x1, y1, z1, out var c1, out var d1) ||
             !city.Project(x2, y2, z2, out var e, out var f) || !city.Project(x3, y3, z3, out var g, out var h)) return;
-        using var path = new SKPath();
+        var path = P.Scratch();
         path.MoveTo(a, b); path.LineTo(c1, d1); path.LineTo(e, f); path.LineTo(g, h); path.Close();
-        using var p = new SKPaint { IsAntialias = true, Color = c };
-        P.C.DrawPath(path, p);
+        P.FillPath(path, c);
     }
 }

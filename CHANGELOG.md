@@ -3,6 +3,14 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Performance (docs/PERFORMANCE.md): `Explo --bench` measures scan, frame times of every view (settled
+  and flying, with and without rasterising), allocations, collections, search and memory. Bubbles,
+  Sunburst, Flame, Tree and City no longer create Skia objects per item per frame (reused paints and
+  path, gradients cached in unit space), child lists enumerate without allocating, file categories are
+  looked up without cutting strings, the tree layout reuses its lists, City keeps its vertex buffer and
+  sorts numeric keys. On 1.04 M items: allocations per frame from 2.6-6.4 MB to under 0.25 MB in those
+  views, collections during the bench 1,196 to 58 (gen2 17 to 2), Sunburst 7.7 to 2.6 ms and Flame 5.4
+  to 1.3 ms of Explo's own work per frame. A test keeps every view under 400 KB per frame.
 - Fix (Linux): moving a folder to another mount no longer fails with a cross-device error (the mount
   table decides what a rename can do); the trash no longer accepts items from other mounts. The trash is
   called by its platform's name everywhere (Recycle Bin on Windows, Trash elsewhere).

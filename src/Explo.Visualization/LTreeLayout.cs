@@ -134,7 +134,7 @@ public sealed class LTreeLayout
         // Sub-folders hang off a binary fork tree: the group splits into two halves of about equal size, each
         // leaning off the parent; repeated forks turn the tips into the dome of a fractal tree.
         const int MaxB = 32;
-        var kids = new List<Kid>(Math.Min(MaxB, k.Count));
+        var kids = Rent();
         foreach (var c in k)
         {
             if (kids.Count >= MaxB) break;
@@ -142,6 +142,7 @@ public sealed class LTreeLayout
             kids.Add(new Kid(c, ix.Size[c]));
         }
         if (kids.Count > 0) Fork(node, kids, ex, ey, ang, len * 0.78, width, depth, rootAlloc, sg.R1, a0, a1);
+        Return(kids);
 
         // Fruit: the biggest files hang in a bunch under the tip, each on its own stalk, placed along a spiral at
         // the first spot where it touches none of its neighbours.
@@ -194,12 +195,25 @@ public sealed class LTreeLayout
         double sx = (px - CamX) * CamS + cx, sy = (py - CamY) * CamS + cy, reach = len * 4.6 * CamS + 8;
         if (Off(sx, sy, reach)) return;
         // Children arrive largest first; deal each to the lighter side.
-        var L = new List<Kid>(); var R = new List<Kid>(); double wl = 0, wr = 0;
+        var L = Rent(); var R = Rent(); double wl = 0, wr = 0;
         foreach (var kd in kids) { if (wl <= wr) { L.Add(kd); wl += kd.W; } else { R.Add(kd); wr += kd.W; } }
         double tot = wl + wr;
         uint col = Bark(depth);
         double mid = a0 + (a1 - a0) * (Math.Sqrt(wl) / (Math.Sqrt(wl) + Math.Sqrt(wr)));
-        void Side(List<Kid> g, double gw, double sign)
+        Side(owner, L, wl, -1, tot, ownerAlloc, col, mid, sx, sy, px, py, ang, len, width, depth, rootAlloc, parentR, a0, a1);
+        Side(owner, R, wr, +1, tot, ownerAlloc, col, mid, sx, sy, px, py, ang, len, width, depth, rootAlloc, parentR, a0, a1);
+        Return(L); Return(R);
+    }
+
+    // Lists of children are reused: a frame forks thousands of times.
+    readonly Stack<List<Kid>> kidLists = new();
+    List<Kid> Rent() => kidLists.Count > 0 ? kidLists.Pop() : new List<Kid>(32);
+    void Return(List<Kid> l) { l.Clear(); kidLists.Push(l); }
+
+    /// <summary>One half of a fork (a method, not a local function: no closure per fork).</summary>
+    void Side(uint owner, List<Kid> g, double gw, double sign, double tot, double ownerAlloc, uint col, double mid, double sx, double sy,
+              double px, double py, double ang, double len, double width, int depth, double rootAlloc, double parentR, double a0, double a1)
+    {
         {
             double frac = gw / tot;
             double theta = 0.42 * (1.15 - 0.6 * frac);   // the heavier half bends less
@@ -224,8 +238,6 @@ public sealed class LTreeLayout
             Hits.Add(new HitItem(owner, sg.X0, sg.Y0, sg.X1, sg.Y1, Math.Max(sg.R0, 3f), false));
             Fork(owner, g, ex, ey, a2, l2 * 0.80, width, depth + 1, rootAlloc, sg.R1, lo, hi);
         }
-        Side(L, wl, -1);
-        Side(R, wr, +1);
     }
 
     /// <summary>Fruit first (drawn on top), then the nearest bough within 4 px. Returns the node or uint.MaxValue.</summary>

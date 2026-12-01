@@ -79,6 +79,85 @@ public sealed class Painter
         p.Style = SKPaintStyle.Fill;
     }
 
+    // ---------- per-item drawing without per-item Skia objects ----------
+    // A view draws up to tens of thousands of balls, slices and bars a frame. Creating an SKPaint, SKShader or
+    // SKPath for each costs a native object, a finalizer and an entry in SkiaSharp's handle table: megabytes a
+    // frame and frequent collections. These reuse one paint and one path, and cache gradients drawn in unit
+    // space (the canvas is scaled onto each item), keyed by colour.
+
+    readonly SKPaint stroker = new() { IsAntialias = true, Style = SKPaintStyle.Stroke };
+    readonly SKPaint shaded = new() { IsAntialias = true, Color = SKColors.Black };
+    readonly SKPath scratch = new();
+    readonly Dictionary<ulong, SKShader> gradients = new();
+
+    /// <summary>The shared stroke paint, set up for one draw call (valid until the next call).</summary>
+    public SKPaint Stroker(float width, SKColor c, SKStrokeCap cap = SKStrokeCap.Butt, bool antialias = true)
+    {
+        stroker.StrokeWidth = width; stroker.Color = c; stroker.StrokeCap = cap; stroker.IsAntialias = antialias;
+        return stroker;
+    }
+
+    public void FillPath(SKPath path, SKColor c)
+    {
+        p.Style = SKPaintStyle.Fill; p.Color = c; p.Shader = null; p.MaskFilter = null;
+        C.DrawPath(path, p);
+    }
+
+    /// <summary>An empty path to build one shape in (valid until the next call).</summary>
+    public SKPath Scratch() { scratch.Reset(); return scratch; }
+
+    SKShader Keep(ulong key, SKShader sh)
+    {
+        if (gradients.Count > 4096) { foreach (var g in gradients.Values) g.Dispose(); gradients.Clear(); }
+        return gradients[key] = sh;
+    }
+
+    /// <summary>A lit sphere (light from the upper left): WarpTree's file shading, as Bubbles and Tree draw files.</summary>
+    public void Ball(float x, float y, float r, SKColor col)
+    {
+        ulong key = 0x1_0000_0000UL | (uint)col;
+        shaded.Shader = gradients.TryGetValue(key, out var sh) ? sh : Keep(key, SKShader.CreateRadialGradient(new SKPoint(-0.45f, -0.6f), 1.55f,
+            new[] { Theme.Mix(col, SKColors.White, 0.45f), col, Theme.Mix(col, SKColors.Black, 0.55f) }, new[] { 0f, 0.45f, 1f }, SKShaderTileMode.Clamp));
+        shaded.IsAntialias = true;
+        C.Save(); C.Translate(x, y); C.Scale(r);
+        C.DrawCircle(0, 0, 1, shaded);
+        C.Restore();
+        shaded.Shader = null;
+    }
+
+    /// <summary>A bar rounded top to bottom (light above, shade below): the flame graph's cushion.</summary>
+    public void Bar(SKRect r, SKColor col, bool antialias)
+    {
+        ulong key = 0x2_0000_0000UL | (uint)col;
+        shaded.Shader = gradients.TryGetValue(key, out var sh) ? sh : Keep(key, SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, 1),
+            new[] { Theme.Mix(col, SKColors.White, 0.22f), col, Theme.Mix(col, SKColors.Black, 0.30f) }, new[] { 0f, 0.4f, 1f }, SKShaderTileMode.Clamp));
+        shaded.IsAntialias = antialias;
+        C.Save(); C.Translate(r.Left, r.Top); C.Scale(r.Width, r.Height);
+        C.DrawRect(0, 0, 1, 1, shaded);
+        C.Restore();
+        shaded.Shader = null;
+    }
+
+    /// <summary>
+    /// Fills a path given in unit space around a centre (radius 1 = <paramref name="radius"/> pixels) with a radial
+    /// cushion that is lightest at the centre and brightest at <paramref name="mid"/>; then, in the same space, an
+    /// outline of <paramref name="hair"/> pixels and an optional second one.
+    /// </summary>
+    public void RadialCushion(SKPath unitPath, float cx, float cy, float radius, SKColor col, float mid, SKColor hairColor, float hair, SKColor? outline = null, float outlineWidth = 0)
+    {
+        int q = (int)Math.Round(Math.Clamp(mid, 0, 1) * 1024);
+        ulong key = 0x3_0000_0000UL | ((ulong)q << 40) | (uint)col;
+        shaded.Shader = gradients.TryGetValue(key, out var sh) ? sh : Keep(key, SKShader.CreateRadialGradient(new SKPoint(0, 0), 1,
+            new[] { Theme.Mix(col, SKColors.White, 0.10f), col, Theme.Mix(col, SKColors.Black, 0.18f) }, new[] { 0f, q / 1024f, 1f }, SKShaderTileMode.Clamp));
+        shaded.IsAntialias = true;
+        C.Save(); C.Translate(cx, cy); C.Scale(radius);
+        C.DrawPath(unitPath, shaded);
+        if (hair > 0) C.DrawPath(unitPath, Stroker(hair / radius, hairColor));
+        if (outline is { } oc) C.DrawPath(unitPath, Stroker(outlineWidth / radius, oc));
+        C.Restore();
+        shaded.Shader = null;
+    }
+
     public void Ring(float x, float y, float r, SKColor c, float w = 1.5f)
     {
         p.Style = SKPaintStyle.Stroke; p.StrokeWidth = w; p.Color = c; p.Shader = null; p.MaskFilter = null;
