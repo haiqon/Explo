@@ -308,6 +308,7 @@ public sealed partial class Stage
         if (m > 6) P.Stroke(s, rad, isDrop ? Theme.Ok : isSel ? Theme.Accent : isHit ? Theme.Warn : new SKColor(255, 255, 255, (byte)(dir ? 22 : 14)), isSel || isHit || isDrop ? 2 : 1);
         if ((isSel || isDrop) && m > 20) P.Glow(s, rad, 14, 0, (isDrop ? Theme.Ok : Theme.Accent).A(0.35f));
         if (MarkFor(id) is { } mark) DrawMarkBadge(s, rad, mark);
+        if (GitFor(id) is { } git) DrawGitBadge(s, git);
 
         if (dir)
         {

@@ -133,6 +133,21 @@ what changed. Destructive tests run only in temporary folders.
       tabs, marks through rename and Undo, camera across a restart
 - [ ] Marks in the other views; the shelf
 
+## 13 Developer Workspace: done
+
+- [x] git found on PATH or in Program Files, run as a process with optional locks off; porcelain v2 parser
+      (ordinary, renamed, unmerged, untracked; branch, upstream, ahead/behind; non-ASCII paths)
+- [x] Repositories found from the index (.git folders and files) and the folder around the root, max 50
+- [x] Map dots for changed items, folder rings rolled up to the repository; deleted files on their folder
+- [x] Info panel: branch, ahead/behind or "no upstream", the item's change or "changes inside (n)"
+- [x] Refresh after watcher changes (debounced), on the card's Refresh and F5; new .git starts a search
+- [x] Repositories card: branch, change summary, project kinds; Go, Terminal, VS Code
+- [x] "Open terminal here" and "Open in VS Code" (only when installed) in the menus
+- [x] Tests: parser, a real repository (modified, deleted, untracked non-ASCII, not-a-repo), map badges
+      following an edit and a commit on a Stage
+- [ ] Not tested by hand: the terminal and VS Code actually opening from a click (process start only
+      checked by reading the code; no automated check launches them)
+
 ## Next
 
 

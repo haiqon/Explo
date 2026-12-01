@@ -35,6 +35,14 @@ sealed class Pane
     public string? selectOnLoad;
     /// <summary>The root is an archive file: its contents, read-only.</summary>
     public bool isArchive;
+    // Git: the repositories found under (or around) the root, what git said about them, and the map's badges.
+    public List<string> repoRoots = new();
+    public IReadOnlyList<RepoInfo> repos = Array.Empty<RepoInfo>();
+    public bool gitBusy, gitAgain;
+    public float gitDue = -1;
+    public int gitGen, gitIdsGen, gitIxVersion;
+    public Dictionary<uint, Explo.FileSystem.GitChange>? gitIds, gitInside;
+    public Explo.StorageEngine.StorageIndex? gitIx;
     /// <summary>A restored tab puts its map camera back here once its index is in.</summary>
     public (double x, double y, double z)? cameraOnLoad;
     // Marks by node id, rebuilt when the index or the marks change.

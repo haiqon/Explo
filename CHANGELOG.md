@@ -3,6 +3,16 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Developer workspace: every git repository in the shown folder (and the one it lies in) is read with
+  the installed git, run as its own process (`status --porcelain=v2`, no index lock taken). Changed
+  files get a dot on the map (amber modified, green added or untracked, blue renamed, red deleted or
+  conflicted), folders holding changes a ring in the colour of the most pressing one; the info panel
+  shows the branch, ahead/behind its upstream, and the item's own state. The state is read again
+  shortly after anything changes on disk (an edit, a commit, a checkout). "Repositories…" on the
+  background lists them all with branch, changes and project kinds (from marker files: .NET, Node.js,
+  Rust, Go, Python, Java, C/C++…), with Go, Terminal and VS Code. "Open terminal here" (Windows
+  Terminal or PowerShell; $TERMINAL or a known terminal on Linux) on folders, files and the background;
+  "Open in VS Code" only when VS Code is installed. Without git nothing is shown and the card says so.
 - Spaces (Ctrl+B, or "Spaces…" on the background): named workspaces (every tab's root, view, selection
   and map camera, plus the split) saved and reopened, the tabs they replace kept as an automatic
   workspace; places (a folder pinned with its camera: "Pin to places" on folders) that fly back or open

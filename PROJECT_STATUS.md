@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **12, Spatial Workspaces** (11 Disk Timeline done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **13, Developer Workspace** (12 Spatial Workspaces done).
 
 ## Decisions
 
@@ -53,7 +53,10 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **12, Spatial Workspaces** (11 
   folder-by-folder comparison of any earlier moment with now.
 - Spaces (stage 12): named workspaces of tabs with cameras and split, places with cameras, marks
   (colour + note by path) on the map and in the info panel.
-- `tests/Explo.Tests`: 95 tests pass (5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Developer workspace (stage 13): git status of every repository under the root through an installed
+  git process; dots and rings on the map, branch and ahead/behind in the info panel, refreshed after
+  changes on disk; Repositories card with project kinds, terminal and VS Code.
+- `tests/Explo.Tests`: 98 tests pass (3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -71,6 +74,10 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Git: status only (no staging, commit, diff, log or blame inside Explo); badges are on the map, not in
+  the other views; a repository is read whole on every refresh (fine for typical repos, seconds for
+  very large ones); at most 50 repositories per tab; submodules show as one changed entry.
 
 - Marks are drawn on the map (and in the info panel), not yet in the other seven views; they follow
   renames and moves made in Explo, not those made by other programs. UltraExplorer's shelf (a board of

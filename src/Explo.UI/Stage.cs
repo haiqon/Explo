@@ -119,6 +119,7 @@ public sealed partial class Stage : IDisposable
                     firstFit = keep.Length == 0;
                     OnIndexReplaced();
                     SnapshotAfterScan(index);
+                    FindRepos();
                     if (cur.selectOnLoad is { } want && index.Find(want) is uint wid) { sel.Clear(); sel.Add(wid); selected = wid; firstFit = false; viewFresh = true; MapFitTo(index.IsDir(wid) ? wid : index.Parent[wid], animate: false); }
                     cur.selectOnLoad = null;
                     if (cur.cameraOnLoad is { } cam) { camX = cam.x; camY = cam.y; z = tgtZ = cam.z; fly = false; firstFit = false; cur.cameraOnLoad = null; }
@@ -163,11 +164,11 @@ public sealed partial class Stage : IDisposable
             cur = active;
             LayoutPanes();
             // Every tab stays live, shown or not.
-            foreach (var p in tabs.ToArray()) On(p, WatchTick);
+            foreach (var p in tabs.ToArray()) On(p, () => { WatchTick(); GitTick(); });
             if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
-            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen;
+            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
@@ -184,6 +185,7 @@ public sealed partial class Stage : IDisposable
             DrawCleanup();
             DrawTimeline();
             DrawSpaces();
+            DrawRepos();
             ui.Enabled = !modal;
             DrawMenu();
             ui.Enabled = dialogs.Count == 0;
@@ -197,7 +199,7 @@ public sealed partial class Stage : IDisposable
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
             return Anim.Busy || tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
-                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen;
+                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null;
         }
     }
 
@@ -276,6 +278,7 @@ public sealed partial class Stage : IDisposable
         if (CleanupKey(k)) return;
         if (TimelineKey(k)) return;
         if (SpacesKey(k)) return;
+        if (ReposKey(k)) return;
         if (settingsOpen)
         {
             if (k == Keys.Escape) settingsOpen = false;

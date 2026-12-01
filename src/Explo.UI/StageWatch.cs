@@ -100,6 +100,7 @@ public sealed partial class Stage
             return;
         }
         var index = ix;
+        GitAfterChanges(batch);
         liveChanges += batch.Count;
         lastChangeAt = time;
 

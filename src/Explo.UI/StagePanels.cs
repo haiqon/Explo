@@ -159,6 +159,7 @@ public sealed partial class Stage
             foreach (var line in P.Wrap(note, w - 16, 11.5f).Take(3)) { P.Text(line, x + 16, y, 11.5f, Theme.Text.A(0.9f)); y += 17; }
             y += 2;
         }
+        DrawGitInfo(id, x, ref y, w);
         y += 8;
 
         if (dir) DrawCategories(id, x, ref y, w, r.Bottom - 70);

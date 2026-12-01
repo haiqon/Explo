@@ -76,3 +76,82 @@ public sealed class InProcessClipboard : IFileClipboard
     public (IReadOnlyList<string> Paths, bool Cut)? GetFiles() => content;
     public uint Sequence => seq;
 }
+
+/// <summary>Developer tools found on this machine: a terminal, and VS Code when it is installed.</summary>
+public static class DevTools
+{
+    static string? code; static bool codeLooked;
+
+    public static string? FindOnPath(params string[] names)
+    {
+        foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var n in names)
+            {
+                try { var p = Path.Combine(d.Trim('"'), n); if (File.Exists(p)) return p; }
+                catch (ArgumentException) { }
+            }
+        return null;
+    }
+
+    /// <summary>VS Code's command-line launcher, when installed.</summary>
+    public static string? VsCode
+    {
+        get
+        {
+            if (codeLooked) return code;
+            codeLooked = true;
+            code = OperatingSystem.IsWindows() ? FindOnPath("code.cmd", "code.exe") : FindOnPath("code");
+            if (code == null && OperatingSystem.IsWindows())
+            {
+                var user = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Microsoft VS Code", "bin", "code.cmd");
+                if (File.Exists(user)) code = user;
+            }
+            return code;
+        }
+    }
+
+    /// <summary>Opens a folder (or a file) in VS Code. False when it is not installed or did not start.</summary>
+    public static bool OpenInVsCode(string path)
+    {
+        if (VsCode is not { } c) return false;
+        try
+        {
+            var psi = new ProcessStartInfo(c) { UseShellExecute = false, CreateNoWindow = true };
+            psi.ArgumentList.Add(path);
+            Process.Start(psi)?.Dispose();
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return false; }
+    }
+
+    /// <summary>
+    /// A terminal in <paramref name="folder"/>: Windows Terminal or PowerShell on Windows; $TERMINAL or a known
+    /// terminal elsewhere. False when none could be started.
+    /// </summary>
+    public static bool OpenTerminal(string folder)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                if (FindOnPath("wt.exe") is { } wt) { Start(wt, folder, "-d", folder); return true; }
+                var ps = FindOnPath("pwsh.exe") ?? FindOnPath("powershell.exe") ?? "powershell.exe";
+                Start(ps, folder, "-NoExit"); return true;
+            }
+            if (OperatingSystem.IsMacOS()) { Start("open", folder, "-a", "Terminal", folder); return true; }
+            var term = Environment.GetEnvironmentVariable("TERMINAL") is { Length: > 0 } t ? t
+                : FindOnPath("x-terminal-emulator", "gnome-terminal", "konsole", "xfce4-terminal", "kitty", "alacritty", "xterm");
+            if (term == null) return false;
+            Start(term, folder);
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return false; }
+    }
+
+    static void Start(string exe, string dir, params string[] args)
+    {
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        Process.Start(psi)?.Dispose();
+    }
+}

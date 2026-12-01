@@ -79,6 +79,13 @@ public sealed class Painter
         p.Style = SKPaintStyle.Fill;
     }
 
+    public void Ring(float x, float y, float r, SKColor c, float w = 1.5f)
+    {
+        p.Style = SKPaintStyle.Stroke; p.StrokeWidth = w; p.Color = c; p.Shader = null; p.MaskFilter = null;
+        C.DrawCircle(x, y, r, p);
+        p.Style = SKPaintStyle.Fill;
+    }
+
     public void Circle(float x, float y, float r, SKColor c)
     {
         p.Style = SKPaintStyle.Fill; p.Color = c; p.Shader = null; p.MaskFilter = null;
