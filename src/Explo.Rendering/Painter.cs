@@ -79,6 +79,22 @@ public sealed class Painter
         p.Style = SKPaintStyle.Fill;
     }
 
+    /// <summary>Explo's mark: a rounded square in the accent gradient with a window and a pane inside.</summary>
+    public void Logo(float cx, float cy, float size, bool glow = true)
+    {
+        var r = new SKRect(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
+        float rad = size * 0.26f;
+        if (glow) Glow(r, rad, size * 0.4f, size * 0.08f, Theme.Accent.A(0.45f));
+        using (var sh = SKShader.CreateLinearGradient(new SKPoint(r.Left, r.Top), new SKPoint(r.Right, r.Bottom),
+                   new[] { new SKColor(255, 110, 160), new SKColor(150, 90, 255) }, SKShaderTileMode.Clamp))
+        using (var paint = new SKPaint { IsAntialias = true, Shader = sh })
+            C.DrawRoundRect(r, rad, rad, paint);
+        var a = r; a.Inflate(-size * 0.2f, -size * 0.2f);
+        Stroke(a, size * 0.1f, SKColors.White.A(0.95f), Math.Max(1.2f, size * 0.06f));
+        var b = new SKRect(a.Left + a.Width * 0.38f, a.Top + a.Height * 0.38f, a.Right - a.Width * 0.12f, a.Bottom - a.Height * 0.12f);
+        Fill(b, size * 0.05f, SKColors.White.A(0.95f));
+    }
+
     // ---------- per-item drawing without per-item Skia objects ----------
     // A view draws up to tens of thousands of balls, slices and bars a frame. Creating an SKPaint, SKShader or
     // SKPath for each costs a native object, a finalizer and an entry in SkiaSharp's handle table: megabytes a

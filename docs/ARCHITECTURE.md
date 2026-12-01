@@ -46,9 +46,12 @@ src/
   Explo.Plugins          Plugin contract (draft, nothing loads plugins yet)
   Explo.Platform.Windows WindowsShellService, ShellContextMenu, WindowsTrash (Recycle Bin with restore),
                          WindowsClipboard (CF_HDROP), UsnChangeWatcher + WindowsChangeWatcherFactory,
-                         NativeScanBackend (P/Invoke)
+                         NativeScanBackend (P/Invoke), Installation (per-user install and uninstall)
   Explo.Platform.Linux   LinuxShellService (xdg-open, FileManager1 over D-Bus), LinuxClipboard (wl-clipboard
                          or xclip processes), file URI and clipboard format helpers
+installer/
+  Explo.Setup            Windows setup (WinForms, not in Explo.sln): embeds the published folder as a zip,
+                         built by scripts/package.ps1; links Installation.cs, references only Explo.Core
 native/
   Explo.Native           C++20 DLL from WarpTree: MFT reader, walk, model, search (C ABI v1.1)
 tests/

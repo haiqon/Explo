@@ -43,6 +43,15 @@ mkdir $env:TEMP\explo-qa; dotnet run --project src\Explo.App -- $env:TEMP\explo-
 - [ ] Unzip a large archive into the shown folder: the map keeps drawing smoothly while it updates
 - [ ] Header pill reads "live · USN journal" on NTFS; on a USB stick (FAT/exFAT) "file system events"
 
+## Installer (not yet done: it writes to the machine's Start menu, Desktop and registry)
+
+- [ ] Setup with both shortcuts: Start menu and Desktop entries start Explo with its icon
+- [ ] "Explo" in Settings → Apps with version 0.1.0-alpha and a size; Uninstall removes the folder,
+      both shortcuts and the entry; %LOCALAPPDATA%\Explo (settings) is still there
+- [ ] Setup again while Explo is open: installs; the open Explo keeps working until it is closed
+- [ ] SmartScreen on a downloaded (unsigned) setup: "More info → Run anyway" is needed
+- [ ] Without the .NET 10 Desktop Runtime: Windows offers to download it
+
 ## Linux (not yet done: no Linux machine was available)
 
 - [ ] Starts on GNOME (Wayland and X11) and KDE Plasma; text renders with a system font

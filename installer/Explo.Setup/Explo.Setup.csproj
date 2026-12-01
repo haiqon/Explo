@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows setup: a small WinForms program carrying the published Explo folder as a zip.
+       Build it with scripts\package.ps1, which publishes Explo first and passes the zip as ExploPayload. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Explo-Setup</AssemblyName>
+    <RootNamespace>Explo.Setup</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>..\..\assets\explo.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);WFO1000;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Only the installer code and AppInfo: a reference to all of Explo.Platform.Windows would carry Skia along. -->
+    <ProjectReference Include="..\..\src\Explo.Core\Explo.Core.csproj" />
+    <Compile Include="..\..\src\Explo.Platform.Windows\Installation.cs" Link="Installation.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(ExploPayload)" LogicalName="payload.zip" />
+  </ItemGroup>
+  <Target Name="NeedPayload" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(ExploPayload)' == '' Or !Exists('$(ExploPayload)')"
+           Text="Explo.Setup needs the published Explo folder as a zip: run scripts\package.ps1 (it passes -p:ExploPayload=...)." />
+  </Target>
+</Project>

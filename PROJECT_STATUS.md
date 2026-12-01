@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **18, Release QA** (17 Performance optimization done).
+Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **19, Installer and portable builds** (18 Release QA done).
 
 ## Decisions
 
@@ -66,7 +66,10 @@ Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **18, Release QA** (17 Performa
   removed from drawing; collections during the bench 1,196 to 58; see docs/PERFORMANCE.md.
 - Release QA (stage 18): docs/QA_REPORT.md second part; licenses of shipped libraries in
   `licenses/third-party/runtime/`.
-- `tests/Explo.Tests`: 113 tests pass (1 allocation guard, 4 for Linux logic, 7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Installer and portable builds (stage 19): `scripts/package.ps1` → per-user setup, portable zip,
+  Linux tar.gz; install, upgrade over a running copy, uninstall and portable mode checked in temporary
+  folders (docs/INSTALL.md).
+- `tests/Explo.Tests`: 117 tests pass (4 for installing and portable mode, 1 allocation guard, 4 for Linux logic, 7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -85,6 +88,11 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Packages are framework-dependent (they need the .NET 10 runtime; the setup program the .NET 10
+  Desktop Runtime). Not code-signed, so SmartScreen warns on first run. No automatic updates.
+  Installing with shortcuts and the uninstall entry, and uninstalling from Settings → Apps, were not
+  run on this machine (they write to its real Start menu, Desktop and registry): see manual-qa.md.
 
 - Performance: City tests every box against the view each frame (about 20 ms of its own work with a
   million-item city in view), and Tree lays out the visible plant each frame (about 9 ms); frame times

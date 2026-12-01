@@ -42,6 +42,8 @@ sealed class MainWindow : Window
     public MainWindow()
     {
         Title = AppInfo.Name;
+        using (var ico = typeof(MainWindow).Assembly.GetManifestResourceStream("explo.ico"))
+            if (ico != null) Icon = new WindowIcon(ico);
         Width = 1440; Height = 900; MinWidth = 900; MinHeight = 600;
         Background = new SolidColorBrush(Color.FromRgb(11, 12, 15));
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

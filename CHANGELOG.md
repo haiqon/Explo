@@ -3,6 +3,14 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Installer and portable builds (docs/INSTALL.md): `scripts/package.ps1` makes a per-user Windows
+  setup (`installer/Explo.Setup`, from Chop's: no administrator rights, Start menu and Desktop
+  shortcuts, an "Installed apps" entry, silent mode `/S /D= /noshortcuts /noreg /norun`), a portable
+  zip and a Linux tar.gz with the executable bit set. Upgrades replace an earlier install (files in use
+  are renamed aside); `Explo --uninstall` removes only the files the installer recorded, the shortcuts
+  that point into the folder and its own uninstall entry, and keeps the user's settings. A portable
+  copy (an `Explo.portable` file beside the executable) keeps its state in a `Data` folder beside it.
+  Explo has an icon (drawn from its logo by `Explo --icon`) on the executable, the window and the setup.
 - Release QA (docs/QA_REPORT.md, second part): suite stable in Debug and Release, real window start and
   close, shots at small size and 2x, attribution and license audit. Added the license texts of every
   shipped library (Avalonia, ANGLE, SkiaSharp, HarfBuzzSharp, MicroCom, Tmds.DBus) and the missing

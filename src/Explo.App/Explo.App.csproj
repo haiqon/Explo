@@ -4,6 +4,7 @@
     <RootNamespace>Explo.App</RootNamespace>
     <AssemblyName>Explo</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\explo.ico</ApplicationIcon>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <TieredPGO>true</TieredPGO>
   </PropertyGroup>
@@ -23,6 +24,11 @@
   <!-- Native storage engine (Windows x64), built by native/build.ps1. Optional: without it the managed walk is used. -->
   <ItemGroup Condition="Exists('..\..\native\build\Explo.Native.dll') And ('$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('win')))">
     <None Include="..\..\native\build\Explo.Native.dll" Link="Explo.Native.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The window icon (the .exe icon above is for Explorer, shortcuts and the taskbar before the window opens). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\assets\explo.ico" LogicalName="explo.ico" />
   </ItemGroup>
 
   <!-- Licenses and notices ship next to the executable (Settings → About links to them). -->

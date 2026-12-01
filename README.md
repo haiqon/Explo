@@ -8,9 +8,16 @@ the disk, all in a fluid, spring-animated glass interface.
 
 ![Explo map](screenshots/01-map.png)
 
-> **Status: pre-alpha (0.1.0-alpha).** The map, search, file-type analytics, image/text preview and
-> Settings → About work. File operations, live watching and rich previews are still to come. See
-> [PROJECT_STATUS.md](PROJECT_STATUS.md).
+> **Status: alpha (0.1.0-alpha).** Eight views of one live index, file operations with Undo, tabs and
+> split view, Quick Look, archives, search, duplicates, cleanup, timeline, spaces, git status, a command
+> palette and automation rules work on Windows; a Linux build exists but has not been run on Linux.
+> See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Install
+
+Windows: run `Explo-<version>-win-x64-setup.exe` (per user, no administrator rights) or unzip the
+portable zip anywhere. Linux: unpack the tar.gz and run `./Explo`. They need the .NET 10 runtime.
+Build the packages with `powershell -File scripts\package.ps1`; see docs/INSTALL.md.
 
 ## Platforms
 

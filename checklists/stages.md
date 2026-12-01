@@ -202,10 +202,31 @@ what changed. Destructive tests run only in temporary folders.
 - [x] PerformanceTests: every view under 400 KB per settled frame (fails on the previous build)
 - [ ] City spatial grid, cached tree layout: measured, not done (docs/PERFORMANCE.md "Not done")
 
+## 18 Release QA: done
+
+- [x] Suite stable in Debug and Release; measurement tests run alone (`[Collection("measurements")]`)
+- [x] Real window start and close with a scratch state folder; shots at small size and 2x
+- [x] Attribution audit (CREDITS rows for every file naming an upstream origin)
+- [x] License texts of every shipped library in `licenses/third-party/runtime/`, THIRD-PARTY-NOTICES
+- [x] docs/QA_REPORT.md second part: results, fixes, what could not be tested here
+
+## 19 Installer and portable builds: done
+
+- [x] Icon rendered from the logo (`Explo --icon`), on the exe, the window and the setup
+- [x] `scripts/package.ps1`: single-file framework-dependent publish, setup, portable zip, Linux tar.gz
+- [x] Setup ported from Chop (`installer/Explo.Setup`): per-user, shortcuts, uninstall entry, silent mode
+- [x] Install manifest; upgrade removes dropped files and renames files in use; zip-slip refused
+- [x] `Explo --uninstall`: only recorded files, own shortcuts and own entry; user files and settings stay
+- [x] Portable mode (`Explo.portable` → `Data` beside the exe)
+- [x] Checked in temporary folders: silent install, reinstall over a running copy, uninstall, portable start
+- [ ] Self-contained build (needs .NET runtime packs from NuGet; none cached here)
+- [ ] Code signing; automatic updates
+- [ ] Install with shortcuts/registry and uninstall from Settings → Apps by hand (manual-qa.md)
+
 ## Next
 
 
 
 - [ ] Quick Look backends (PDF, media)
-- [ ] Release pipeline (installer, license bundle check, CI version stamping)
+- [ ] Release pipeline (CI version stamping, signing, license bundle check)
 - [ ] Linux backend (shell, clipboard, scanner)

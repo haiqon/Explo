@@ -18,6 +18,9 @@ Status: **ported** = code is in Explo now; **planned** = mapped, not yet moved.
 | `Stage.cs` (IHost, In, frame loop, input queue) | `src/Explo.UI/Input.cs`, `Stage.cs` | adapted |
 | `Stage.cs` (UpdateCamera, Zoom, pan inertia) | `src/Explo.UI/StageCanvas.cs` | adapted to the map |
 | `Program.cs` (App, MainWindow, Surface, VisualHandler) | `src/Explo.App/Program.cs`, `MainWindow.cs` | adapted |
+| `setup/Setup.cs` (per-user installer, silent mode, `/shot`) | `installer/Explo.Setup/Setup.cs` | adapted (installs a folder, Explo's colours, errors in the dialog) |
+| `setup/Setup.cs` (`Install`, `Shortcut`), `Cfg.cs` (`Updater.Uninstall`) | `src/Explo.Platform.Windows/Installation.cs` | adapted (install manifest; uninstall removes only recorded files) |
+| `build.ps1` (publish, then the setup that embeds it) | `scripts/package.ps1` | approach adapted |
 | `StageDraw.cs` (Glass), `Ui.cs` (Button, Switch): glass cards and their springs | `src/Explo.UI/StageDialogs.cs`, `StageMenu.cs`, `StagePanels.cs`, `StageTabs.cs` | style adapted (dialogs, menus, dock and panels, tab strip) |
 | `ProjectFile.cs`, autosave | Explo.Workspaces | planned |
 | `setup/` | Explo.Setup | planned |

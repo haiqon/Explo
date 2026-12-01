@@ -33,6 +33,10 @@ Needs the .NET 10 runtime (or `--self-contained true`), and for Avalonia on X11 
 (libX11, libICE, libSM, fontconfig). Optional: `xclip` or `wl-clipboard`, `dbus-send`, `xdg-open`,
 `git`, `7zz`.
 
+`scripts/package.ps1` also writes `dist/Explo-<version>-linux-x64.tar.gz` (the same publish, with the
+executable bit set on `Explo`). State goes to `~/.local/share/Explo`, or beside the executable when an
+`Explo.portable` file is there.
+
 ## To check on a real machine
 
 See "Linux" in `checklists/manual-qa.md`.

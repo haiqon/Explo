@@ -29,6 +29,16 @@ static class Program
         //         [--also name,name] [--menu x,y] [--dialog rename|delete|properties|conflict|duplicate] [--scale 2]
         //         [--view map|classic|tiles|bubbles|sunburst|flame|ltree|city] [--move]
         //         [--tabs path;path] [--split] [--quicklook] [--dupes [--mark]] [--cleanup] [--timeline] [--spaces] [--git] [--repos] [--palette query] [--automation]
+        // Removes an installed copy (the uninstall entry in Windows' app list runs this). A portable or
+        // development copy has no install manifest and is left alone.
+        if (args.Length == 1 && args[0] == "--uninstall")
+        {
+            if (OperatingSystem.IsWindows()) Explo.Platform.Windows.Installation.Uninstall(AppContext.BaseDirectory);
+            return 0;
+        }
+        // The application icon, rendered from the logo: Explo --icon out.ico (or out.png, 256 px)
+        if (args.Length >= 2 && args[0] == "--icon")
+            return IconWriter.Write(args[1]);
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
         // Measurements (docs/PERFORMANCE.md): Explo --bench report.txt --root <folder> [--frames 120] [--nodraw]
