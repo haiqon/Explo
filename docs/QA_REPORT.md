@@ -80,3 +80,55 @@ How things were checked:
 - Smoothness of the spring animations on a live display. Frame times are measured headless.
 
 `checklists/manual-qa.md` lists these for a person to run.
+
+# Release QA, stages 3 complete (2026-12-02)
+
+Same machine and rules as above. Release candidate: commit after "Stage 17: performance".
+
+## Results
+
+| Area | How | Result |
+|---|---|---|
+| Whole test suite | 113 tests, Debug three times in a row, Release once | Pass, after a fix to test isolation (below) |
+| Build | `scripts/build.ps1` (Debug) and Release | 0 warnings, 0 errors |
+| Linux build | `dotnet publish -r linux-x64` | Builds; ELF launcher and Linux natives present, Windows DLL absent. **Not run on Linux** (no Linux machine, VM, WSL or Docker) |
+| Real window, start and close | Live: `Explo.exe <folder>` with a scratch state folder | Window after 2.4 s (Debug), responding, automation lock taken; closed through its system message: exit code 0, workspace saved with the folder, lock released |
+| Every view, every card | Shots of map, classic, tiles, bubbles, sunburst, flame, tree, city; duplicates, cleanup, timeline, spaces, repositories, palette, automation, settings and About | Rendered as intended |
+| Small window (1024×680) | Shots: automation, repositories, About | Fit; one line in the automation editor could reach the edge on narrower windows: now truncated (fix below) |
+| High DPI (2×) | Shot: palette over the map | Sharp, laid out as at 1× |
+| Visual regressions from the performance work | Pixel comparison of six views against the previous build | Map identical; others within rounding (docs/PERFORMANCE.md) |
+| Performance | `Explo --bench` on 1.04 M items | See docs/PERFORMANCE.md; collections during the bench 1,196 → 58 |
+| Destructive features | Tests only, in temp folders: automation runs and Undo, trash rules with confirmation, duplicates, cleanup, file operations | Pass. Nothing outside temp folders was changed; demo folders were only viewed |
+| Unfinished code | Search for TODO, FIXME, NotImplementedException, stub buttons | None found |
+| Attribution | Every file that names an upstream origin checked against CREDITS.md | Six UI files and the native header were missing from the mapping: added |
+| Licenses of shipped libraries | Publish output against package licenses | Texts were missing (a known gap): added under `licenses/third-party/runtime/` and listed in THIRD-PARTY-NOTICES.md |
+
+## Issues found and fixed
+
+1. **Rules ran in every Stage of a process** (found as a flaky automation test): every Stage loaded
+   the shared rules and watched their folders, so a second window, or parallel tests, ran the same
+   automatic rule twice. Now one process owns automatic rules through an exclusive lock file.
+2. **An unreadable rules.json was replaced silently** (found while making a screenshot): it is now kept
+   as `rules.json.unreadable` and the card says so.
+3. **Linux moves across mounts** would have failed (every path's root is "/"): the mount table decides.
+4. **Per-frame garbage** in five views (2.6–6.4 MB a frame, 17 gen-2 collections in the bench).
+5. **Test isolation:** the handle/thread leak test and the frame-time test measured the whole process
+   while other test classes ran beside them and failed now and then. Alone they never failed (four
+   runs: +3 handles, no thread growth), so it was noise, not a leak; they now run in a collection
+   with parallelism disabled.
+6. **Automation editor:** the "by itself" line is truncated to the card's width.
+7. **Missing CREDITS rows and third-party license texts** (above).
+
+## Not tested here, and why
+
+Everything in the earlier "Not tested" list still applies (OS drag loop, clicks in native menus and
+system dialogs, typing in the real window, animation smoothness on a live display): this session has
+no tool that moves the real mouse or presses keys in a native window. In addition:
+
+- Linux at runtime (see docs/LINUX.md).
+- Terminal, VS Code and file manager windows opened from Explo's menus: the process start is checked
+  by reading the code; nothing here can see the windows they open.
+- Editing an automation rule through the dialogs and the folder picker with a real mouse and keyboard.
+- GPU frame times in the window (the bench uses the CPU rasteriser).
+
+`checklists/manual-qa.md` lists these for a person to run.

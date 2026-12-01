@@ -395,9 +395,10 @@ public sealed partial class Stage
         bool canAuto = sel.Action != RuleAction.Trash;
         bool auto = ui.Switch("au-auto", new SKRect(vx, ey - 12, vx + 44, ey + 12), sel.RunOnChange && canAuto);
         if (canAuto && auto != sel.RunOnChange) EditRule(rr => rr.RunOnChange = auto);
-        P.Text(!canAuto ? "Rules that recycle files run only when you start them"
+        string autoText = !canAuto ? "Rules that recycle files run only when you start them"
                : ruleLock == null ? "Run when files arrive in the folder (another open Explo window runs these)"
-               : "Run when files arrive in the folder (while Explo is open), once they are no longer being written", vx + 54, ey, 12, canAuto ? Theme.Text : Theme.Dim);
+               : "Run when files arrive in the folder (while Explo is open), once they are no longer being written";
+        P.Text(P.Fit(autoText, ed.Right - (vx + 54) - 4, 12), vx + 54, ey, 12, canAuto ? Theme.Text : Theme.Dim);
         ey += 34;
 
         // Preview.

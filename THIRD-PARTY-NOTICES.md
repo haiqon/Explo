@@ -16,11 +16,19 @@ UltraExplorer's own third-party notice is kept unchanged in
 
 ## Libraries Explo ships with now
 
-| Component | Version | License | Status |
+Listed from the publish output (Windows x64 and Linux x64) and each package's declared license; texts in
+`licenses/third-party/runtime/`. Files the packages ship (SkiaSharp, HarfBuzzSharp, ANGLE) are copied
+unchanged; for packages that declare "MIT" by expression only, the standard MIT text is given with the
+copyright line the package declares.
+
+| Component | Version | License | Text |
 |---|---|---|---|
-| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent | 11.3.23 | MIT | to verify text before release |
-| SkiaSharp (Skia) | 2.88.9 | MIT (Skia: BSD-3-Clause) | to verify text before release |
-| HarfBuzzSharp, MicroCom and other Avalonia dependencies | per package | per package | to list from the publish output before release |
+| Avalonia (Avalonia, .Base, .Controls, .Desktop, .Skia, .Win32, .X11, .FreeDesktop, .Native, .Themes.Fluent, …) | 11.3.23 | MIT, © The AvaloniaUI Project | `Avalonia-LICENSE.txt` |
+| ANGLE (Avalonia.Angle.Windows.Natives, `av_libglesv2.dll`, Windows) | 2.1.25547 | BSD-3-Clause, © The ANGLE Project Authors | `ANGLE-LICENSE.txt` |
+| SkiaSharp and its native Skia library | 2.88.9 | MIT, © Microsoft; Skia and its bundled libraries under their own licenses | `SkiaSharp-LICENSE.txt`, `SkiaSharp-THIRD-PARTY-NOTICES.txt` |
+| HarfBuzzSharp and its native HarfBuzz library | 8.3.1.1 | MIT, © Microsoft; HarfBuzz ("Old MIT") and others | `HarfBuzzSharp-LICENSE.txt`, `HarfBuzzSharp-THIRD-PARTY-NOTICES.txt` |
+| MicroCom.Runtime | 0.11.0 | MIT, © Nikita Tsukanov | `MicroCom.Runtime-LICENSE.txt` |
+| Tmds.DBus.Protocol (Linux) | 0.21.3 | MIT, © Tom Deseyn | `Tmds.DBus.Protocol-LICENSE.txt` |
 
 The native engine (`Explo.Native.dll`) uses only Windows system libraries and the MSVC static
 runtime. Test-only packages (xUnit, Microsoft.NET.Test.Sdk) are not shipped.

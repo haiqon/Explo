@@ -14,6 +14,7 @@ using Xunit.Abstractions;
 
 namespace Explo.Tests;
 
+[Collection("measurements")]   // frame times and process-wide handle/thread counts: run alone
 public sealed class StageQaTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "explo-qa-" + Guid.NewGuid().ToString("N")[..8]);
@@ -188,3 +189,8 @@ public sealed class StageQaTests : IDisposable
         Assert.Null(rig.Stage.DropTargetPath);
     }
 }
+
+/// <summary>Tests that measure the whole process (handle and thread counts, frame times) run with nothing else
+/// beside them; other test classes running in parallel would move those numbers.</summary>
+[CollectionDefinition("measurements", DisableParallelization = true)]
+public sealed class MeasurementsCollection { }

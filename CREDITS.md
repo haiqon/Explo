@@ -18,6 +18,7 @@ Status: **ported** = code is in Explo now; **planned** = mapped, not yet moved.
 | `Stage.cs` (IHost, In, frame loop, input queue) | `src/Explo.UI/Input.cs`, `Stage.cs` | adapted |
 | `Stage.cs` (UpdateCamera, Zoom, pan inertia) | `src/Explo.UI/StageCanvas.cs` | adapted to the map |
 | `Program.cs` (App, MainWindow, Surface, VisualHandler) | `src/Explo.App/Program.cs`, `MainWindow.cs` | adapted |
+| `StageDraw.cs` (Glass), `Ui.cs` (Button, Switch): glass cards and their springs | `src/Explo.UI/StageDialogs.cs`, `StageMenu.cs`, `StagePanels.cs`, `StageTabs.cs` | style adapted (dialogs, menus, dock and panels, tab strip) |
 | `ProjectFile.cs`, autosave | Explo.Workspaces | planned |
 | `setup/` | Explo.Setup | planned |
 
@@ -32,6 +33,7 @@ Not used: the audio engine (`Audio.cs`, `Engine.cs`, `Mixer.cs`, `Fft.cs`, `Prob
 | `src/scan.cpp`, `scan_mft.cpp`, `scan_walk.cpp` | `native/Explo.Native/src/` (same names) | ported |
 | `src/search.cpp` | `native/Explo.Native/src/search.cpp` | ported |
 | `src/app.cpp` (`SortedFiles`, forward declarations) | `native/Explo.Native/src/explo_api.cpp`, `engine.h` | ported |
+| the engine's entry points (scan, model, search) | `native/Explo.Native/include/explo_native.h` | new flat C ABI over the ported engine |
 | Flat CSR index layout | `src/Explo.StorageEngine/StorageIndex.cs` | adapted |
 | Name signature prefilter | `src/Explo.Search/NameSearch.cs` | re-implemented in C# |
 | Classic treemap view | `src/Explo.Visualization/Treemap.cs` | re-implemented (squarified) |
@@ -55,6 +57,8 @@ XAML/WPF code is not carried over.
 
 | Upstream | Explo | Status |
 |---|---|---|
+| `Services/Archives/ArchiveService.cs` (archives browsed as folders, read-only, extract/pack/test) | `src/Explo.UI/StageArchives.cs` | behaviour adapted |
+| `Services/Search/SearchQuery.cs` (`Highlights`), `SearchRanking.cs` | `src/Explo.UI/StageSearch.cs` (results panel) | ranking and highlighting adapted |
 | Nested folders on one zoomable map (`Controls/NestedCanvas*`) | `src/Explo.UI/StageCanvas.cs` | concept adapted |
 | `Services/Watch/ChangeHub.cs` (quiet-spell / longest-wait timing, overflow means re-read) | `src/Explo.FileSystem/ChangeWatch.cs` (`ChangeBatcher`) | policy adapted; the hub itself (4,400 lines tied to its views) is not ported |
 | `Services/ShellContextMenu.cs` | `src/Explo.Platform.Windows/ShellContextMenu.cs` | ported, WPF removed (comctl32 subclassing) |

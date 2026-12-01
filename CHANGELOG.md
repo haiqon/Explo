@@ -3,6 +3,11 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Release QA (docs/QA_REPORT.md, second part): suite stable in Debug and Release, real window start and
+  close, shots at small size and 2x, attribution and license audit. Added the license texts of every
+  shipped library (Avalonia, ANGLE, SkiaSharp, HarfBuzzSharp, MicroCom, Tmds.DBus) and the missing
+  CREDITS rows; measurement tests run without parallel neighbours; the automation editor truncates a
+  long line on narrow windows.
 - Performance (docs/PERFORMANCE.md): `Explo --bench` measures scan, frame times of every view (settled
   and flying, with and without rasterising), allocations, collections, search and memory. Bubbles,
   Sunburst, Flame, Tree and City no longer create Skia objects per item per frame (reused paints and

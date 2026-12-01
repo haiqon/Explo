@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **17, Performance optimization** (16 Linux compatibility done).
+Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **18, Release QA** (17 Performance optimization done).
 
 ## Decisions
 
@@ -64,6 +64,8 @@ Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **17, Performance optimization*
   clipboard), pseudo filesystems skipped, mount-aware moves; `dotnet publish -r linux-x64` succeeds.
 - Performance (stage 17): `--bench`; per-item Skia objects, enumerator boxing and extension substrings
   removed from drawing; collections during the bench 1,196 to 58; see docs/PERFORMANCE.md.
+- Release QA (stage 18): docs/QA_REPORT.md second part; licenses of shipped libraries in
+  `licenses/third-party/runtime/`.
 - `tests/Explo.Tests`: 113 tests pass (1 allocation guard, 4 for Linux logic, 7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
@@ -131,7 +133,6 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
 - Tree: boughs are drawn as round-capped lines, not WarpTree's tapered segments.
 
 - Folders with more than 400 children show the 400 largest; the rest are only in search.
-- Third-party license texts for Avalonia and SkiaSharp are not yet in `licenses/`.
 - No installer, no updater.
 - Copy/move use Explo's own engine, not the Shell's `IFileOperation`: no Shell copy hooks, and
   a copy keeps contents, attributes and the modified time, but not alternate data streams, ACLs or
