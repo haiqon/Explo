@@ -3,6 +3,13 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Duplicate finder ("Find duplicates…" on the background, "Find duplicates in this folder" on folders):
+  files with identical contents, found by size from the index, then a SHA-256 of their first and last
+  16 KB, then a SHA-256 of the whole file; groups ordered by the space they waste. Online-only cloud files
+  are never downloaded, hard links to one file are counted once (Windows), files that can't be read are
+  counted. Mark copies one by one or "all but one" (keep oldest, newest, or shortest path), then move them
+  to the Recycle Bin on the operation queue (Undo works). A group can never lose every copy, and a file
+  that changed since it was compared is left alone. Minimum size 1 B to 10 MB; progress and cancel.
 - Advanced search: words, "phrases", `*`/`?` patterns, `a|b`, `!not`, paths; `ext:`, `file:`, `folder:`,
   `path:`, `wfn:`; `size:` (comparisons, ranges, Everything's size names), `type:`, `depth:` and `regex:`
   answered from the index; `dm:` / `dc:` (today, last7days, 2026-03, ranges…) and `content:` checked on

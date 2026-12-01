@@ -93,6 +93,16 @@ what changed. Destructive tests run only in temporary folders.
       boundary, UTF-16, binary skip), ranking and highlights, panel keys on a Stage
 - [ ] Machine-wide search (an index of every drive, or Everything as an optional backend)
 
+## 09 Duplicate Finder: done
+
+- [x] Engine: size groups from the index, SHA-256 of head + tail, SHA-256 of the whole file; progress, cancel
+- [x] Never downloads online-only cloud files; hard links counted once (Windows file IDs)
+- [x] Card: groups by wasted space, marks, keep oldest / newest / shortest path, min size, reveal on the map
+- [x] Recycle Bin through the queue with Undo; never every copy of a group; changed files left alone
+- [x] Tests: identical vs equal-edges-different-middle, empty files, min size, hard links, cancel, the
+      card's trash flow on a Stage (refusal, keep-one, changed file, Undo)
+- [ ] Hash cache between runs; replace copies with hard links
+
 ## Next
 
 

@@ -165,7 +165,7 @@ public sealed partial class Stage : IDisposable
             if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
-            bool modal = dialogs.Count > 0 || settingsOpen || ql != null;
+            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
@@ -178,6 +178,7 @@ public sealed partial class Stage : IDisposable
             DrawOps(); Mark("ops");
             ui.Enabled = dialogs.Count == 0 && !settingsOpen && menu == null;
             DrawQuickLook();
+            DrawDuplicates();
             ui.Enabled = !modal;
             DrawMenu();
             ui.Enabled = dialogs.Count == 0;
@@ -191,7 +192,7 @@ public sealed partial class Stage : IDisposable
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
             return Anim.Busy || tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
-                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null;
+                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null;
         }
     }
 
@@ -266,6 +267,7 @@ public sealed partial class Stage : IDisposable
         if (dialogs.Count > 0) { DialogKey(k); return; }
         if (menu != null) { MenuKey(k); return; }
         if (QuickLookKey(k)) return;
+        if (DupesKey(k)) return;
         if (settingsOpen)
         {
             if (k == Keys.Escape) settingsOpen = false;

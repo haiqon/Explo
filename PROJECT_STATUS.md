@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **08, Advanced Search** (07 Archive Manager done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **09, Duplicate Finder** (08 Advanced Search done).
 
 ## Decisions
 
@@ -45,7 +45,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **08, Advanced Search** (07 Arc
   protection; Zone.Identifier carried onto extracted files on Windows.
 - Advanced search (stage 08): query language with index filters (name, path, size, type, depth, regex)
   and on-disk filters (dates, contents), ranking, results panel with keyboard, recent searches.
-- `tests/Explo.Tests`: 80 tests pass (8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Duplicate finder (stage 09): size → edge hash → full SHA-256; hard links and cloud placeholders
+  handled; marked copies go to the Recycle Bin with Undo; at least one copy always kept.
+- `tests/Explo.Tests`: 84 tests pass (4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -63,6 +65,9 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Duplicate finder: hashes are not cached between runs (a second run reads the files again); no
+  replace-with-hard-link option; it searches one tab's root, not several folders at once.
 
 - Search covers the open tab's root (its index), not the whole machine; dates and contents are read
   from disk at search time (no date column in the index yet), so `dm:` over hundreds of thousands of
