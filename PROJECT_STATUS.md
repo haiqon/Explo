@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **14, Command Palette** (13 Developer Workspace done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **15, Automation System** (14 Command Palette done).
 
 ## Decisions
 
@@ -58,7 +58,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **14, Command Palette** (13 Dev
   changes on disk; Repositories card with project kinds, terminal and VS Code.
 - Command palette (stage 14): Ctrl+K / Ctrl+Shift+P, all commands plus tabs, workspaces, places,
   repositories, recent searches and paths; fuzzy ranking with recent commands first.
-- `tests/Explo.Tests`: 101 tests pass (3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Automation (stage 15): rules (folder + search-language condition + move/copy/rename/recycle with
+  tokens), previewed, run through the queue with Undo, or by themselves when files arrive.
+- `tests/Explo.Tests`: 108 tests pass (7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -76,6 +78,11 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Automation: rules act on files, not folders; they run by themselves only while Explo is open (no
+  background service, no schedule) and only on changes (files already there wait for "Run now");
+  destination folders a run creates are not removed by Undo; no batch rename of a hand-picked
+  selection yet (a rename rule with a condition does the same for a folder).
 
 - Command palette: shortcuts are fixed (no rebinding); the palette lists commands, not files (file names
   are found with the search box).

@@ -385,7 +385,9 @@ public sealed partial class SearchQuery
             case "lastyear": return (new DateTime(today.Year - 1, 1, 1), new DateTime(today.Year, 1, 1));
         }
         // last7days, last3hours, last2weeks, last6months, last1year: up to now.
-        var m = LastRegex().Match(s);
+        // older30days, older6months: everything before that moment.
+        bool older = s.StartsWith("older", StringComparison.Ordinal);
+        var m = LastRegex().Match(older ? "last" + s[5..] : s);
         if (m.Success)
         {
             int n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
@@ -399,7 +401,7 @@ public sealed partial class SearchQuery
                 "month" or "months" => now.AddMonths(-n),
                 _ => now.AddYears(-n),
             };
-            return (from, DateTime.MaxValue);
+            return older ? (DateTime.MinValue, from) : (from, DateTime.MaxValue);
         }
         int dots = s.IndexOf("..", StringComparison.Ordinal);
         if (dots >= 0)

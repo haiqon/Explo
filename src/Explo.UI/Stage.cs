@@ -165,10 +165,11 @@ public sealed partial class Stage : IDisposable
             LayoutPanes();
             // Every tab stays live, shown or not.
             foreach (var p in tabs.ToArray()) On(p, () => { WatchTick(); GitTick(); });
+            AutomationTick();
             if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
-            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null;
+            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null || autoCard != null;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
@@ -186,6 +187,7 @@ public sealed partial class Stage : IDisposable
             DrawTimeline();
             DrawSpaces();
             DrawRepos();
+            DrawAutomation();
             DrawPalette();
             ui.Enabled = !modal;
             DrawMenu();
@@ -200,7 +202,7 @@ public sealed partial class Stage : IDisposable
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
             return Anim.Busy || tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
-                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null;
+                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null || autoCard != null;
         }
     }
 
@@ -281,6 +283,7 @@ public sealed partial class Stage : IDisposable
         if (TimelineKey(k)) return;
         if (SpacesKey(k)) return;
         if (ReposKey(k)) return;
+        if (AutomationKey(k)) return;
         if (settingsOpen)
         {
             if (k == Keys.Escape) settingsOpen = false;

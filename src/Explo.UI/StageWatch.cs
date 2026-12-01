@@ -250,6 +250,7 @@ public sealed partial class Stage
         {
             SaveTabs();
             foreach (var p in tabs) On(p, () => { StopWatching(); scanCts?.Cancel(); });
+            StopRuleWatches();
             Ops.Dispose();
         }
     }

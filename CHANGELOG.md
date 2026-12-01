@@ -3,6 +3,20 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Automation ("Automation…" on the background or in the palette, "New rule for this folder…" on
+  folders): rules that move, copy, rename or recycle the files of a folder (optionally its subfolders)
+  that match a condition written in the search language. Destinations take tokens ({type}, {ext},
+  {yyyy}, {MM}, {dd}, {date:…}, {parent}), so one rule sorts a folder by type and year; rename patterns
+  take {name}, {ext}, {n}/{n:000}, {date:…}, {parent}, {type}. The card previews every file and where it
+  would go before anything runs; a file whose destination is taken (or that two files would share) is
+  left alone, never overwritten; a destination inside the folder is never picked up again. "Run now"
+  queues one operation per destination folder (or per renamed file), so progress shows and Undo works;
+  recycling asks first. A rule can run by itself when files arrive in its folder while Explo is open
+  (move, copy and rename only; files still being written wait; with several Explo windows open,
+  only the first runs them). Enabled rules are in the palette as
+  "Run rule: …". Rules are kept in rules.json in the state folder; one that can't be read is kept aside
+  as rules.json.unreadable, never replaced silently.
+- Search: `dm:older30days` (and minutes, hours, weeks, months, years) for "not changed since".
 - Command palette (Ctrl+K or Ctrl+Shift+P): every command (files, edit, views, tabs, tools, developer,
   settings) with its shortcut, greyed out when it needs a selection or something to paste, plus the
   other tabs, saved workspaces, places, repositories and recent searches to go to. Fuzzy matching

@@ -47,6 +47,7 @@ sealed class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var state = WorkspaceState.Load();
         var stage = Bootstrap.CreateStage(state);
+        stage.RunRulesByThemselves();   // the first Explo window runs automatic rules; later ones don't
         var surface = new Surface(this, stage);
         Content = surface;
         Opened += (_, _) => surface.Start(Program.StartRoot ?? state.Root ?? ExploPaths.DefaultRoot, restoreTabs: Program.StartRoot == null);

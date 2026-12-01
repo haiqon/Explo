@@ -159,6 +159,26 @@ what changed. Destructive tests run only in temporary folders.
 - [x] Tests: matcher ranking, open/filter/run by keys, recent order, Escape, keywords, views, paths
 - [ ] Not tested by hand: the palette with a real keyboard and mouse in the window
 
+## 15 Automation System: done
+
+- [x] Rule model and store (rules.json; unreadable file kept aside, never overwritten)
+- [x] Planner: search-language conditions (index terms and on-disk dates/contents), subfolders, skips
+      .git/system folders and reparse points, never re-reads its own destination, at most 20,000 files
+- [x] Destination tokens ({type} {ext} {yyyy} {MM} {dd} {date:…} {parent}) and rename tokens ({name}
+      {ext} {n} {n:000} {date:…} {parent} {type}); checks with readable messages
+- [x] Nothing overwritten: taken destinations and shared names are left alone and listed as such
+- [x] Card: rule list, editor (input dialogs, folder picker, this tab's folder), live preview, Run now,
+      Duplicate, Delete (confirmed); trash runs confirmed
+- [x] Runs through the operation queue (one op per destination folder or rename): progress and Undo
+- [x] Rules that run by themselves: watcher per folder, debounce, files must be settled and unlocked;
+      one process only (exclusive automation.lock);
+      never for trash rules
+- [x] Palette: "Automation…" and "Run rule: …"; menus: "Automation…", "New rule for this folder…"
+- [x] Tests: planning by type/date with skips, own destination excluded, rename counters and clashes,
+      checks, store round trip and unreadable file, run + Undo + confirmed trash on a Stage, a rule
+      running by itself and stopping when switched off
+- [ ] Not tested by hand: editing a rule through the dialogs and the folder picker in the window
+
 ## Next
 
 

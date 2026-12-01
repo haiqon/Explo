@@ -132,7 +132,7 @@ public sealed partial class Stage
         ("\"two words\"   a|b   !tmp", "phrase · either · not"),
         ("*.jpg   ext:png;gif   file:   folder:", "patterns, extensions, kind"),
         ("size:>100mb   size:huge   type:video", "size and type, from the index"),
-        ("dm:today   dm:last7days   dc:2025", "modified / created (read from disk)"),
+        ("dm:today   dm:last7days   dm:older1year", "modified / created (read from disk)"),
         ("content:\"TODO\"   regex:^IMG_\\d+", "inside text files · name pattern"),
         ("path:docs\\   depth:<=2   sort:size", "path, depth, order"),
     };

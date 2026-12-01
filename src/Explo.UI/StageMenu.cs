@@ -68,6 +68,7 @@ public sealed partial class Stage
             if (!InArchive) { Add("Find duplicates…", "", () => FindDuplicates(0)); Add("Clean up…", "", () => OpenCleanup(0)); Add("Disk timeline…", "", OpenTimeline); }
             Add("Spaces…", "Ctrl+B", OpenSpaces);
             if (!InArchive && cur.repos.Count > 0) Add("Repositories…", "", OpenRepos);
+            Add("Automation…", "", () => OpenAutomation());
             if (!InArchive) { var rp = ix.RootPath; Add("Open terminal here", "", () => OpenTerminalIn(rp)); if (Explo.Shell.DevTools.VsCode != null) Add("Open in VS Code", "", () => OpenInCode(rp)); }
             Add("Rescan", "F5", () => { if (scanRoot != null) Scan(scanRoot); });
             Add("Properties", "Alt+Enter", ShowProperties);
@@ -85,7 +86,7 @@ public sealed partial class Stage
             if (dir) { var fid = items[0]; Add("Search in this folder", "", () => SearchIn(fid)); if (!InArchive) { Add("Find duplicates in this folder", "", () => FindDuplicates(fid)); Add("Clean up this folder…", "", () => OpenCleanup(fid)); } }
             if (one && !dir && shell.CanOpenWith) Add("Open with…", "", OpenWith);
             if (!InArchive) { var mid = items.Length == 1 ? items[0] : selected; Add(MarkFor(mid) != null ? "Edit mark…" : "Mark…", "", () => AskMark(mid), one); }
-            if (dir && !InArchive) { var pid = items[0]; Add("Pin to places", "", () => PinPlace(pid)); }
+            if (dir && !InArchive) { var pid = items[0]; Add("Pin to places", "", () => PinPlace(pid)); var af = ix.PathOf(items[0]); Add("New rule for this folder…", "", () => OpenAutomation(af)); }
             if (one && FolderOf(items[0]) is { } tf) { Add("Open terminal here", "", () => OpenTerminalIn(tf)); if (Explo.Shell.DevTools.VsCode != null) { var cp = ix.PathOf(items[0]); Add("Open in VS Code", "", () => OpenInCode(cp)); } }
             Add(InArchive ? "Show archive in folder" : "Show in folder", "", () => shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(selected)), one);
             L.Add(MenuItem.Line);

@@ -1,6 +1,7 @@
 // Explo, MIT License. See LICENSE.
 using Explo.Animation;
 using Explo.Rendering;
+using Explo.Search;
 using Explo.Shell;
 using SkiaSharp;
 
@@ -92,6 +93,8 @@ public sealed partial class Stage
         Add("tool.cleanup", "Clean up…", "Tools", () => OpenCleanup(0), "", disk, "junk cache free space");
         Add("tool.timeline", "Disk timeline…", "Tools", OpenTimeline, "", disk, "history growth snapshot");
         Add("tool.spaces", "Spaces…", "Tools", OpenSpaces, "Ctrl+B", true, "workspaces places marks");
+        Add("tool.automation", "Automation…", "Tools", () => OpenAutomation(), "", true, "rules sort organize organise batch rename watch");
+        foreach (var rule in Rules.Rules.Where(x => x.Enabled)) { var rr = rule; Add("rule." + rr.Id, "Run rule: " + rr.Name, "Automation", () => { var plan = AutomationPlanner.Plan(rr.Clone(), DateTime.Now); if (plan.Errors.Count > 0 && plan.RunnableCount == 0) Toast(plan.Errors[0]); else if (rr.Action == RuleAction.Trash) Confirm("Send to the Recycle Bin?", $"{plan.RunnableCount:N0} files matched by \"{rr.Name}\" go to the Recycle Bin.", "Move to Recycle Bin", true, () => RunPlan(plan)); else RunPlan(plan); }, "", true, rr.Folder); }
         Add("tool.save-workspace", "Save workspace…", "Tools", AskSaveWorkspace, "", has);
         Add("tool.pin", "Pin to places", "Tools", () => PinPlace(selected), "", disk && ix!.IsDir(selected), "bookmark favourite");
         Add("tool.mark", "Mark…", "Tools", () => AskMark(selected), "", disk && one, "color colour note label tag");
