@@ -122,6 +122,17 @@ what changed. Destructive tests run only in temporary folders.
 - [x] Tests: hourly limit, manual snapshots, diff, retention, scan → snapshot → card on a Stage
 - [x] The test run uses its own state folder (module initializer)
 
+## 12 Spatial Workspaces: done
+
+- [x] Named workspaces: tabs (root, view, selection, camera), split; automatic workspace before switching
+- [x] Places with camera: fly back in the tab that has the root, or open one
+- [x] Marks: colour and note by path, on map cards and in the info panel, following Explo's renames/moves and Undo
+- [x] Spaces card (Ctrl+B) with the three lists; "Mark…" and "Pin to places" in the menu
+- [x] Restored tabs keep their camera (was a known gap)
+- [x] Tests: store round trip and mark moves, workspace reopen with split and camera, places in and across
+      tabs, marks through rename and Undo, camera across a restart
+- [ ] Marks in the other views; the shelf
+
 ## Next
 
 

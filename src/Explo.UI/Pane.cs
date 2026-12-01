@@ -35,6 +35,12 @@ sealed class Pane
     public string? selectOnLoad;
     /// <summary>The root is an archive file: its contents, read-only.</summary>
     public bool isArchive;
+    /// <summary>A restored tab puts its map camera back here once its index is in.</summary>
+    public (double x, double y, double z)? cameraOnLoad;
+    // Marks by node id, rebuilt when the index or the marks change.
+    public Dictionary<uint, Explo.Workspaces.ItemMark>? markIds;
+    public Explo.StorageEngine.StorageIndex? markIx;
+    public int markIxVersion, markSpaces;
 
     // map camera
     public double camX = -40, camY = -40, z = 0.5, tgtZ = 0.5;
@@ -106,9 +112,14 @@ sealed class Pane
         get
         {
             if (scanRoot == null) return "New tab";
-            var t = Path.TrimEndingDirectorySeparator(scanRoot);
-            var n = Path.GetFileName(t);
-            return string.IsNullOrEmpty(n) ? scanRoot : n;
+            return TitleOf(scanRoot);
         }
+    }
+
+    /// <summary>A folder's name for a title; a drive keeps its letter.</summary>
+    public static string TitleOf(string path)
+    {
+        var n = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        return string.IsNullOrEmpty(n) ? path : n;
     }
 }

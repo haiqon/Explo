@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **11, Disk Timeline** (10 Smart Cleanup done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **12, Spatial Workspaces** (11 Disk Timeline done).
 
 ## Decisions
 
@@ -51,7 +51,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **11, Disk Timeline** (10 Smart
   dates for the few that need them; Recycle Bin with Undo; confirmation for rebuildable items.
 - Disk timeline (stage 11): size snapshots per root (hourly after scans, or by hand), chart, and a
   folder-by-folder comparison of any earlier moment with now.
-- `tests/Explo.Tests`: 90 tests pass (3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Spaces (stage 12): named workspaces of tabs with cameras and split, places with cameras, marks
+  (colour + note by path) on the map and in the info panel.
+- `tests/Explo.Tests`: 95 tests pass (5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -69,6 +71,10 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Marks are drawn on the map (and in the info panel), not yet in the other seven views; they follow
+  renames and moves made in Explo, not those made by other programs. UltraExplorer's shelf (a board of
+  dropped items) is not ported.
 
 - Disk timeline: snapshots exist only for roots Explo has scanned, from when this version first ran; folders
   below 0.05 % of the total (deeper than two levels) are not recorded, so their changes show only once
@@ -96,7 +102,6 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   building behind it; WarpTree's bombs are not ported.
 - Tree: boughs are drawn as round-capped lines, not WarpTree's tapered segments.
 
-- Camera position is not restored on the next start (the root is).
 - Folders with more than 400 children show the 400 largest; the rest are only in search.
 - Third-party license texts for Avalonia and SkiaSharp are not yet in `licenses/`.
 - No installer, no updater.

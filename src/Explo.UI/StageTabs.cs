@@ -207,9 +207,7 @@ public sealed partial class Stage
     /// <summary>Keeps the workspace's saved tabs current (cheap; done about once a second and on exit).</summary>
     void SaveTabs()
     {
-        State.Tabs = tabs.Where(p => p.scanRoot != null)
-                         .Select(p => new Explo.Workspaces.TabState { Root = p.scanRoot!, View = p.view, Selected = SelectedPathOf(p) ?? p.selectOnLoad })
-                         .ToList();
+        State.Tabs = CurrentTabs();
         var saved = tabs.Where(p => p.scanRoot != null).ToList();
         State.ActiveTab = Math.Max(0, saved.IndexOf(active));
         var other = IsSplit ? (active == splitLeft ? splitRight : splitLeft) : null;
@@ -226,13 +224,7 @@ public sealed partial class Stage
     {
         var saved = restoreTabs ? State.Tabs.Where(t => Directory.Exists(t.Root) || File.Exists(t.Root) && ArchiveFormats.IsBrowsable(t.Root)).ToList() : new();
         if (saved.Count == 0) { Scan(root); return; }
-        tabs.Clear();
-        foreach (var t in saved) tabs.Add(new Pane { scanRoot = t.Root, view = t.View, selectOnLoad = t.Selected });
-        active = cur = tabs[Math.Clamp(State.ActiveTab, 0, tabs.Count - 1)];
-        if (State.SplitTab >= 0 && State.SplitTab < tabs.Count && tabs[State.SplitTab] != active)
-        {
-            splitLeft = active; splitRight = tabs[State.SplitTab];
-        }
+        RestoreTabs(saved, State.ActiveTab, State.SplitTab, State.SplitAt);
     }
 
     // ---------- drawing ----------

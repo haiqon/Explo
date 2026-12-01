@@ -152,6 +152,13 @@ public sealed partial class Stage
             y += 18;
         }
         if (dir) { P.Text($"{ix.ChildCount(id):N0} items inside", x, y, 11.5f, Theme.Dim); y += 18; }
+        if (MarkFor(id) is { } mark)
+        {
+            P.Circle(x + 5, y, 4.5f, MarkColors[Math.Clamp(mark.Color, 0, MarkColors.Length - 1)]);
+            var note = mark.Note.Length > 0 ? mark.Note : Explo.Workspaces.ItemMark.ColorNames[mark.Color] + " mark";
+            foreach (var line in P.Wrap(note, w - 16, 11.5f).Take(3)) { P.Text(line, x + 16, y, 11.5f, Theme.Text.A(0.9f)); y += 17; }
+            y += 2;
+        }
         y += 8;
 
         if (dir) DrawCategories(id, x, ref y, w, r.Bottom - 70);

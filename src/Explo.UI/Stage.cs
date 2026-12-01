@@ -121,6 +121,7 @@ public sealed partial class Stage : IDisposable
                     SnapshotAfterScan(index);
                     if (cur.selectOnLoad is { } want && index.Find(want) is uint wid) { sel.Clear(); sel.Add(wid); selected = wid; firstFit = false; viewFresh = true; MapFitTo(index.IsDir(wid) ? wid : index.Parent[wid], animate: false); }
                     cur.selectOnLoad = null;
+                    if (cur.cameraOnLoad is { } cam) { camX = cam.x; camY = cam.y; z = tgtZ = cam.z; fly = false; firstFit = false; cur.cameraOnLoad = null; }
                     Toast($"{index.Count:N0} items in {index.Elapsed.TotalSeconds:0.00} s ({MethodName(index.Method)})");
                 });
             }
@@ -166,7 +167,7 @@ public sealed partial class Stage : IDisposable
             if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
-            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null;
+            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
@@ -182,6 +183,7 @@ public sealed partial class Stage : IDisposable
             DrawDuplicates();
             DrawCleanup();
             DrawTimeline();
+            DrawSpaces();
             ui.Enabled = !modal;
             DrawMenu();
             ui.Enabled = dialogs.Count == 0;
@@ -195,7 +197,7 @@ public sealed partial class Stage : IDisposable
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
             return Anim.Busy || tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
-                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null;
+                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen;
         }
     }
 
@@ -273,6 +275,7 @@ public sealed partial class Stage : IDisposable
         if (DupesKey(k)) return;
         if (CleanupKey(k)) return;
         if (TimelineKey(k)) return;
+        if (SpacesKey(k)) return;
         if (settingsOpen)
         {
             if (k == Keys.Escape) settingsOpen = false;
@@ -295,6 +298,7 @@ public sealed partial class Stage : IDisposable
             case Keys.Home: if (ix != null) { Select(0); FitTo(0, true); } break;
             case Keys.Back: if (ix != null && selected != 0) { Select(ix.Parent[selected]); FitTo(selected, true); } break;
             case Keys.O when ctrl: PickRoot(); break;
+            case Keys.B when ctrl: OpenSpaces(); break;
             case Keys.F5: if (scanRoot != null) Scan(scanRoot); break;
             case Keys.Comma when ctrl: settingsOpen = true; settingsTab = 0; break;
             case Keys.F1: settingsOpen = true; settingsTab = 1; break;

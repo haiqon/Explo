@@ -315,7 +315,9 @@ public sealed partial class Stage : IOperationPrompts
         d.Opened = Math.Min(1, d.Opened + dt * 6);
         float o = 1 - (1 - d.Opened) * (1 - d.Opened);
 
-        float w = Math.Min(W - 48, d.Rows.Count > 4 ? 560 : 480);
+        // Wide enough for every button (a mark's colour choices), within the window.
+        float buttonsW = d.Buttons.Sum(b => Math.Max(84, P.Measure(b.Label, 12.5f, b.Primary) + 28) + 8) + 48;
+        float w = Math.Min(W - 48, Math.Max(d.Rows.Count > 4 ? 560 : 480, buttonsW));
         float pad = 24, inner = w - pad * 2;
         var bodyLines = d.Body.Length > 0 ? d.Body.Split('\n').SelectMany(l => P.Wrap(l, inner, 12.5f)).ToList() : new List<string>();
         float labelW = d.Rows.Count > 0 ? d.Rows.Max(r => P.Measure(r.Label, 12)) + 18 : 0;
@@ -440,6 +442,7 @@ public sealed partial class Stage : IOperationPrompts
         switch (kind)
         {
             case "rename": BeginRename(); break;
+            case "mark": AskMark(selected); break;
             case "delete": AskDeletePermanently(); break;
             case "properties": ShowProperties(); break;
             case "duplicate": Duplicate(); break;

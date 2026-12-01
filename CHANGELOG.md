@@ -3,6 +3,14 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Spaces (Ctrl+B, or "Spaces…" on the background): named workspaces (every tab's root, view, selection
+  and map camera, plus the split) saved and reopened, the tabs they replace kept as an automatic
+  workspace; places (a folder pinned with its camera: "Pin to places" on folders) that fly back or open
+  a tab; marks ("Mark…" on items): a colour (red, amber, green, blue, violet) and/or a note, kept by path,
+  drawn on the map as a coloured edge and corner, shown in the info panel, and moved along when Explo
+  renames or moves the item (and back on Undo).
+- Tabs restored on start keep their map camera.
+- Dialogs widen to fit their buttons.
 - Disk timeline ("Disk timeline…" on the background): Explo keeps a small snapshot of folder sizes after
   each scan of a root (at most hourly; Settings → General → Keep a size history) or on request ("Take
   snapshot now"). The card charts the total over time; pick an earlier moment (click a point, or ← →) to

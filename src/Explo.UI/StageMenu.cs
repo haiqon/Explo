@@ -66,6 +66,7 @@ public sealed partial class Stage
             L.Add(MenuItem.Line);
             Add("Copy path", "Ctrl+Shift+C", CopyPaths);
             if (!InArchive) { Add("Find duplicates…", "", () => FindDuplicates(0)); Add("Clean up…", "", () => OpenCleanup(0)); Add("Disk timeline…", "", OpenTimeline); }
+            Add("Spaces…", "Ctrl+B", OpenSpaces);
             Add("Rescan", "F5", () => { if (scanRoot != null) Scan(scanRoot); });
             Add("Properties", "Alt+Enter", ShowProperties);
         }
@@ -81,6 +82,8 @@ public sealed partial class Stage
             }
             if (dir) { var fid = items[0]; Add("Search in this folder", "", () => SearchIn(fid)); if (!InArchive) { Add("Find duplicates in this folder", "", () => FindDuplicates(fid)); Add("Clean up this folder…", "", () => OpenCleanup(fid)); } }
             if (one && !dir && shell.CanOpenWith) Add("Open with…", "", OpenWith);
+            if (!InArchive) { var mid = items.Length == 1 ? items[0] : selected; Add(MarkFor(mid) != null ? "Edit mark…" : "Mark…", "", () => AskMark(mid), one); }
+            if (dir && !InArchive) { var pid = items[0]; Add("Pin to places", "", () => PinPlace(pid)); }
             Add(InArchive ? "Show archive in folder" : "Show in folder", "", () => shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(selected)), one);
             L.Add(MenuItem.Line);
             int before = L.Count;

@@ -62,4 +62,8 @@ public sealed class TabState
     public string Root { get; set; } = "";
     public int View { get; set; }
     public string? Selected { get; set; }
+    /// <summary>The map camera when the tab was saved (null in workspaces written before it was kept).</summary>
+    public double? CamX { get; set; }
+    public double? CamY { get; set; }
+    public double? Zoom { get; set; }
 }

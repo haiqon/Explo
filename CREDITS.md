@@ -73,4 +73,5 @@ XAML/WPF code is not carried over.
 | `Services/Archives/ArchiveZoneHelper.cs` (Zone.Identifier capture, apply, named-stream check, stricter mark kept) | `src/Explo.Platform.Windows/ZoneOriginMark.cs` | ported |
 | `Services/Archives/ArchiveIndex.cs` (list read once, implied folders listed like disk folders) | `src/Explo.Indexer/ArchiveIndex.cs` | adapted (builds a `StorageIndex`) |
 | `Services/Archives/SevenZipInterop.cs` (7z.dll in process) | `SevenZipTool` in `src/Explo.FileSystem/Archives.cs` | not ported: Explo runs an installed 7-Zip as its own process instead (LGPL kept separate) |
-| Workspace, favorites, tags, shelf | Explo.Workspaces, Explo.UI | planned |
+| `Services/FolderMarkService.cs` (`FolderMark`: accent and note by path) | `src/Explo.Workspaces/Spaces.cs` (`ItemMark`), `src/Explo.UI/StageSpaces.cs` | adapted (five colours, drawn on map cards) |
+| `Services/ShelfStore.cs`, `Controls/ShelfBoard.cs` (the shelf) | — | not ported yet |

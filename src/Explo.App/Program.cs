@@ -28,7 +28,7 @@ static class Program
         //   Explo --shot out.png --root <folder> [--size 1600x1000] [--about] [--scroll px] [--select name] [--search text]
         //         [--also name,name] [--menu x,y] [--dialog rename|delete|properties|conflict|duplicate] [--scale 2]
         //         [--view map|classic|tiles|bubbles|sunburst|flame|ltree|city] [--move]
-        //         [--tabs path;path] [--split] [--quicklook] [--dupes [--mark]] [--cleanup] [--timeline]
+        //         [--tabs path;path] [--split] [--quicklook] [--dupes [--mark]] [--cleanup] [--timeline] [--spaces]
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
 
@@ -126,6 +126,7 @@ static class Shot
         }
         if (Arg("--dialog", "") is { Length: > 0 } dlg) stage.DialogForShot(dlg);
         if (args.Contains("--quicklook")) stage.QuickLookForShot();
+        if (args.Contains("--spaces")) stage.SpacesForShot();
         if (args.Contains("--timeline"))
         {
             stage.TimelineForShot();
