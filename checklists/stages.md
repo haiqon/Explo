@@ -46,7 +46,19 @@ what changed. Destructive tests run only in temporary folders.
 - [x] Screenshots of every view at 100 % and 150 %
 - [ ] Hand check of orbit/pan feel in the city and the zoom transitions on a live display
 
+## 05 Tabs and Split View: done
+
+- [x] Per-tab state (`Pane`): root, index, watcher, selection, search, camera, view
+- [x] Background results go to the tab that started them; closed tabs drop theirs
+- [x] Tab strip: new, duplicate, close, cycle, drag to reorder, scanning indicator, view icon per tab
+- [x] Split view with a draggable divider; input to the side last used; open a folder on the other side
+- [x] File operations update every tab whose root they touch; hidden tabs stay live
+- [x] Saved and restored with the workspace
+- [x] Tests: per-tab state, duplicate, split input and live updates, reorder, save/restore
+- [ ] Hand check of dragging files between the two sides with the real mouse
+
 ## Next
+
 
 - [ ] Quick Look backends (PDF, media, archives)
 - [ ] Release pipeline (installer, license bundle check, CI version stamping)

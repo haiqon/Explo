@@ -20,18 +20,18 @@ public enum ViewMode { Map, Classic, Tiles, Bubbles, Sunburst, Flame, LTree, Cit
 public sealed partial class Stage
 {
     static readonly string[] ViewNames = { "Map", "Classic", "Tiles", "Bubbles", "Sunburst", "Flame graph", "Tree", "City" };
-    ViewMode view => (ViewMode)Math.Clamp(State.View, 0, ViewNames.Length - 1);
+    ViewMode view => (ViewMode)Math.Clamp(cur.view, 0, ViewNames.Length - 1);
     /// <summary>The view on screen (tests, shots).</summary>
     public ViewMode View => view;
     /// <summary>The folder the views are on.</summary>
-    uint focus;
-    bool viewFresh;
+    ref uint focus => ref cur.focus;
+    ref bool viewFresh => ref cur.viewFresh;
     SKRect viewsR;
 
     public void SetView(ViewMode v)
     {
         if (v == view) return;
-        State.View = (int)v;
+        cur.view = State.View = (int)v;
         mode = Mode.None; hover = NoId;
         viewFresh = true;
         Host?.Frame();

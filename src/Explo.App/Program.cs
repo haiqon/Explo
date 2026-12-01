@@ -28,6 +28,7 @@ static class Program
         //   Explo --shot out.png --root <folder> [--size 1600x1000] [--about] [--scroll px] [--select name] [--search text]
         //         [--also name,name] [--menu x,y] [--dialog rename|delete|properties|conflict|duplicate] [--scale 2]
         //         [--view map|classic|tiles|bubbles|sunburst|flame|ltree|city] [--move]
+        //         [--tabs path;path] [--split]
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
 
@@ -94,6 +95,15 @@ static class Shot
         while (!stage.Ready && DateTime.UtcNow < deadline) { Draw(); Thread.Sleep(10); }
         if (!stage.Ready) { File.WriteAllText(outPath + ".txt", "scan did not finish"); return 1; }
 
+        // --tabs a;b opens more tabs after the first (which stays active); --split shows the first two side by side.
+        if (Arg("--tabs", "") is { Length: > 0 } tabList)
+        {
+            foreach (var t in tabList.Split(';', StringSplitOptions.RemoveEmptyEntries)) stage.OpenTab(t);
+            stage.ShowTabAt(0);
+        }
+        if (args.Contains("--split")) stage.ToggleSplitView();
+        Draw();
+        while (!stage.AllReady && DateTime.UtcNow < deadline) { Draw(); Thread.Sleep(10); }
         if (Arg("--select", "") is { Length: > 0 } sel) stage.SelectByName(sel);
         if (Arg("--view", "") is { Length: > 0 } vw)
         {

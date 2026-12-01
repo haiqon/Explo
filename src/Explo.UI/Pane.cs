@@ -1,0 +1,108 @@
+// Explo, MIT License. See LICENSE.
+using Explo.Analytics;
+using Explo.FileSystem;
+using Explo.Preview;
+using Explo.Search;
+using Explo.StorageEngine;
+using Explo.Visualization;
+using SkiaSharp;
+
+namespace Explo.UI;
+
+/// <summary>
+/// One tab: its own index of its own root, with its watcher, selection, search, camera and view. The Stage draws
+/// a pane by making it current (<see cref="Stage"/>'s per-pane members forward to the current pane), so the map
+/// and view code is the same for one pane or two side by side.
+/// </summary>
+sealed class Pane
+{
+    static int nextId;
+    public readonly int Id = Interlocked.Increment(ref nextId);
+
+    /// <summary>Where the pane draws (it may run under the glass panels) and the part of it not covered by them.</summary>
+    public SKRect Clip, Area;
+
+    // index
+    public StorageIndex? ix;
+    public Treemap? map;
+    public NameSearch? search;
+    public string? scanRoot, scanError;
+    public bool scanning;
+    public long scanItems;
+    public CancellationTokenSource? scanCts;
+    public bool firstFit;
+    /// <summary>A restored or duplicated tab selects this path once its index is in.</summary>
+    public string? selectOnLoad;
+
+    // map camera
+    public double camX = -40, camY = -40, z = 0.5, tgtZ = 0.5;
+    public double anchorX, anchorY; public float anchorSx, anchorSy;
+    public bool fly; public double flyX, flyY; public float velX, velY;
+    public uint hover = uint.MaxValue, hoverDraw, hoverDirDraw = uint.MaxValue, pressedOn = uint.MaxValue;
+    public readonly List<(uint id, SKRect r)> drawn = new();
+    public uint dropTarget = uint.MaxValue;
+
+    // selection
+    public readonly HashSet<uint> sel = new() { 0 };
+    public uint selected;
+    public readonly HashSet<uint> cutIds = new();
+    public uint cutSequence;
+
+    // search and details
+    public string query = "";
+    public bool searchBusy;
+    public readonly HashSet<uint> searchHits = new();
+    public List<uint> searchResults = new();
+    public CancellationTokenSource? searchCts;
+    public readonly Dictionary<uint, IReadOnlyList<TypeStat>> categories = new();
+    public readonly HashSet<uint> categoriesPending = new();
+    public uint previewFor = uint.MaxValue;
+    public PreviewResult? preview;
+    public bool previewBusy;
+    public readonly HashSet<uint> pendingScans = new();
+
+    // views
+    public int view;
+    public uint focus;
+    public bool viewFresh;
+    public readonly CushionTreemap tm = new();
+    public SKBitmap? tmBmp;
+    public string? tmKey;
+    public uint[] tmPixels = Array.Empty<uint>();
+    public float tilesT = 1;
+    public SKRect tilesFrom, classicListR;
+    public float classicScroll, classicScrollShown;
+    public readonly BubblePack bubbles = new();
+    public double bCamX, bCamY, bCamS, bTX, bTY, bTS;
+    public readonly SliceGeometry slices = new();
+    public readonly LTreeLayout ltree = new();
+    public uint ltPending = uint.MaxValue;
+    public int ltPendingFrames;
+    public readonly CityLayout city = new();
+    public bool cityFitted;
+
+    // live changes
+    public IChangeWatcher? watcher;
+    public string? watchError;
+    public readonly List<FsChange> earlyChanges = new();
+    public readonly List<string> dirtyFolders = new();
+    public readonly HashSet<string> dirtySet = new(NameRules.PathComparer);
+    public long liveChanges;
+    public float lastChangeAt = -10;
+    public uint seenClipboard;
+    public float nextClipboardCheck;
+    public bool readingDirty;
+    public readonly List<string> selectWhenIndexed = new();
+
+    /// <summary>The tab's title: the root folder's name (a drive keeps its letter).</summary>
+    public string Title
+    {
+        get
+        {
+            if (scanRoot == null) return "New tab";
+            var t = Path.TrimEndingDirectorySeparator(scanRoot);
+            var n = Path.GetFileName(t);
+            return string.IsNullOrEmpty(n) ? scanRoot : n;
+        }
+    }
+}

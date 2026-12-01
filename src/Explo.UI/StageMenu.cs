@@ -66,6 +66,12 @@ public sealed partial class Stage
         else
         {
             Add(dir ? "Open (fly in)" : "Open", "Enter", OpenSelection);
+            if (dir)
+            {
+                var folder = ix.PathOf(items[0]);
+                Add("Open in new tab", "", () => NewTab(folder));
+                if (IsSplit) Add("Open on the other side", "", () => OpenOnOtherSide(folder));
+            }
             if (one && !dir && shell.CanOpenWith) Add("Open with…", "", OpenWith);
             Add("Show in folder", "", () => shell.Reveal(ix.PathOf(selected)), one);
             L.Add(MenuItem.Line);

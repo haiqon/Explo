@@ -14,7 +14,7 @@ public sealed partial class Stage
 {
     bool dragOver, dragCtrl, dragShift;
     string[] dragFiles = Array.Empty<string>();
-    uint dropTarget = NoId;
+    ref uint dropTarget => ref cur.dropTarget;
 
     /// <summary>The folder under the pointer during a drag. Written on the render thread, read by the window.</summary>
     public volatile string? DropTargetPath;

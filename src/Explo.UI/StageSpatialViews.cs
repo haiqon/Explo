@@ -17,9 +17,9 @@ public sealed partial class Stage
 {
     // ---------- tree ----------
 
-    readonly LTreeLayout ltree = new();
-    uint ltPending = NoId;
-    int ltPendingFrames;
+    LTreeLayout ltree => cur.ltree;
+    ref uint ltPending => ref cur.ltPending;
+    ref int ltPendingFrames => ref cur.ltPendingFrames;
 
     void LTreeFly(uint id, bool animate)
     {
@@ -99,8 +99,8 @@ public sealed partial class Stage
 
     // ---------- city ----------
 
-    readonly CityLayout city = new();
-    bool cityFitted;
+    CityLayout city => cur.city;
+    ref bool cityFitted => ref cur.cityFitted;
     SKPoint[] cityPos = Array.Empty<SKPoint>();
     SKColor[] cityCol = Array.Empty<SKColor>();
     readonly List<(int box, double depth, float px)> cityVis = new();

@@ -18,14 +18,27 @@ public sealed partial class Stage
     const int MaxCards = 6000;
 
     // Camera: world point at the screen's top-left, zoom in pixels per world unit.
-    double camX = -40, camY = -40, z = 0.5, tgtZ = 0.5;
-    double anchorX, anchorY; float anchorSx, anchorSy;
-    bool fly; double flyX, flyY; float velX, velY;
+    ref double camX => ref cur.camX;
+    ref double camY => ref cur.camY;
+    ref double z => ref cur.z;
+    ref double tgtZ => ref cur.tgtZ;
+    ref double anchorX => ref cur.anchorX;
+    ref double anchorY => ref cur.anchorY;
+    ref float anchorSx => ref cur.anchorSx;
+    ref float anchorSy => ref cur.anchorSy;
+    ref bool fly => ref cur.fly;
+    ref double flyX => ref cur.flyX;
+    ref double flyY => ref cur.flyY;
+    ref float velX => ref cur.velX;
+    ref float velY => ref cur.velY;
 
     enum Mode { None, Press, Pan, Marquee }
     Mode mode; int panButton; float downX, downY, panX, panY;
 
-    uint hover = NoId, hoverDraw, hoverDirDraw = NoId, pressedOn = NoId;
+    ref uint hover => ref cur.hover;
+    ref uint hoverDraw => ref cur.hoverDraw;
+    ref uint hoverDirDraw => ref cur.hoverDirDraw;
+    ref uint pressedOn => ref cur.pressedOn;
     int cardsDrawn;
     readonly Spring hoverFade = new(0, 600, 1);
 
@@ -101,8 +114,6 @@ public sealed partial class Stage
         return b;
     }
 
-    // Area of the window not covered by the glass panels.
-    SKRect ViewArea => new(16, 76, W - (infoOpen ? InfoW + 32 : 16), H - 84);
 
     void MapFitTo(uint id, bool animate)
     {
@@ -199,7 +210,7 @@ public sealed partial class Stage
     bool rMoved;
     HashSet<uint> marqueeBase = new();
     /// <summary>Cards drawn last frame with their screen rects (for the selection box).</summary>
-    readonly List<(uint id, SKRect r)> drawn = new();
+    List<(uint id, SKRect r)> drawn => cur.drawn;
 
     /// <summary>Double-click / Enter: fly into a folder, open a file.</summary>
     void Activate(uint id)
@@ -253,12 +264,24 @@ public sealed partial class Stage
     void DrawNode(uint id, Box b, int depth)
     {
         var s = ToScreen(b);
-        if (s.Right < 0 || s.Bottom < 0 || s.Left > W || s.Top > H) return;
-        if (s.Width < 1.2f || s.Height < 1.2f || cardsDrawn >= MaxCards) return;
-        cardsDrawn++;
+        var clip = cur.Clip;
+        if (s.Right < clip.Left || s.Bottom < clip.Top || s.Left > clip.Right || s.Top > clip.Bottom) return;
+        if (s.Width < 1.2f || s.Height < 1.2f) return;
         var ix = this.ix!;
         bool dir = ix.IsDir(id);
-        bool under = s.Contains(mx, my);
+        if (cardsDrawn >= MaxCards)
+        {
+            // Over the card budget: the rest are plain tiles in their colour (no labels, no children), so a
+            // dense folder never shows holes where its later siblings would be.
+            if (cardsDrawn++ >= MaxCards * 4) return;
+            var quick = dir ? Theme.Mix(Theme.Card, new SKColor(36, 40, 50), Math.Min(1, depth * 0.12f))
+                            : Theme.Mix(new SKColor(30, 33, 41), State.ColorByType ? Theme.Hues[CategoryHue(ix.Name[id])] : new SKColor(90, 100, 120), 0.42f);
+            P.Fill(s, 0, quick);
+            if (s.Contains(mx, my) && clip.Contains(mx, my)) { hoverDraw = id; if (dir) hoverDirDraw = id; }
+            return;
+        }
+        cardsDrawn++;
+        bool under = s.Contains(mx, my) && clip.Contains(mx, my);
         if (under) { hoverDraw = id; if (ix.IsDir(id)) hoverDirDraw = id; }
         drawn.Add((id, s));
 
@@ -332,7 +355,7 @@ public sealed partial class Stage
 
     void DrawEmpty()
     {
-        float cx = W / 2, cy = H / 2 - 20;
+        float cx = ViewArea.MidX, cy = ViewArea.MidY - 20;
         var r = new SKRect(cx - 220, cy - 90, cx + 220, cy + 90);
         P.Glass(r, 20);
         DrawLogo(cx, cy - 34, 40);

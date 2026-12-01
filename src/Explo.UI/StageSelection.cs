@@ -4,12 +4,12 @@ namespace Explo.UI;
 /// <summary>Multiple selection: click, Ctrl+click (toggle), Shift+click (range among siblings), box, Ctrl+A.</summary>
 public sealed partial class Stage
 {
-    readonly HashSet<uint> sel = new() { 0 };
+    HashSet<uint> sel => cur.sel;
     /// <summary>The focused item: what the info panel shows and keyboard commands start from.</summary>
-    uint selected = 0;
+    ref uint selected => ref cur.selected;
     /// <summary>Items on the clipboard as "cut", drawn dimmed until pasted or the clipboard changes.</summary>
-    readonly HashSet<uint> cutIds = new();
-    uint cutSequence;
+    HashSet<uint> cutIds => cur.cutIds;
+    ref uint cutSequence => ref cur.cutSequence;
 
     void Select(uint id)
     {

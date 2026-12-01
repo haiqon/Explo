@@ -13,18 +13,17 @@ namespace Explo.UI;
 /// </summary>
 public sealed partial class Stage
 {
-    IChangeWatcher? watcher;
-    string? watchError;
+    ref IChangeWatcher? watcher => ref cur.watcher;
+    ref string? watchError => ref cur.watchError;
     /// <summary>Changes that arrived while the scan they belong to was still running.</summary>
-    readonly List<FsChange> earlyChanges = new();
+    List<FsChange> earlyChanges => cur.earlyChanges;
     /// <summary>Folders to re-read, oldest first.</summary>
-    readonly List<string> dirtyFolders = new();
-    readonly HashSet<string> dirtySet = new(NameRules.PathComparer);
-    long liveChanges;
-    float lastChangeAt = -10;
-
-    uint seenClipboard;
-    float nextClipboardCheck;
+    List<string> dirtyFolders => cur.dirtyFolders;
+    HashSet<string> dirtySet => cur.dirtySet;
+    ref long liveChanges => ref cur.liveChanges;
+    ref float lastChangeAt => ref cur.lastChangeAt;
+    ref uint seenClipboard => ref cur.seenClipboard;
+    ref float nextClipboardCheck => ref cur.nextClipboardCheck;
 
     void WatchTick()
     {
@@ -47,7 +46,8 @@ public sealed partial class Stage
         try
         {
             var w = watchers.Create(root);
-            w.Changes += batch => Later(() => { if (watcher == w) OnChanges(batch); });
+            var pane = cur;
+            w.Changes += batch => Later(pane, () => { if (watcher == w) OnChanges(batch); });
             watcher = w;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or PlatformNotSupportedException)
@@ -156,9 +156,9 @@ public sealed partial class Stage
         if (dirtySet.Add(folder)) dirtyFolders.Add(folder);
     }
 
-    bool readingDirty;
+    ref bool readingDirty => ref cur.readingDirty;
     /// <summary>Paths an operation made, selected as soon as they are in the index.</summary>
-    readonly List<string> selectWhenIndexed = new();
+    List<string> selectWhenIndexed => cur.selectWhenIndexed;
 
     /// <summary>
     /// Re-reads dirty folders: the listings are read on a background thread (the disk can stall, found in QA),
@@ -177,12 +177,13 @@ public sealed partial class Stage
         if (targets.Count == 0) return;
         readingDirty = true;
         var list = targets.ToArray();
+        var pane = cur;
         Task.Run(() =>
         {
             (uint Id, string Path, List<FsEntry>? Disk)[] read;
             try { read = list.Select(t => (t.Key, t.Value, Directory.Exists(t.Value) ? FsReader.List(t.Value) : null)).ToArray(); }
             catch (Exception) { read = Array.Empty<(uint, string, List<FsEntry>?)>(); }
-            Later(() =>
+            Later(pane, () =>
             {
                 readingDirty = false;
                 if (index != ix) return;
@@ -245,8 +246,8 @@ public sealed partial class Stage
     {
         lock (Sync)
         {
-            StopWatching();
-            scanCts?.Cancel();
+            SaveTabs();
+            foreach (var p in tabs) On(p, () => { StopWatching(); scanCts?.Cancel(); });
             Ops.Dispose();
         }
     }

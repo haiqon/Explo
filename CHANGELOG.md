@@ -3,6 +3,14 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Tabs: each tab has its own root, index, live watcher, selection, search, camera and view. New tab (+,
+  picks a folder), duplicate (Ctrl+T), close (Ctrl+W, ×, middle-click), cycle (Ctrl+Tab), drag to
+  reorder; "Open in new tab" on folders. Hidden tabs stay live; a tab indexes its root when first shown.
+- Split view (Ctrl+\ or the strip's split button): two tabs side by side with a draggable divider;
+  input goes to the side last pressed, scrolled or dropped on; "Open on the other side" for folders.
+  Drag and drop and file operations between the sides use the same queue as everything else.
+- Tabs, the split and its position are saved and restored on the next start (unless a folder is given
+  on the command line). `Explo --shot --tabs a;b --split`.
 - Seven more views beside the map, ported from WarpTree and drawn in Explo's style: Classic (folder
   list beside a cushion treemap), Tiles (cushion treemap with WarpTree's lighting, zoom transitions),
   Bubbles (circle packing), Sunburst, Flame graph, Tree (folders as a fractal plant, files as fruit) and

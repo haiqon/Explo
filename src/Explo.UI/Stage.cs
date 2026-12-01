@@ -54,6 +54,7 @@ public sealed partial class Stage : IDisposable
         this.indexer = indexer; this.shell = shell; State = state;
         this.watchers = watchers ?? new DefaultChangeWatcherFactory();
         this.clipboard = clipboard ?? new InProcessClipboard();
+        InitPanes();
         Ops = new FileOperationQueue(trash, this);
         Ops.Changed += op => Later(() => OnOpChanged(op));
     }
@@ -75,14 +76,15 @@ public sealed partial class Stage : IDisposable
 
     // ---------- index ----------
 
-    StorageIndex? ix;
-    Treemap? map;
-    NameSearch? search;
-    string? scanRoot, scanError;
-    volatile bool scanning;
-    long scanItems;
-    CancellationTokenSource? scanCts;
-    bool firstFit;
+    ref StorageIndex? ix => ref cur.ix;
+    ref Treemap? map => ref cur.map;
+    ref NameSearch? search => ref cur.search;
+    ref string? scanRoot => ref cur.scanRoot;
+    ref string? scanError => ref cur.scanError;
+    ref bool scanning => ref cur.scanning;
+    ref long scanItems => ref cur.scanItems;
+    ref CancellationTokenSource? scanCts => ref cur.scanCts;
+    ref bool firstFit => ref cur.firstFit;
 
     public bool Ready => ix != null && !scanning;
     public StorageIndex? Index => ix;
@@ -94,14 +96,15 @@ public sealed partial class Stage : IDisposable
         scanRoot = root; scanning = true; scanError = null; scanItems = 0;
         State.Root = root;
         StartWatching(root);
-        var progress = new SyncProgress(n => { Interlocked.Exchange(ref scanItems, n); Host?.Frame(); });
+        var pane = cur;
+        var progress = new SyncProgress(n => { Interlocked.Exchange(ref pane.scanItems, n); Host?.Frame(); });
         Task.Run(async () =>
         {
             try
             {
                 var index = await indexer.ScanAsync(root, progress, cts.Token, State.PreferNativeEngine);
                 var s = new NameSearch(index);
-                Later(() =>
+                Later(pane, () =>
                 {
                     if (cts != scanCts) return;
                     // A rescan of the same root keeps what was selected, by path (ids are per index).
@@ -111,11 +114,13 @@ public sealed partial class Stage : IDisposable
                     foreach (var p in keep) if (index.Find(p) is uint id) { sel.Add(id); selected = id; }
                     firstFit = keep.Length == 0;
                     OnIndexReplaced();
+                    if (cur.selectOnLoad is { } want && index.Find(want) is uint wid) { sel.Clear(); sel.Add(wid); selected = wid; firstFit = false; viewFresh = true; MapFitTo(index.IsDir(wid) ? wid : index.Parent[wid], animate: false); }
+                    cur.selectOnLoad = null;
                     Toast($"{index.Count:N0} items in {index.Elapsed.TotalSeconds:0.00} s ({MethodName(index.Method)})");
                 });
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { Later(() => { if (cts == scanCts) { scanning = false; scanError = ex.Message; } }); }
+            catch (Exception ex) { Later(pane, () => { if (cts == scanCts) { scanning = false; scanError = ex.Message; } }); }
         });
     }
 
@@ -144,24 +149,24 @@ public sealed partial class Stage : IDisposable
             ui.BeginFrame();
             prof.Restart(); profAt = 0;
 
+            cur = active;
             RunLater(); Mark("later");
+            LayoutPanes();
             PumpInput();
-            if (firstFit && W > 0) { FitTo(0, animate: false); firstFit = false; }
-            WatchTick(); Mark("input+watch");
+            cur = active;
+            LayoutPanes();
+            // Every tab stays live, shown or not.
+            foreach (var p in tabs.ToArray()) On(p, WatchTick);
+            if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
+            Mark("input+watch");
 
             bool modal = dialogs.Count > 0 || settingsOpen;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
             LayoutPanels();
-            if (view == ViewMode.Map)
-            {
-                DrawGrid();
-                if (!modal && menu == null) CanvasInput();
-                UpdateCamera();
-                DrawCanvas();
-            }
-            else ViewFrame(!modal && menu == null);
+            foreach (var p in VisiblePanes().ToArray()) On(p, () => DrawPane(p, !modal && menu == null && p == active));
+            DrawDivider();
             Mark("canvas");
             DrawDragFeedback();
             DrawPanels(); Mark("panels");
@@ -178,7 +183,7 @@ public sealed partial class Stage : IDisposable
             ui.EndFrame();
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
-            return Anim.Busy || scanning || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
+            return Anim.Busy || tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
                 || OpsActive || dialogs.Count > 0 || menu != null || dragOver;
         }
     }
@@ -225,6 +230,7 @@ public sealed partial class Stage : IDisposable
                     case InKind.Move: mx = e.X; my = e.Y; break;
                     case InKind.Leave: mx = my = -1; break;
                     case InKind.Down:
+                        PointAt(e.X, e.Y);
                         mx = e.X; my = e.Y; edge = true;
                         if (e.Button == 0) { lmb = true; ui.Pressed = true; ui.Double = e.Clicks >= 2; clicks = e.Clicks; }
                         else if (e.Button == 1) { rPressed = true; ui.RPressed = true; }
@@ -236,11 +242,11 @@ public sealed partial class Stage : IDisposable
                         else if (e.Button == 1) rReleased = true;
                         else mReleased = true;
                         break;
-                    case InKind.Wheel: mx = e.X; my = e.Y; wheel += e.DY; break;
+                    case InKind.Wheel: PointAt(e.X, e.Y); mx = e.X; my = e.Y; wheel += e.DY; break;
                     case InKind.Key: OnKey(e.Key); break;
                     case InKind.Text: TypeText(e.Text); break;
-                    case InKind.DragOver: mx = e.X; my = e.Y; OnDragOver(e); break;
-                    case InKind.Drop: mx = e.X; my = e.Y; OnDrop(e); break;
+                    case InKind.DragOver: PointAt(e.X, e.Y); mx = e.X; my = e.Y; OnDragOver(e); break;
+                    case InKind.Drop: PointAt(e.X, e.Y); mx = e.X; my = e.Y; OnDrop(e); break;
                     case InKind.DragLeave: dragOver = false; dropTarget = NoId; DropTargetPath = null; break;
                 }
             }
@@ -269,6 +275,7 @@ public sealed partial class Stage : IDisposable
                 default: if (!ctrl && k is not (Keys.F5 or Keys.F11)) return; break;
             }
         }
+        if (TabKey(k)) return;
         if (FileKey(k)) return;
         switch (k)
         {

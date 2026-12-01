@@ -22,6 +22,14 @@ public sealed class WorkspaceState
     /// <summary>The visualization shown: 0 map, 1 classic, 2 tiles, 3 bubbles, 4 sunburst, 5 flame graph, 6 tree, 7 city.</summary>
     public int View { get; set; }
 
+    /// <summary>Open tabs, left to right; empty on a first start.</summary>
+    public List<TabState> Tabs { get; set; } = new();
+    public int ActiveTab { get; set; }
+    /// <summary>Split view: the tab shown beside the active one, or -1.</summary>
+    public int SplitTab { get; set; } = -1;
+    /// <summary>Where the split divides the window, 0..1.</summary>
+    public double SplitAt { get; set; } = 0.5;
+
     static string FilePath => ExploPaths.File("workspace.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -42,4 +50,12 @@ public sealed class WorkspaceState
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
+}
+
+/// <summary>A tab as it is saved: its root, its view and what was selected.</summary>
+public sealed class TabState
+{
+    public string Root { get; set; } = "";
+    public int View { get; set; }
+    public string? Selected { get; set; }
 }

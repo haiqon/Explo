@@ -65,6 +65,19 @@ Platform.Windows.
 - Scans, searches, type statistics and previews run on the thread pool and hand results back with
   `Stage.Later`, so all stage state is touched from one thread.
 
+## Tabs, split view and view modes
+
+- Each tab is a `Pane` (`src/Explo.UI/Pane.cs`): root, index, watcher, selection, search, camera, the
+  view mode and every view's layout state. The Stage's per-pane members forward to the current pane
+  (`cur`), so map and view code is written once and runs for whichever pane is current.
+- The Stage makes a pane current to draw it, to tick its watcher (every tab, shown or not) and to run a
+  background result for it: `Later(pane, …)` captures the pane that started the work, and drops the
+  result if that tab was closed. Plain `Later(…)` runs in the active pane.
+- Split view draws two panes, each clipped to its half; input goes to the active pane, which changes
+  on a press, wheel or drop on the other side.
+- View modes (`ViewMode`) share one focus folder per pane. Layout algorithms live in
+  `Explo.Visualization` (plain `net10.0`, no Skia); drawing is in `Explo.UI` (Skia, CPU).
+
 ## File operations
 
 `FileOperationQueue` runs one operation at a time on a worker. Each operation records `UndoStep`s

@@ -14,15 +14,17 @@ namespace Explo.UI;
 
 public sealed partial class Stage
 {
-    readonly CushionTreemap tm = new();
-    SKBitmap? tmBmp;
-    string? tmKey;
-    uint[] tmPixels = Array.Empty<uint>();
+    CushionTreemap tm => cur.tm;
+    ref SKBitmap? tmBmp => ref cur.tmBmp;
+    ref string? tmKey => ref cur.tmKey;
+    ref uint[] tmPixels => ref cur.tmPixels;
+
     /// <summary>Zoom transition: the bitmap grows from <see cref="tilesFrom"/> to the full rect as this goes 0 → 1.</summary>
-    float tilesT = 1;
-    SKRect tilesFrom;
-    SKRect classicListR;
-    float classicScroll, classicScrollShown;
+    ref float tilesT => ref cur.tilesT;
+    ref SKRect tilesFrom => ref cur.tilesFrom;
+    ref SKRect classicListR => ref cur.classicListR;
+    ref float classicScroll => ref cur.classicScroll;
+    ref float classicScrollShown => ref cur.classicScrollShown;
 
     SKRect TreemapRect()
     {

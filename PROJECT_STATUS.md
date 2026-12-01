@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **04, WarpTree visualization modes** (03 Live change watching done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **05, Tabs and Split View** (04 WarpTree visualization modes done).
 
 ## Decisions
 
@@ -35,7 +35,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **04, WarpTree visualization mo
   filter and one focus folder for all of them; each follows live changes. Algorithms are ports of
   WarpTree's (squarified cushion treemap, front-chain circle packing, slices, L-tree, city camera and
   picking); drawing is Skia on the CPU (the city as back-to-front triangles, up to 30,000 boxes).
-- `tests/Explo.Tests`: 47 tests pass (including 10 for the views) (storage, parity, search, stats, treemap, springs, 16 file
+- Tabs and split view (stage 05): every tab its own root, index, watcher, selection, search, camera
+  and view; split view with a divider; tabs saved and restored. Hidden tabs stay live.
+- `tests/Explo.Tests`: 52 tests pass (10 for the views, 5 for tabs and split view) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -53,6 +55,8 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Two tabs on the same root keep two indexes and two watchers (a duplicate tab rescans its root).
 
 - City: drawn back to front without a depth buffer, so a near terrace wall can cover the foot of a
   building behind it; WarpTree's bombs are not ported.
@@ -72,7 +76,7 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
 ## Next steps
 
 1. Manual QA pass from `checklists/manual-qa.md` on the real window, including the views.
-2. Advanced tabs and Split View.
+2. Universal Quick Look.
 3. Quick Look backends: PDF (PDFium), media, archives, as Windows backends.
 4. Release pipeline: Explo.Setup.exe, license bundle check, CI build number and commit.
 5. Linux backend: shell service, clipboard, and a native or managed scanner (trash and watcher already

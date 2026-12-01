@@ -15,8 +15,13 @@ public sealed partial class Stage
 {
     // ---------- bubbles ----------
 
-    readonly BubblePack bubbles = new();
-    double bCamX, bCamY, bCamS, bTX, bTY, bTS;
+    BubblePack bubbles => cur.bubbles;
+    ref double bCamX => ref cur.bCamX;
+    ref double bCamY => ref cur.bCamY;
+    ref double bCamS => ref cur.bCamS;
+    ref double bTX => ref cur.bTX;
+    ref double bTY => ref cur.bTY;
+    ref double bTS => ref cur.bTS;
     int bBudget;
     bool bNeedMore;
     readonly List<(uint id, float x, float y, float r)> bDrawn = new();
@@ -179,7 +184,7 @@ public sealed partial class Stage
 
     // ---------- sunburst and flame graph ----------
 
-    readonly SliceGeometry slices = new();
+    SliceGeometry slices => cur.slices;
     readonly List<(uint id, float a, float b, float c, float d)> sHits = new();
     float sCx, sCy, sR, sRc, sRingW, sRowH;
     int sCount;

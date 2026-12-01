@@ -14,7 +14,7 @@ public sealed partial class Stage
 {
     readonly Dictionary<int, float> opFinishedAt = new();
     readonly HashSet<int> opSynced = new();
-    readonly HashSet<uint> pendingScans = new();
+    HashSet<uint> pendingScans => cur.pendingScans;
     SKRect opsR;
 
     bool OpsActive => Ops.Operations.Any(o => !o.Finished) || opFinishedAt.Values.Any(t => time - t < 2);
@@ -156,7 +156,7 @@ public sealed partial class Stage
     {
         if (!op.Finished || !opSynced.Add(op.Id)) return;
         opFinishedAt[op.Id] = time;
-        if (ix != null) SyncAfter(op);
+        foreach (var p in tabs.ToArray()) On(p, () => { if (ix != null) SyncAfter(op); });
         switch (op.State)
         {
             case OpState.Done:
@@ -216,12 +216,13 @@ public sealed partial class Stage
         {
             if (!pendingScans.Add(id)) continue;
             var path = index.PathOf(id);
+            var pane = cur;
             Task.Run(() =>
             {
                 StorageIndex? sub = null;
                 try { sub = new ManagedWalkScanner().Scan(path, null, default); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-                Later(() =>
+                Later(pane, () =>
                 {
                     pendingScans.Remove(id);
                     if (sub == null || index != ix || !index.IsAlive(id)) return;

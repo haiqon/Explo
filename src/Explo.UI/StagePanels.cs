@@ -18,18 +18,19 @@ public sealed partial class Stage
     SKRect headerR, dockR, infoR, resultsR;
 
     // search
-    string query = "";
-    bool searchFocus, searchBusy;
-    readonly HashSet<uint> searchHits = new();
-    List<uint> searchResults = new();
-    CancellationTokenSource? searchCts;
+    bool searchFocus;
+    ref string query => ref cur.query;
+    ref bool searchBusy => ref cur.searchBusy;
+    ref List<uint> searchResults => ref cur.searchResults;
+    ref CancellationTokenSource? searchCts => ref cur.searchCts;
+    HashSet<uint> searchHits => cur.searchHits;
 
     // details of the selected item
-    readonly Dictionary<uint, IReadOnlyList<TypeStat>> categories = new();
-    readonly HashSet<uint> categoriesPending = new();
-    uint previewFor = NoId;
-    PreviewResult? preview;
-    bool previewBusy;
+    Dictionary<uint, IReadOnlyList<TypeStat>> categories => cur.categories;
+    HashSet<uint> categoriesPending => cur.categoriesPending;
+    ref uint previewFor => ref cur.previewFor;
+    ref PreviewResult? preview => ref cur.preview;
+    ref bool previewBusy => ref cur.previewBusy;
 
     void SetQuery(string q)
     {
@@ -39,12 +40,13 @@ public sealed partial class Stage
         var cts = searchCts = new CancellationTokenSource();
         var s = search;
         searchBusy = true;
+        var pane = cur;
         Task.Run(() =>
         {
             try
             {
                 var found = s.Find(q, 2000, cts.Token);
-                Later(() =>
+                Later(pane, () =>
                 {
                     if (cts != searchCts) return;
                     searchHits.Clear(); foreach (var id in found) searchHits.Add(id);
@@ -62,6 +64,7 @@ public sealed partial class Stage
         dockR = new SKRect(W / 2 - dw / 2, H - 68, W / 2 + dw / 2, H - 16);
         infoR = new SKRect(W - InfoW - 16, 76, W - 16, Math.Min(H - 84, 76 + 520));
         LayoutViewSwitcher();
+        LayoutTabs();
         ui.Block(headerR); ui.Block(dockR);
         if (infoOpen && ix != null) ui.Block(infoR);
         resultsR = SKRect.Empty;
@@ -77,6 +80,7 @@ public sealed partial class Stage
     {
         DrawHeader();
         DrawViewSwitcher();
+        DrawTabs();
         if (infoOpen && ix != null) DrawInfo();
         DrawDock();
         if (resultsR.Width > 0) DrawResults();
@@ -227,10 +231,11 @@ public sealed partial class Stage
             if (categoriesPending.Add(id))
             {
                 var index = ix!;
+                var pane = cur;
                 Task.Run(() =>
                 {
                     var c = TypeStats.ByCategory(index, id);
-                    Later(() => { if (index == ix) { categories[id] = c; categoriesPending.Remove(id); } });
+                    Later(pane, () => { if (index == ix) { categories[id] = c; categoriesPending.Remove(id); } });
                 });
             }
             P.Text("Counting…", x, y + 4, 11.5f, Theme.Dim);
@@ -275,10 +280,11 @@ public sealed partial class Stage
             preview?.Dispose(); preview = null;
             previewBusy = true;
             string path = ix.PathOf(id);
+            var pane = cur;
             Task.Run(() =>
             {
                 var res = previews.Load(path, 600);
-                Later(() => { if (previewFor == id) { preview = res; previewBusy = false; } else res?.Dispose(); });
+                Later(pane, () => { if (previewFor == id) { preview = res; previewBusy = false; } else res?.Dispose(); });
             });
         }
         var box = new SKRect(x, y, x + w, Math.Max(y + 40, bottom - 4));

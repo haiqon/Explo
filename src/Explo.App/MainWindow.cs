@@ -49,8 +49,9 @@ sealed class MainWindow : Window
         var stage = Bootstrap.CreateStage(state);
         var surface = new Surface(this, stage);
         Content = surface;
-        Opened += (_, _) => surface.Start(Program.StartRoot ?? state.Root ?? ExploPaths.DefaultRoot);
-        Closed += (_, _) => { state.Save(); stage.Dispose(); };
+        Opened += (_, _) => surface.Start(Program.StartRoot ?? state.Root ?? ExploPaths.DefaultRoot, restoreTabs: Program.StartRoot == null);
+        // Dispose first: it records the open tabs in the state that is then saved.
+        Closed += (_, _) => { stage.Dispose(); state.Save(); };
     }
 }
 
@@ -78,10 +79,10 @@ sealed class Surface : Control, IHost
         AddHandler(DragDrop.DropEvent, OnDrop);
     }
 
-    public void Start(string root)
+    public void Start(string root, bool restoreTabs)
     {
         Focus();
-        if (Directory.Exists(root)) stage.Later(() => stage.Scan(root));
+        if (Directory.Exists(root) || restoreTabs) stage.Later(() => stage.Start(root, restoreTabs));
         Frame();
     }
 
@@ -318,7 +319,7 @@ sealed class Surface : Control, IHost
         Key.Up => Keys.Up, Key.Down => Keys.Down, Key.Home => Keys.Home, Key.End => Keys.End,
         Key.PageUp => Keys.PageUp, Key.PageDown => Keys.PageDown, Key.F => Keys.F, Key.O => Keys.O, Key.R => Keys.R,
         Key.S => Keys.S, Key.A => Keys.A, Key.C => Keys.C, Key.D => Keys.D, Key.N => Keys.N, Key.V => Keys.V,
-        Key.X => Keys.X, Key.Y => Keys.Y, Key.Z => Keys.Z, Key.Apps => Keys.Apps, Key.F10 => Keys.F10, Key.OemComma => Keys.Comma, Key.OemQuestion => Keys.Slash, Key.Divide => Keys.Slash,
+        Key.X => Keys.X, Key.T => Keys.T, Key.W => Keys.W, Key.OemPipe or Key.OemBackslash => Keys.Backslash, Key.Y => Keys.Y, Key.Z => Keys.Z, Key.Apps => Keys.Apps, Key.F10 => Keys.F10, Key.OemComma => Keys.Comma, Key.OemQuestion => Keys.Slash, Key.Divide => Keys.Slash,
         Key.D1 or Key.NumPad1 => Keys.D1, Key.D2 or Key.NumPad2 => Keys.D2, Key.D3 or Key.NumPad3 => Keys.D3, Key.D4 or Key.NumPad4 => Keys.D4,
         Key.D5 or Key.NumPad5 => Keys.D5, Key.D6 or Key.NumPad6 => Keys.D6, Key.D7 or Key.NumPad7 => Keys.D7, Key.D8 or Key.NumPad8 => Keys.D8,
         Key.F1 => Keys.F1, Key.F2 => Keys.F2, Key.F5 => Keys.F5, Key.F11 => Keys.F11,
