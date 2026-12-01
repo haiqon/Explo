@@ -101,7 +101,7 @@ public sealed partial class Stage
             ("Ctrl+C / X / V, Ctrl+D", "copy / cut / paste, duplicate"), ("F2, Ctrl+Shift+N", "rename, new folder"),
             ("Del / Shift+Del, Ctrl+Z", "Recycle Bin / delete permanently, undo"), ("Ctrl / Shift+click, box drag", "select several"),
             ("Right-click, Alt+Enter", "menu, properties"), ("Ctrl+, / F1", "settings / about"), ("F11", "full screen"), ("1 to 8", "views: map, classic, tiles, bubbles, sunburst, flame, tree, city"),
-            ("Ctrl+T, Ctrl+W", "duplicate tab, close tab"), ("Ctrl+Tab, Ctrl+Shift+Tab", "next / previous tab"),
+            ("Space", "Quick Look (arrows: previous / next, Esc: close)"), ("Ctrl+T, Ctrl+W", "duplicate tab, close tab"), ("Ctrl+Tab, Ctrl+Shift+Tab", "next / previous tab"),
             (@"Ctrl+\, drag the divider", "split view"), ("Drag a tab, middle-click", "reorder, close"),
         })
         {

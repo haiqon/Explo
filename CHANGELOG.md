@@ -3,6 +3,13 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Quick Look (Space, or "Quick Look" in the menu): the selected item large in a glass card that grows
+  out of it. Images with zoom about the pointer, pan and actual-size; text and code (first megabyte,
+  line numbers, monospace); zip-family archives as a listing (zip, jar, nupkg, Office, epub…); the raw
+  bytes and a recognised signature for anything else; on Windows, the installed thumbnail handlers'
+  picture for other formats (video frames, documents), run in Windows' surrogate process; folders as
+  a summary with a breakdown by type and their largest items. ← → walk through the siblings (the
+  selection follows), Enter opens, Esc / Space close, buttons for Open, Open with, Show in folder.
 - Tabs: each tab has its own root, index, live watcher, selection, search, camera and view. New tab (+,
   picks a folder), duplicate (Ctrl+T), close (Ctrl+W, ×, middle-click), cycle (Ctrl+Tab), drag to
   reorder; "Open in new tab" on folders. Hidden tabs stay live; a tab indexes its root when first shown.

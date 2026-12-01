@@ -28,7 +28,7 @@ static class Program
         //   Explo --shot out.png --root <folder> [--size 1600x1000] [--about] [--scroll px] [--select name] [--search text]
         //         [--also name,name] [--menu x,y] [--dialog rename|delete|properties|conflict|duplicate] [--scale 2]
         //         [--view map|classic|tiles|bubbles|sunburst|flame|ltree|city] [--move]
-        //         [--tabs path;path] [--split]
+        //         [--tabs path;path] [--split] [--quicklook]
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
 
@@ -61,6 +61,7 @@ static class Bootstrap
             PlatformServices.Register<IFileClipboard>(new Explo.Platform.Windows.WindowsClipboard());
             PlatformServices.Register<ITrash>(new Explo.Platform.Windows.WindowsTrash());
             PlatformServices.Register<IChangeWatcherFactory>(new Explo.Platform.Windows.WindowsChangeWatcherFactory());
+            PlatformServices.Register<Explo.Preview.IPreviewProvider[]>(new Explo.Preview.IPreviewProvider[] { new Explo.Platform.Windows.ShellThumbnailPreview() });
             if (Explo.Platform.Windows.NativeScanBackend.Available)
                 PlatformServices.Register<IScanBackend[]>(new IScanBackend[] { new Explo.Platform.Windows.NativeScanBackend() });
         }
@@ -122,6 +123,7 @@ static class Shot
             stage.MenuForShot(xy[0], xy[1]);
         }
         if (Arg("--dialog", "") is { Length: > 0 } dlg) stage.DialogForShot(dlg);
+        if (args.Contains("--quicklook")) stage.QuickLookForShot();
         float scroll = float.Parse(Arg("--scroll", "0"), System.Globalization.CultureInfo.InvariantCulture);
 
         for (int i = 0; i < 150; i++)

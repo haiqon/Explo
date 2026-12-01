@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **05, Tabs and Split View** (04 WarpTree visualization modes done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **06, Universal Quick Look** (05 Tabs and Split View done).
 
 ## Decisions
 
@@ -37,7 +37,9 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **05, Tabs and Split View** (04
   picking); drawing is Skia on the CPU (the city as back-to-front triangles, up to 30,000 boxes).
 - Tabs and split view (stage 05): every tab its own root, index, watcher, selection, search, camera
   and view; split view with a divider; tabs saved and restored. Hidden tabs stay live.
-- `tests/Explo.Tests`: 52 tests pass (10 for the views, 5 for tabs and split view) (storage, parity, search, stats, treemap, springs, 16 file
+- Quick Look (stage 06): Space previews images, text and code, zip-family archives, raw bytes, folders,
+  and (Windows) anything with a thumbnail handler; ← → walk the folder.
+- `tests/Explo.Tests`: 55 tests pass (10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -55,6 +57,9 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Quick Look shows PDF pages only where a Windows PDF thumbnail handler is installed (none on the
+  development machine), and plays no audio or video (it shows the handler's frame).
 
 - Two tabs on the same root keep two indexes and two watchers (a duplicate tab rescans its root).
 
@@ -76,7 +81,7 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
 ## Next steps
 
 1. Manual QA pass from `checklists/manual-qa.md` on the real window, including the views.
-2. Universal Quick Look.
+2. Archive Manager.
 3. Quick Look backends: PDF (PDFium), media, archives, as Windows backends.
 4. Release pipeline: Explo.Setup.exe, license bundle check, CI build number and commit.
 5. Linux backend: shell service, clipboard, and a native or managed scanner (trash and watcher already

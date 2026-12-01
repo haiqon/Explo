@@ -165,6 +165,31 @@ public sealed class Painter
         return w;
     }
 
+    static readonly SKTypeface MonoFace = MonoTypeface();
+
+    static SKTypeface MonoTypeface()
+    {
+        foreach (string f in new[] { "Cascadia Mono", "Consolas", "JetBrains Mono", "SF Mono", "Menlo", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono" })
+        {
+            var t = SKTypeface.FromFamilyName(f);
+            if (t != null && t.FamilyName.Equals(f, StringComparison.OrdinalIgnoreCase)) return t;
+        }
+        return SKTypeface.FromFamilyName("monospace") ?? SKTypeface.Default;
+    }
+
+    /// <summary>Monospaced text (code, hex), left-aligned and vertically centred on cy. Returns the width.</summary>
+    public float Mono(string? s, float x, float cy, float size, SKColor c)
+    {
+        if (string.IsNullOrEmpty(s)) return 0;
+        tp.Typeface = MonoFace; tp.TextSize = size; tp.Color = c;
+        var m = tp.FontMetrics;
+        C.DrawText(s, x, cy - (m.Ascent + m.Descent) / 2, tp);
+        return tp.MeasureText(s);
+    }
+
+    /// <summary>The advance of one monospaced character.</summary>
+    public float MonoWidth(float size) { tp.Typeface = MonoFace; tp.TextSize = size; return tp.MeasureText("0"); }
+
     readonly Dictionary<(string, int, float, bool), string> fits = new();
 
     /// <summary>Shortens text with an ellipsis so it fits maxW (cached per string and width).</summary>

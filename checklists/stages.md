@@ -57,7 +57,18 @@ what changed. Destructive tests run only in temporary folders.
 - [x] Tests: per-tab state, duplicate, split input and live updates, reorder, save/restore
 - [ ] Hand check of dragging files between the two sides with the real mouse
 
+## 06 Universal Quick Look: done
+
+- [x] Providers: image, text/code, zip-family archives, hex with signature, Windows thumbnail handlers
+- [x] Overlay: spring from the item, zoom/pan, scrolling, previous/next with the selection following
+- [x] Folder summary; actions Open / Open with / Show in folder / Go there; menu item and Space
+- [x] Tests: each provider on real files, Windows thumbnail of a PNG, keyboard on a Stage
+- [x] Checked by hand on this machine: a video frame comes from the Windows handler; PDF has no
+      thumbnail handler installed here, so it falls back to bytes + "PDF document"
+- [ ] PDF pages and media playback without a Windows handler (needs PDFium / mpv as separate components)
+
 ## Next
+
 
 
 - [ ] Quick Look backends (PDF, media, archives)

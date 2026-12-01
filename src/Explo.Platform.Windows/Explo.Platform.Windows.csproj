@@ -8,6 +8,7 @@
     <ProjectReference Include="..\Explo.Shell\Explo.Shell.csproj" />
     <ProjectReference Include="..\Explo.StorageEngine\Explo.StorageEngine.csproj" />
     <ProjectReference Include="..\Explo.FileSystem\Explo.FileSystem.csproj" />
+    <ProjectReference Include="..\Explo.Preview\Explo.Preview.csproj" />
   </ItemGroup>
 </Project>
 

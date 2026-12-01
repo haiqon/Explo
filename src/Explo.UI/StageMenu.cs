@@ -66,6 +66,7 @@ public sealed partial class Stage
         else
         {
             Add(dir ? "Open (fly in)" : "Open", "Enter", OpenSelection);
+            Add("Quick Look", "Space", ToggleQuickLook, one);
             if (dir)
             {
                 var folder = ix.PathOf(items[0]);

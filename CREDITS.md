@@ -63,5 +63,9 @@ XAML/WPF code is not carried over.
 | `ViewModels/MainViewModel.cs` (`ShouldMove` drop rule) | `src/Explo.UI/StageDrag.cs` | ported |
 | `Services/Search/` ranking, Everything client | Explo.Search, Explo.Platform.Windows | planned |
 | `Services/Explorer*` (Explorer replacement, dialog integration) | Explo.Platform.Windows | planned |
-| Preview services, Quick Look, `Services/Archives/` | Explo.Preview, Explo.Platform.Windows | planned |
-| Workspace, favorites, tags, split view, shelf | Explo.Workspaces, Explo.UI | planned |
+| `QuickPreviewWindow.cs` (file sequence, previous / next, image zoom about the pointer, open / open with), `Controls/HoverPreviewCard.cs` (Space for Quick Look) | `src/Explo.UI/StageQuickLook.cs` | adapted (in-window glass overlay instead of a WPF window) |
+| `Services/UniversalThumbnail.cs` (which formats get content previews, real-header fallback) | `src/Explo.Preview/PreviewService.cs` | adapted |
+| `Services/FileThumbnailService.cs` (`ExtractShellThumbnail`, STA worker, surrogate-only handlers, no placeholder hydration) | `src/Explo.Platform.Windows/ShellThumbnailPreview.cs` | ported |
+| `Services/PdfPreviewService.cs` (PDFium), media and 3D previews (mpv, F3D) | — | not ported: they need new third-party binaries |
+| `Services/Archives/` | Explo.Preview, Explo.Platform.Windows | planned |
+| Workspace, favorites, tags, shelf | Explo.Workspaces, Explo.UI | planned |

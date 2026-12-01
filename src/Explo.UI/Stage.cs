@@ -160,7 +160,7 @@ public sealed partial class Stage : IDisposable
             if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
-            bool modal = dialogs.Count > 0 || settingsOpen;
+            bool modal = dialogs.Count > 0 || settingsOpen || ql != null;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
@@ -171,6 +171,8 @@ public sealed partial class Stage : IDisposable
             DrawDragFeedback();
             DrawPanels(); Mark("panels");
             DrawOps(); Mark("ops");
+            ui.Enabled = dialogs.Count == 0 && !settingsOpen && menu == null;
+            DrawQuickLook();
             ui.Enabled = !modal;
             DrawMenu();
             ui.Enabled = dialogs.Count == 0;
@@ -184,7 +186,7 @@ public sealed partial class Stage : IDisposable
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
             return Anim.Busy || tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
-                || OpsActive || dialogs.Count > 0 || menu != null || dragOver;
+                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null;
         }
     }
 
@@ -258,6 +260,7 @@ public sealed partial class Stage : IDisposable
     {
         if (dialogs.Count > 0) { DialogKey(k); return; }
         if (menu != null) { MenuKey(k); return; }
+        if (QuickLookKey(k)) return;
         if (settingsOpen)
         {
             if (k == Keys.Escape) settingsOpen = false;
@@ -281,6 +284,7 @@ public sealed partial class Stage : IDisposable
         {
             case Keys.F when ctrl: searchFocus = true; break;
             case Keys.Slash: searchFocus = true; break;
+            case Keys.Space when !ctrl && !alt: ToggleQuickLook(); break;
             case Keys.F: if (ix != null) FitTo(selected, true); break;
             case Keys.Home: if (ix != null) { Select(0); FitTo(0, true); } break;
             case Keys.Back: if (ix != null && selected != 0) { Select(ix.Parent[selected]); FitTo(selected, true); } break;
