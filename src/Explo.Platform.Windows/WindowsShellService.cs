@@ -50,6 +50,7 @@ public sealed class WindowsShellService : IShellService
     public ShellMenuResult ShowContextMenu(IReadOnlyList<string> paths, bool background, IntPtr owner, int screenX, int screenY, bool extended)
     {
         if (paths.Count == 0) return default;
+        EnsureOle();
         var menu = background
             ? ShellContextMenu.ForFolderBackground(paths[0], owner, extended)
             : ShellContextMenu.ForItems(paths, owner, extended, offerNew: true);
@@ -64,6 +65,22 @@ public sealed class WindowsShellService : IShellService
             return new ShellMenuResult(true, null);
         }
     }
+
+    [ThreadStatic] static bool oleReady;
+
+    /// <summary>
+    /// The Shell's Copy and Cut go through OleSetClipboard, which fails silently on a thread where OLE is not
+    /// initialised (found in QA: COM alone is not enough). Avalonia initialises OLE for drag and drop, but the
+    /// menu must not depend on that.
+    /// </summary>
+    static void EnsureOle()
+    {
+        if (oleReady) return;
+        int hr = OleInitialize(IntPtr.Zero);
+        oleReady = hr >= 0;   // S_OK or S_FALSE (already initialised); held for the thread's life
+    }
+
+    [DllImport("ole32.dll")] static extern int OleInitialize(IntPtr reserved);
 
     const int ShopFilePath = 2;
     const int OaifAllowRegistration = 0x1, OaifExec = 0x4;

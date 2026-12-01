@@ -29,6 +29,14 @@
 - Headless renderer (`Explo --shot`), xUnit tests, build script.
 - Project skeleton, attribution files, upstream license texts, source audit, architecture document.
 
+### Fixed (QA, see docs/QA_REPORT.md)
+- Native menu Copy/Cut: OLE is initialised before Shell menus are built (OleSetClipboard needs it).
+- Frames no longer stall during large copies: folder listings run off the render thread, and links are
+  recognised by attribute instead of opening every entry.
+- Small rounded glass panels clip round at high DPI (no square blur box); off switches are visible on glass.
+- MFT scanning works where the OS refuses raw volume reads (BitLocker system volume): records are read
+  through the file system on several threads (C: 25 s instead of a 288 s walk).
+
 ### Changed
 - `StorageIndex` is mutable with stable node ids and a reader/writer lock; `FillFolder` merges by name
   so items keep their ids when a folder is re-read.

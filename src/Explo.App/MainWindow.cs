@@ -46,10 +46,11 @@ sealed class MainWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(11, 12, 15));
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var state = WorkspaceState.Load();
-        var surface = new Surface(this, Bootstrap.CreateStage(state));
+        var stage = Bootstrap.CreateStage(state);
+        var surface = new Surface(this, stage);
         Content = surface;
         Opened += (_, _) => surface.Start(Program.StartRoot ?? state.Root ?? ExploPaths.DefaultRoot);
-        Closed += (_, _) => state.Save();
+        Closed += (_, _) => { state.Save(); stage.Dispose(); };
     }
 }
 

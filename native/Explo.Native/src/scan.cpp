@@ -25,7 +25,7 @@ std::shared_ptr<VolScan> ScanTarget(const std::wstring& targetIn, bool forceWalk
     if (isDrive && !forceWalk && s->fs == L"NTFS") {
         if (IsElevated()) {
             std::wstring err;
-            if (ScanVolumeMft(t[0], *s, prog, err)) { s->root = t; return s; }
+            if (ScanVolumeMft(t[0], *s, prog, err)) { s->root = t; if (note && s->viaRecords) *note = L"raw reads refused: MFT records through the file system"; return s; }
             if (prog && prog->Cancelled()) return nullptr;  // Explo: cancelled, do not fall back to a walk
             if (note) *note = L"MFT failed (" + err + L"), walking";
         } else if (note) *note = L"no admin: walking";

@@ -103,7 +103,11 @@ progress callback returning non-zero gives error 1223.
 
 ## Known limitations
 
-- The MFT path is unchanged from upstream. It was run elevated, in the smoke test only (not the
+- Record mode (Explo): when the volume refuses raw reads and the physical disk cannot stand in, records
+  come from `FSCTL_GET_NTFS_FILE_RECORD` on per-thread handles. Verified elevated on C: (BitLocker,
+  Windows 11 26300): 25 s, 3,939,897 nodes, consistency check clean. The note reads
+  "raw reads refused: MFT records through the file system".
+- Before record mode, the MFT path was unchanged from upstream. It was run elevated, in the smoke test only (not the
   app), on this machine's C: and failed with "cannot read $MFT record: read=0 err=50": the volume is
   BitLocker-protected, which blocks raw reads, so AUTO fell back to the walk (3,935,466 nodes in
   288 s, totals within 0.4 % of the volume's used space). It has not yet been seen to succeed on an

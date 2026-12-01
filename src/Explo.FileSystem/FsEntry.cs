@@ -23,7 +23,9 @@ public static class FsReader
             {
                 try
                 {
-                    bool link = info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.LinkTarget != null;
+                    // The attribute marks links and junctions on every platform; asking for LinkTarget would open
+                    // each entry (found in QA: half a second on a file another thread was writing).
+                    bool link = info.Attributes.HasFlag(FileAttributes.ReparsePoint);
                     bool isDir = info.Attributes.HasFlag(FileAttributes.Directory);
                     long size = !isDir && info is FileInfo fi ? fi.Length : 0;
                     list.Add(new FsEntry(info.Name, isDir, size, info.LastWriteTimeUtc, link));

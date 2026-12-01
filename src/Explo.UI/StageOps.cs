@@ -194,15 +194,16 @@ public sealed partial class Stage
             foreach (var r in op.Results) { Parent(r); if (Directory.Exists(r)) folders.Add(r); }
             if (op.TargetDir != null) folders.Add(op.TargetDir);
             if (op.Reverses != null) foreach (var s in op.Reverses.Sources.Concat(op.Reverses.Results)) Parent(s);
-            foreach (var f in folders) ScheduleScans(index, IndexSync.ReconcilePath(index, f));
+            // The folders are re-read off this thread, like changes from the watcher.
+            foreach (var f in folders) MarkDirty(f);
         });
 
-        // Select what the operation made (copies, new items, restored items).
-        var made = op.Results.Select(r => index.Find(r)).Where(i => i != null).Select(i => i!.Value).ToArray();
-        if (made.Length > 0 && op.Kind != OpKind.Trash)
+        // Select what the operation made (copies, new items, restored items) once it is in the index.
+        if (op.Kind != OpKind.Trash && op.Results.Count > 0)
         {
-            sel.Clear(); foreach (var i in made) sel.Add(i);
-            selected = made[0]; previewFor = NoId;
+            selectWhenIndexed.Clear();
+            selectWhenIndexed.AddRange(op.Results);
+            SelectWhenIndexed();
         }
         PruneSelection(TargetFolder());
         categories.Clear();

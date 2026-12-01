@@ -74,15 +74,24 @@ public static class IndexSync
     /// </summary>
     public static List<uint> Reconcile(StorageIndex ix, uint folder)
     {
+        if (!ix.IsAlive(folder) || !ix.IsDir(folder)) return new List<uint>();
+        var path = ix.PathOf(folder);
+        return Reconcile(ix, folder, Directory.Exists(path) ? FsReader.List(path) : null);
+    }
+
+    /// <summary>
+    /// <see cref="Reconcile(StorageIndex, uint)"/> with the folder's listing read beforehand (on another thread, so
+    /// the thread that owns the index never waits on the disk). A null listing means the folder is gone.
+    /// </summary>
+    public static List<uint> Reconcile(StorageIndex ix, uint folder, List<FsEntry>? disk)
+    {
         var scan = new List<uint>();
         if (!ix.IsAlive(folder) || !ix.IsDir(folder)) return scan;
-        var path = ix.PathOf(folder);
-        if (!Directory.Exists(path))
+        if (disk == null)
         {
             if (folder != 0) ix.Remove(folder);
             return scan;
         }
-        var disk = FsReader.List(path);
         var onDisk = new HashSet<string>(disk.Select(e => e.Name), NameRules.PathComparer);
         foreach (var k in ix.ChildIds(folder).ToArray())
             if (!onDisk.Contains(ix.Name[k])) ix.Remove(k);
@@ -99,6 +108,19 @@ public static class IndexSync
             if (e.IsDirectory && !e.IsLink) scan.Add(added);
         }
         return scan;
+    }
+
+    /// <summary>The nearest folder of the index at or above a path (memory only: no disk access).</summary>
+    public static uint? NearestFolder(StorageIndex ix, string folderPath)
+    {
+        var p = Path.TrimEndingDirectorySeparator(folderPath);
+        while (true)
+        {
+            if (ix.Find(p) is uint id && ix.IsDir(id)) return id;
+            var up = Path.GetDirectoryName(p);
+            if (up == null || up.Length >= p.Length) return null;
+            p = up;
+        }
     }
 
     /// <summary>Reconciles the folder at a path, or its nearest indexed ancestor when the folder itself is new.</summary>

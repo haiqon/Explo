@@ -26,7 +26,7 @@ static class Program
 
         // Headless: renders the real UI into a PNG without a window.
         //   Explo --shot out.png --root <folder> [--size 1600x1000] [--about] [--scroll px] [--select name] [--search text]
-        //         [--also name,name] [--menu x,y] [--dialog rename|delete|properties|conflict|duplicate]
+        //         [--also name,name] [--menu x,y] [--dialog rename|delete|properties|conflict|duplicate] [--scale 2]
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
 
@@ -81,13 +81,16 @@ static class Shot
         string root = Arg("--root", ExploPaths.DefaultRoot);
         var size = Arg("--size", "1600x1000").Split('x').Select(int.Parse).ToArray();
         int w = size[0], h = size[1];
+        // --scale 1.5 / 2: renders as a high-DPI screen does (device pixels = size × scale, drawing in DIPs).
+        float scale = float.Parse(Arg("--scale", "1"), System.Globalization.CultureInfo.InvariantCulture);
 
         var stage = Bootstrap.CreateStage(new WorkspaceState()) ;
         stage.FixedDt = 1 / 60f;
-        using var surface = SKSurface.Create(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
+        using var surface = SKSurface.Create(new SKImageInfo((int)(w * scale), (int)(h * scale), SKColorType.Bgra8888, SKAlphaType.Premul));
+        void Draw() { surface.Canvas.ResetMatrix(); surface.Canvas.Scale(scale); stage.Frame(surface.Canvas, w, h, surface); }
         stage.Scan(root);
         var deadline = DateTime.UtcNow.AddMinutes(2);
-        while (!stage.Ready && DateTime.UtcNow < deadline) { stage.Frame(surface.Canvas, w, h, surface); Thread.Sleep(10); }
+        while (!stage.Ready && DateTime.UtcNow < deadline) { Draw(); Thread.Sleep(10); }
         if (!stage.Ready) { File.WriteAllText(outPath + ".txt", "scan did not finish"); return 1; }
 
         if (Arg("--select", "") is { Length: > 0 } sel) stage.SelectByName(sel);
@@ -108,7 +111,7 @@ static class Shot
         for (int i = 0; i < 150; i++)
         {
             if (i == 60 && scroll != 0) stage.ScrollAboutForShot(scroll);
-            stage.Frame(surface.Canvas, w, h, surface);
+            Draw();
             Thread.Sleep(i < 40 ? 15 : 0); // lets background work (search, stats, preview) land
         }
         using var img = surface.Snapshot();

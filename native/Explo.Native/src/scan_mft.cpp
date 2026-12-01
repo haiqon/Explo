@@ -4,6 +4,9 @@
 // Raw NTFS $MFT reader: reads the master file table straight from the volume
 // with many overlapped requests in flight and parses records on the same threads.
 // Read-only: every handle is opened with GENERIC_READ; nothing is ever written to the volume.
+// Explo: when the volume refuses raw reads and the physical disk cannot stand in (BitLocker), records are
+//   fetched through the file system with FSCTL_GET_NTFS_FILE_RECORD on several threads ("record mode",
+//   measured at about 1.5 us per record with 8 threads); WarpTree's record parser is unchanged.
 #include "common.h"
 #include <winioctl.h>
 #include <cstdlib>
@@ -35,6 +38,34 @@ bool ApplyFixup(uint8_t* rec, uint32_t recSize) {
         if (rd<uint16_t>(rec + pos) != usn) return false;
         memcpy(rec + pos, rec + usaOff + i * 2, 2);
     }
+    return true;
+}
+
+// Explo: a record from FSCTL_GET_NTFS_FILE_RECORD may already have its fixups applied. Copying the update
+// sequence array back is right either way: applied, the sector ends already hold those very bytes.
+bool ForceFixup(uint8_t* rec, uint32_t recSize) {
+    uint16_t usaOff = rd<uint16_t>(rec + 4), usaCnt = rd<uint16_t>(rec + 6);
+    if (usaCnt < 2 || usaOff + usaCnt * 2u > recSize) return false;
+    for (uint32_t i = 1; i < usaCnt; i++) {
+        uint32_t pos = i * 512 - 2;
+        if (pos + 2 > recSize) break;
+        memcpy(rec + pos, rec + usaOff + i * 2, 2);
+    }
+    return true;
+}
+
+// Explo: one record through the file system. False when the record is not in use (the call then returns
+// a lower record that is).
+bool GetRecord(HANDLE h, uint64_t idx, uint8_t* out, uint32_t recSize, std::vector<uint8_t>& tmp) {
+    NTFS_FILE_RECORD_INPUT_BUFFER in{}; in.FileReferenceNumber.QuadPart = (LONGLONG)idx;
+    tmp.resize(sizeof(NTFS_FILE_RECORD_OUTPUT_BUFFER) + recSize);
+    DWORD got = 0;
+    if (!DeviceIoControl(h, FSCTL_GET_NTFS_FILE_RECORD, &in, sizeof(in), tmp.data(), (DWORD)tmp.size(), &got, nullptr)) return false;
+    auto* o = (NTFS_FILE_RECORD_OUTPUT_BUFFER*)tmp.data();
+    if ((uint64_t)(o->FileReferenceNumber.QuadPart & 0xFFFFFFFFFFFFll) != idx || o->FileRecordLength < 48) return false;
+    uint32_t n = std::min<uint32_t>(o->FileRecordLength, recSize);
+    memcpy(out, o->FileRecordBuffer, n);
+    if (n < recSize) memset(out + n, 0, recSize - n);
     return true;
 }
 
@@ -123,9 +154,15 @@ bool ScanVolumeMft(wchar_t letter, VolScan& out, ScanProgress* progress, std::ws
             }
         }
     }
-    bool okRead = ReadAt(rh, rbase + (uint64_t)vd.MftStartLcn.QuadPart * clus, r0, rd0, ev0);
+    // Explo: neither the volume nor the disk gives the raw bytes: fetch records through the file system.
+    const bool viaRecords = rh == h && !ReadAt(h, (uint64_t)vd.MftStartLcn.QuadPart * clus, r0, rd0, ev0);
+    if (viaRecords) {
+        out.viaRecords = true;
+        if (phys != INVALID_HANDLE_VALUE) { CloseHandle(phys); phys = INVALID_HANDLE_VALUE; }
+    }
+    bool okRead = viaRecords || ReadAt(rh, rbase + (uint64_t)vd.MftStartLcn.QuadPart * clus, r0, rd0, ev0);
     DWORD le = GetLastError();
-    if (!okRead || rd<uint32_t>(r0) != 0x454C4946 || !ApplyFixup(r0, recSize)) {
+    if (!viaRecords && (!okRead || rd<uint32_t>(r0) != 0x454C4946 || !ApplyFixup(r0, recSize))) {
         wchar_t eb[256];
         swprintf_s(eb, L"cannot read $MFT record: read=%d err=%lu sig=%08X rec=%u clus=%u sector=%u lcn=%lld", okRead, le, rd<uint32_t>(r0), recSize, clus, sector, vd.MftStartLcn.QuadPart);
         err = eb; CloseHandle(h); if (phys != INVALID_HANDLE_VALUE) CloseHandle(phys); CloseHandle(ev0); VirtualFree(r0, 0, MEM_RELEASE); return false;
@@ -176,7 +213,7 @@ bool ScanVolumeMft(wchar_t letter, VolScan& out, ScanProgress* progress, std::ws
             a += len;
         }
     };
-    scanAttrs(r0, true);
+    if (!viaRecords) scanAttrs(r0, true);
     if (!attrList.empty()) {
         // entries: type u32, length u16, nameLen u8, nameOff u8, startVcn u64, ref u64, id u16
         std::vector<std::pair<uint64_t, uint64_t>> refs;  // (startVcn, record)
@@ -215,7 +252,7 @@ bool ScanVolumeMft(wchar_t letter, VolScan& out, ScanProgress* progress, std::ws
     if (bitmap.empty() && !bitmapRuns.empty()) readNonres(bitmapRuns, bitmapSize, bitmap);
     VirtualFree(r0, 0, MEM_RELEASE);
     CloseHandle(ev0);
-    if (runs.empty()) { err = L"$MFT has no runs (attribute list?)"; CloseHandle(h); if (phys != INVALID_HANDLE_VALUE) CloseHandle(phys); return false; }
+    if (runs.empty() && !viaRecords) { err = L"$MFT has no runs (attribute list?)"; CloseHandle(h); if (phys != INVALID_HANDLE_VALUE) CloseHandle(phys); return false; }
 
     // Build read chunks along the MFT extents, skipping chunks with no records in use.
     const uint32_t CH = 4u << 20;  // 4 MB per request
@@ -240,6 +277,14 @@ bool ScanVolumeMft(wchar_t letter, VolScan& out, ScanProgress* progress, std::ws
     uint64_t BLK = std::max<uint64_t>(65536, clus);
     BLK = (BLK + recSize - 1) / recSize * recSize;
     uint64_t skipped = 0;
+    if (viaRecords) {
+        // Explo: record mode reads by record number, in runs of 4096 records; unused ones cost one call each.
+        const uint64_t per = 4096;
+        for (uint64_t f = 0; f < nRec; f += per) {
+            uint64_t cnt = std::min<uint64_t>(per, nRec - f);
+            chunks.push_back({0, (uint32_t)(cnt * recSize), f});
+        }
+    }
     for (auto& e : runs) {
         uint64_t bytes = e.len * clus;
         uint64_t vbyte = e.vcn * clus;
@@ -286,13 +331,23 @@ bool ScanVolumeMft(wchar_t letter, VolScan& out, ScanProgress* progress, std::ws
     Node* nodes = out.nodes.data();
 
     auto worker = [&](unsigned tid) {
-        uint8_t* buf = (uint8_t*)VirtualAlloc(nullptr, CH, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        size_t bufBytes = CH;
+        for (auto& c : chunks) bufBytes = std::max<size_t>(bufBytes, c.bytes);
+        uint8_t* buf = (uint8_t*)VirtualAlloc(nullptr, bufBytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
         HANDLE ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        // Explo: record mode: a plain (not overlapped) handle per thread, as measured.
+        HANDLE rec = viaRecords ? CreateFileW(vpath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr) : INVALID_HANDLE_VALUE;
+        if (viaRecords && rec == INVALID_HANDLE_VALUE) fail = true;
+        std::vector<uint8_t> tmp;
         size_t ci;
         while (!fail && !(progress && progress->Cancelled()) && (ci = nextChunk.fetch_add(1)) < chunks.size()) {
             const Chunk& c = chunks[ci];
             double r0 = NowSec();
-            if (!ReadAt(rh, rbase + c.disk, buf, c.bytes, ev)) { fail = true; break; }
+            if (viaRecords) {
+                uint32_t n = c.bytes / recSize;
+                for (uint32_t k = 0; k < n; k++)
+                    if (!GetRecord(rec, c.firstRec + k, buf + (size_t)k * recSize, recSize, tmp)) memset(buf + (size_t)k * recSize, 0, 4);
+            } else if (!ReadAt(rh, rbase + c.disk, buf, c.bytes, ev)) { fail = true; break; }
             double r1 = NowSec();
             ioNs += (uint64_t)((r1 - r0) * 1e9);
             bytesRead += c.bytes;
@@ -306,7 +361,7 @@ bool ScanVolumeMft(wchar_t letter, VolScan& out, ScanProgress* progress, std::ws
                 if (rd<uint32_t>(r) != 0x454C4946) continue;
                 uint16_t rflags = rd<uint16_t>(r + 0x16);
                 if (!(rflags & 1)) continue;
-                if (!ApplyFixup(r, recSize)) continue;
+                if (!(viaRecords ? ForceFixup(r, recSize) : ApplyFixup(r, recSize))) continue;
                 uint64_t baseRef = rd<uint64_t>(r + 0x20) & 0xFFFFFFFFFFFFull;
                 bool isExt = baseRef != 0 && baseRef != idx;
                 uint32_t a = rd<uint16_t>(r + 0x14);
@@ -395,6 +450,7 @@ bool ScanVolumeMft(wchar_t letter, VolScan& out, ScanProgress* progress, std::ws
             if (progress) progress->Add(cnt);
         }
         CloseHandle(ev);
+        if (rec != INVALID_HANDLE_VALUE) CloseHandle(rec);
         VirtualFree(buf, 0, MEM_RELEASE);
     };
     std::vector<std::thread> ws;

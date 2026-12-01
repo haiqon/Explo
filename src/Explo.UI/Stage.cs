@@ -25,7 +25,7 @@ namespace Explo.UI;
 /// queued events and is consumed once per frame on the render thread, so all state lives on one thread;
 /// background work (scans, searches, file operations) hands results back through <see cref="Later"/>.
 /// </summary>
-public sealed partial class Stage
+public sealed partial class Stage : IDisposable
 {
     public readonly object Sync = new();
     public IHost? Host;
@@ -142,11 +142,12 @@ public sealed partial class Stage
             Anim.Busy = false;
             P.C = c; P.Surface = surface; ui.Dt = dt;
             ui.BeginFrame();
+            prof.Restart(); profAt = 0;
 
-            RunLater();
+            RunLater(); Mark("later");
             PumpInput();
             if (firstFit && W > 0) { FitTo(0, animate: false); firstFit = false; }
-            WatchTick();
+            WatchTick(); Mark("input+watch");
 
             bool modal = dialogs.Count > 0 || settingsOpen;
             c.Clear(Theme.Bg);
@@ -156,23 +157,41 @@ public sealed partial class Stage
             LayoutPanels();
             if (!modal && menu == null) CanvasInput();
             UpdateCamera();
-            DrawCanvas();
+            DrawCanvas(); Mark("canvas");
             DrawDragFeedback();
-            DrawPanels();
-            DrawOps();
+            DrawPanels(); Mark("panels");
+            DrawOps(); Mark("ops");
             ui.Enabled = !modal;
             DrawMenu();
             ui.Enabled = dialogs.Count == 0;
             DrawSettings();
             ui.Enabled = true;
             DrawDialogs();
-            DrawToasts();
+            DrawToasts(); Mark("overlays");
+            if (prof.Elapsed.TotalMilliseconds > SlowFrameMs) SlowFrame = $"{prof.Elapsed.TotalMilliseconds:0} ms: " + string.Join(", ", profParts);
+            profParts.Clear();
             ui.EndFrame();
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
             return Anim.Busy || scanning || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
                 || OpsActive || dialogs.Count > 0 || menu != null || dragOver;
         }
+    }
+
+    // ---------- frame profile ----------
+
+    readonly Stopwatch prof = new();
+    readonly List<string> profParts = new();
+    double profAt;
+    const double SlowFrameMs = 40;
+    /// <summary>Where the time of the last slow frame went (diagnostics and QA).</summary>
+    public string? SlowFrame { get; private set; }
+
+    void Mark(string part)
+    {
+        double now = prof.Elapsed.TotalMilliseconds;
+        if (now - profAt >= 1) profParts.Add($"{part} {now - profAt:0}");
+        profAt = now;
     }
 
     // ---------- input ----------

@@ -1,5 +1,4 @@
 // Explo, MIT License. See LICENSE.
-using System.Diagnostics;
 using Explo.Animation;
 using Explo.FileSystem;
 using Explo.Indexer;
@@ -26,9 +25,6 @@ public sealed partial class Stage
 
     uint seenClipboard;
     float nextClipboardCheck;
-
-    /// <summary>Time per frame spent re-reading folders, at most.</summary>
-    const double WatchBudgetMs = 4;
 
     void WatchTick()
     {
@@ -87,7 +83,7 @@ public sealed partial class Stage
         cutIds.Clear();
         menu = null;
         dropTarget = NoId; DropTargetPath = null;
-        dirtyFolders.Clear(); dirtySet.Clear();
+        dirtyFolders.Clear(); dirtySet.Clear(); selectWhenIndexed.Clear();
         if (earlyChanges.Count > 0)
         {
             var early = earlyChanges.ToArray();
@@ -160,27 +156,60 @@ public sealed partial class Stage
         if (dirtySet.Add(folder)) dirtyFolders.Add(folder);
     }
 
-    /// <summary>Re-reads dirty folders within the frame budget; the rest wait for the next frame.</summary>
+    bool readingDirty;
+    /// <summary>Paths an operation made, selected as soon as they are in the index.</summary>
+    readonly List<string> selectWhenIndexed = new();
+
+    /// <summary>
+    /// Re-reads dirty folders: the listings are read on a background thread (the disk can stall, found in QA),
+    /// and only the in-memory update runs here. One round at a time; what arrives meanwhile waits for the next.
+    /// </summary>
     void DrainDirty()
     {
-        if (dirtyFolders.Count == 0 || ix == null || scanning) return;
+        if (readingDirty || dirtyFolders.Count == 0 || ix == null || scanning) return;
         var index = ix;
-        var keepChain = AncestorsOf(selected);
-        var sw = Stopwatch.StartNew();
-        int done = 0;
-        PreserveView(() =>
+        int n = Math.Min(256, dirtyFolders.Count);
+        var take = dirtyFolders.GetRange(0, n);
+        dirtyFolders.RemoveRange(0, n);
+        foreach (var f in take) dirtySet.Remove(f);
+        var targets = new Dictionary<uint, string>();
+        foreach (var f in take) if (IndexSync.NearestFolder(index, f) is uint id) targets[id] = index.PathOf(id);
+        if (targets.Count == 0) return;
+        readingDirty = true;
+        var list = targets.ToArray();
+        Task.Run(() =>
         {
-            while (done < dirtyFolders.Count && (done == 0 || sw.Elapsed.TotalMilliseconds < WatchBudgetMs))
+            (uint Id, string Path, List<FsEntry>? Disk)[] read;
+            try { read = list.Select(t => (t.Key, t.Value, Directory.Exists(t.Value) ? FsReader.List(t.Value) : null)).ToArray(); }
+            catch (Exception) { read = Array.Empty<(uint, string, List<FsEntry>?)>(); }
+            Later(() =>
             {
-                var f = dirtyFolders[done++];
-                dirtySet.Remove(f);
-                try { ScheduleScans(index, IndexSync.ReconcilePath(index, f)); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            }
+                readingDirty = false;
+                if (index != ix) return;
+                var keep = AncestorsOf(selected);
+                PreserveView(() =>
+                {
+                    foreach (var (id, path, disk) in read)
+                    {
+                        // Renamed while it was read: read it again under its new name.
+                        if (!index.IsAlive(id) || !NameRules.PathsEqual(index.PathOf(id), path)) { if (index.IsAlive(id)) MarkDirty(index.PathOf(id)); continue; }
+                        ScheduleScans(index, IndexSync.Reconcile(index, id, disk));
+                    }
+                });
+                AfterIndexChange(keep);
+                SelectWhenIndexed();
+            });
         });
-        dirtyFolders.RemoveRange(0, done);
-        AfterIndexChange(keepChain);
-        if (dirtyFolders.Count > 0) Anim.Busy = true;
+    }
+
+    void SelectWhenIndexed()
+    {
+        if (selectWhenIndexed.Count == 0 || ix == null) return;
+        var found = selectWhenIndexed.Select(p => ix.Find(p)).Where(i => i != null).Select(i => i!.Value).ToArray();
+        if (found.Length == 0) return;
+        selectWhenIndexed.Clear();
+        sel.Clear(); foreach (var i in found) sel.Add(i);
+        selected = found[0]; previewFor = NoId;
     }
 
     /// <summary>The item and its folders up to the root, nearest first: where the selection falls back to.</summary>
@@ -209,6 +238,28 @@ public sealed partial class Stage
         if (!State.WatchChanges) return "not watching";
         if (watcher == null) return watchError != null ? "not watching: " + watchError : "not watching";
         return time - lastChangeAt < 1.5f ? "updating" : "live · " + watcher.Method;
+    }
+
+    /// <summary>Stops watching and the operation worker; the window calls this when it closes.</summary>
+    public void Dispose()
+    {
+        lock (Sync)
+        {
+            StopWatching();
+            scanCts?.Cancel();
+            Ops.Dispose();
+        }
+    }
+
+    /// <summary>The camera (tests): world point at the top-left of the view and the zoom.</summary>
+    public (double X, double Y, double Zoom) Camera => (camX, camY, z);
+
+    /// <summary>Where an item was drawn in the last frame (tests), or null when it was not drawn.</summary>
+    public SkiaSharp.SKRect? DrawnRect(string path)
+    {
+        if (ix?.Find(path) is not uint id) return null;
+        foreach (var (d, r) in drawn) if (d == id) return r;
+        return null;
     }
 
     // ---------- headless helpers ----------

@@ -33,10 +33,15 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **03, Live change watching** (0
 - `tests/Explo.Tests`: 29 tests pass (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
+## QA
+
+`docs/QA_REPORT.md` (2026-12-01): what was tested and how, the issues it found (all fixed), and what
+could not be tested here (the OS drag loop, clicks in system menus and dialogs, live keyboard).
+
 ## Not verified
 
-- MFT scanning succeeding: run elevated in the native smoke test only (never the whole app), it fails
-  on this machine's BitLocker-protected C: (raw reads blocked) and falls back to the walk.
+- MFT scanning in the app itself: the engine's record mode was verified elevated in the native smoke
+  test (C: in 25 s, 3.94 M nodes). Explo is not run as administrator, so the app walks.
 - Linux: nothing runs there yet beyond what plain `net10.0` code implies.
 - Interactive behaviour was checked by headless rendering, tests and launch/close of the window. Not
   yet exercised by hand: drag and drop with Explorer, the native Shell menu, Open with and Windows

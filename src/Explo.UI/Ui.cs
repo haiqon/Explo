@@ -91,7 +91,9 @@ public sealed class Ui
         if (hot && Pressed) Active = id;
         if (Active == id && Released && hot) on = !on;
         float o = Sp(id + "o", on ? 1 : 0, 520, 0.7f).To(on ? 1 : 0, Dt);
-        P.Fill(r, r.Height / 2, Theme.Mix(Theme.Ctl, Theme.Accent, o));
+        // Off, the track needs its own edge: on a glass panel the plain control colour vanished (QA).
+        P.Fill(r, r.Height / 2, Theme.Mix(Theme.CtlHot, Theme.Accent, o));
+        if (o < 0.99f) P.Stroke(r, r.Height / 2, new SKColor(255, 255, 255, (byte)(50 * (1 - o))), 1);
         float kr = r.Height / 2 - 3, kx = r.Left + r.Height / 2 + (r.Width - r.Height) * o;
         P.Circle(kx, r.MidY, kr, SKColors.White);
         return on;

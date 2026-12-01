@@ -46,11 +46,14 @@ public sealed class Painter
         return new SKRect(Math.Max(r.Left, l), Math.Max(r.Top, t), Math.Min(r.Right, rt), Math.Min(r.Bottom, bt));
     }
 
-    /// <summary>Clip to a rounded card (anti-aliased only when it is big enough for the corners to matter).</summary>
+    /// <summary>
+    /// Clip to a rounded card; a plain rectangle only when the corners are too small to see. (QA: a pill-shaped
+    /// toast, small but fully round, showed its blurred glass as a square box at 200 % scale.)
+    /// </summary>
     public void ClipCard(SKRect r, float rad)
     {
         r = Visible(r, rad + 4);
-        if (r.Height > 48 && r.Width > 48) { using var rr = new SKRoundRect(r, rad); C.ClipRoundRect(rr, SKClipOperation.Intersect, true); }
+        if (rad >= 2) { using var rr = new SKRoundRect(r, rad); C.ClipRoundRect(rr, SKClipOperation.Intersect, true); }
         else C.ClipRect(r);
     }
 
