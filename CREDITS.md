@@ -67,5 +67,8 @@ XAML/WPF code is not carried over.
 | `Services/UniversalThumbnail.cs` (which formats get content previews, real-header fallback) | `src/Explo.Preview/PreviewService.cs` | adapted |
 | `Services/FileThumbnailService.cs` (`ExtractShellThumbnail`, STA worker, surrogate-only handlers, no placeholder hydration) | `src/Explo.Platform.Windows/ShellThumbnailPreview.cs` | ported |
 | `Services/PdfPreviewService.cs` (PDFium), media and 3D previews (mpv, F3D) | — | not ported: they need new third-party binaries |
-| `Services/Archives/` | Explo.Preview, Explo.Platform.Windows | planned |
+| `Services/Archives/ArchiveFormats.cs` (`IsBrowsable`, multi-part RAR and `.001` rules, `ExtensionsOf`), `ArchiveService.cs` (`StemOf`, `EnsureSafeOutput`) | `src/Explo.FileSystem/Archives.cs` | ported / adapted |
+| `Services/Archives/ArchiveZoneHelper.cs` (Zone.Identifier capture, apply, named-stream check, stricter mark kept) | `src/Explo.Platform.Windows/ZoneOriginMark.cs` | ported |
+| `Services/Archives/ArchiveIndex.cs` (list read once, implied folders listed like disk folders) | `src/Explo.Indexer/ArchiveIndex.cs` | adapted (builds a `StorageIndex`) |
+| `Services/Archives/SevenZipInterop.cs` (7z.dll in process) | `SevenZipTool` in `src/Explo.FileSystem/Archives.cs` | not ported: Explo runs an installed 7-Zip as its own process instead (LGPL kept separate) |
 | Workspace, favorites, tags, shelf | Explo.Workspaces, Explo.UI | planned |

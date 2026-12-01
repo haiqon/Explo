@@ -52,7 +52,7 @@ public sealed partial class Stage
     {
         var items = SelectedItems();
         if (items.Length == 1) { Activate(items[0]); return; }
-        foreach (var i in items.Take(16)) if (!ix!.IsDir(i)) shell.Open(ix.PathOf(i));
+        foreach (var i in items.Take(16)) if (!ix!.IsDir(i)) OpenFile(ix.PathOf(i), archiveAsTab: false);
     }
 
     void CopyPaths()
@@ -68,6 +68,7 @@ public sealed partial class Stage
         var items = SelectedItems();
         if (items.Length == 0) return;
         var paths = items.Select(i => ix!.PathOf(i)).ToArray();
+        if (InArchive) { if (cut) ReadOnlyHere(); else CopyFromArchive(paths); return; }
         if (!clipboard.SetFiles(paths, cut)) { Toast("The clipboard is busy; try again."); return; }
         cutIds.Clear();
         if (cut) foreach (var i in items) cutIds.Add(i);
@@ -79,7 +80,7 @@ public sealed partial class Stage
 
     void Paste()
     {
-        if (ix == null) return;
+        if (ix == null || ReadOnlyHere()) return;
         if (clipboard.GetFiles() is not { } data || data.Paths.Count == 0) { Toast("Nothing to paste"); return; }
         var target = ix.PathOf(TargetFolder());
         Ops.Enqueue(data.Cut ? OpKind.Move : OpKind.Copy, data.Paths, target);
@@ -88,6 +89,7 @@ public sealed partial class Stage
 
     void Duplicate()
     {
+        if (ReadOnlyHere()) return;
         var paths = SelectedPaths();
         if (paths.Length > 0) Ops.Enqueue(OpKind.Duplicate, paths);
     }
@@ -101,6 +103,7 @@ public sealed partial class Stage
 
     void TrashSelection()
     {
+        if (ReadOnlyHere()) return;
         var paths = SelectedPaths();
         if (paths.Length == 0) return;
         if (Ops.Trash == null || !paths.All(Ops.Trash.CanTrash)) { AskDeletePermanently(noTrash: true); return; }
@@ -109,6 +112,7 @@ public sealed partial class Stage
 
     void AskDeletePermanently(bool noTrash = false)
     {
+        if (ReadOnlyHere()) return;
         var paths = SelectedPaths();
         if (paths.Length == 0) return;
         string what = paths.Length == 1 ? $"\"{Path.GetFileName(paths[0])}\"" : Items(paths.Length);
@@ -119,6 +123,7 @@ public sealed partial class Stage
 
     void BeginRename()
     {
+        if (ReadOnlyHere()) return;
         var items = SelectedItems();
         if (items.Length != 1) { if (items.Length > 1) Toast("Select one item to rename"); return; }
         var id = items[0];
@@ -132,7 +137,7 @@ public sealed partial class Stage
 
     void NewItem(bool folder)
     {
-        if (ix == null) return;
+        if (ix == null || ReadOnlyHere()) return;
         var target = ix.PathOf(TargetFolder());
         string where = Path.GetFileName(Path.TrimEndingDirectorySeparator(target));
         if (where.Length == 0) where = target;
@@ -145,7 +150,10 @@ public sealed partial class Stage
     void OpenWith()
     {
         var items = SelectedItems();
-        if (items.Length == 1 && !ix!.IsDir(items[0])) Host?.OpenWith(ix.PathOf(items[0]));
+        if (items.Length != 1 || ix!.IsDir(items[0])) return;
+        var path = ix.PathOf(items[0]);
+        if (ArchiveCache.IsInside(path)) WithLocal(path, "Opening", local => Host?.OpenWith(local));
+        else Host?.OpenWith(path);
     }
 
     static string Items(int n) => n == 1 ? "1 item" : $"{n:N0} items";
@@ -161,7 +169,8 @@ public sealed partial class Stage
         {
             case OpState.Done:
                 string msg = op.Title + (op.Skipped > 0 ? $" ({op.Skipped} skipped)" : "");
-                if (op.Kind == OpKind.Undo) Toast("Undone: " + op.Reverses?.Title);
+                if (op.Kind == OpKind.TestArchive) Toast($"{op.Title}: no errors found");
+                else if (op.Kind == OpKind.Undo) Toast("Undone: " + op.Reverses?.Title);
                 else if (op.CanUndo) Toast(msg, "Undo", () => { if (op.CanUndo && Ops.LastUndoable == op) Ops.UndoLast(); else Toast("Only the most recent operation can be undone"); });
                 else Toast(msg);
                 if (op.Irreversible) Toast("A replaced item could not go to the Recycle Bin and was deleted.");

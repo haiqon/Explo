@@ -8,7 +8,7 @@ using System.Threading.Channels;
 
 namespace Explo.FileSystem;
 
-public enum OpKind { Copy, Move, Rename, Duplicate, NewFolder, NewFile, Trash, Delete, Undo }
+public enum OpKind { Copy, Move, Rename, Duplicate, NewFolder, NewFile, Trash, Delete, Undo, Extract, Compress, TestArchive }
 public enum OpState { Queued, Running, Done, Failed, Cancelled }
 public enum ConflictChoice { Replace, Skip, KeepBoth, Cancel }
 /// <summary>What to do about an item that failed. SkipAll skips this and every later failure of the operation.</summary>
@@ -43,6 +43,8 @@ public sealed class FileOperation
     public IReadOnlyList<string> Sources { get; init; } = Array.Empty<string>();
     public string? TargetDir { get; init; }
     public string? NewName { get; init; }
+    /// <summary>For Extract: the entries to take out of the archive (all when null), '/'-separated.</summary>
+    public IReadOnlyList<string>? Entries { get; init; }
     /// <summary>For an Undo operation: the operation it reverses.</summary>
     public FileOperation? Reverses { get; init; }
 
@@ -104,9 +106,9 @@ public sealed class FileOperationQueue : IDisposable
 
     public IReadOnlyList<FileOperation> Operations { get { lock (all) return all.ToArray(); } }
 
-    public FileOperation Enqueue(OpKind kind, IEnumerable<string> sources, string? targetDir = null, string? newName = null)
+    public FileOperation Enqueue(OpKind kind, IEnumerable<string> sources, string? targetDir = null, string? newName = null, IReadOnlyList<string>? entries = null)
     {
-        var op = new FileOperation { Kind = kind, Sources = sources.ToArray(), TargetDir = targetDir, NewName = newName };
+        var op = new FileOperation { Kind = kind, Sources = sources.ToArray(), TargetDir = targetDir, NewName = newName, Entries = entries };
         op.Title = Describe(op);
         lock (all) { all.Add(op); if (all.Count > 200) all.RemoveAll(o => o.Finished && all.IndexOf(o) < all.Count - 100); }
         channel.Writer.TryWrite(op);
@@ -152,6 +154,11 @@ public sealed class FileOperationQueue : IDisposable
             OpKind.NewFile => $"New file \"{op.NewName}\"",
             OpKind.Trash => $"Move {items} to the Recycle Bin",
             OpKind.Delete => $"Delete {items} permanently",
+            OpKind.Extract => op.Entries is { Count: > 0 } e
+                ? $"Extract {(e.Count == 1 ? "\"" + e[0].Split('/')[^1] + "\"" : Count(e.Count, "item"))} from {items}{into}"
+                : op.NewName != null ? $"Extract {items} to \"{op.NewName}\"" : $"Extract {items}{into}",
+            OpKind.Compress => $"Compress {items} to \"{op.NewName}\"",
+            OpKind.TestArchive => $"Test {items}",
             _ => op.Kind.ToString(),
         };
     }
@@ -213,6 +220,9 @@ public sealed class FileOperationQueue : IDisposable
             case OpKind.Trash: await TrashItems(c); break;
             case OpKind.Delete: await DeleteItems(c); break;
             case OpKind.Undo: await UndoOp(c); break;
+            case OpKind.Extract: await Extract(c); break;
+            case OpKind.Compress: await Compress(c); break;
+            case OpKind.TestArchive: TestArchive(c); break;
         }
     }
 
@@ -559,6 +569,134 @@ public sealed class FileOperationQueue : IDisposable
         info.Attributes = FileAttributes.Directory;
         Directory.Delete(path);
         if (c != null) { c.Op.DoneItems++; c.Progress(); }
+    }
+
+    // ---------- archives ----------
+
+    /// <summary>
+    /// Extracts into a hidden staging folder on the destination volume, then moves what came out into place,
+    /// asking about clashes as a copy does. Nothing half-extracted is ever left in the destination, and undo
+    /// sends what was extracted to the trash.
+    /// </summary>
+    async Task Extract(Ctx c)
+    {
+        var op = c.Op;
+        var archive = op.Sources.Count == 1 ? op.Sources[0] : throw new IOException("Extract takes one archive.");
+        var target = op.TargetDir ?? throw new IOException("No destination folder.");
+        if (!File.Exists(archive)) throw new FileNotFoundException("The archive is no longer there.", archive);
+        var reader = Archives.ReaderFor(archive) ?? throw new IOException(
+            $"Explo cannot read \"{Path.GetFileName(archive)}\": install 7-Zip (7-zip.org) for this format.");
+        Directory.CreateDirectory(target);
+        var items = reader.List(archive, c.Ct);
+        long total = 0;
+        foreach (var i in items)
+            if (op.Entries == null || op.Entries.Any(w => i.Path == w || i.Path.StartsWith(w + "/", StringComparison.Ordinal))) total += i.Size;
+        op.TotalBytes = total;
+        c.Progress(true);
+        var staging = Path.Combine(target, $".explo-extract-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(staging);
+        try
+        {
+            File.SetAttributes(staging, File.GetAttributes(staging) | FileAttributes.Hidden);
+            op.Current = archive;
+            long last = 0;
+            reader.Extract(archive, op.Entries, staging, done => { op.AddBytes(done - last); last = done; c.Progress(); }, c.Ct);
+            if (Archives.OriginMark is { } mark)
+                foreach (var f in Directory.EnumerateFiles(staging, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+                    mark.Propagate(archive, f);
+            // Entries picked inside the archive come out at the top, not under their archive folders.
+            var tops = new List<string>();
+            if (op.Entries is { Count: > 0 })
+            {
+                foreach (var e in op.Entries)
+                {
+                    var p = Path.Combine(staging, e.Replace('/', Path.DirectorySeparatorChar));
+                    if (NameRules.Exists(p)) tops.Add(p);
+                }
+            }
+            else tops.AddRange(FsReader.List(staging).Select(e => Path.Combine(staging, e.Name)));
+            string into = target;
+            if (op.NewName != null)
+            {
+                // "Extract to folder": a new folder of its own, so there is nothing to clash with.
+                into = NameRules.Unique(target, op.NewName);
+                Directory.CreateDirectory(into);
+                op.UndoSteps.Add(new UndoCreated(into));
+                op.Results.Add(into);
+            }
+            op.TotalItems = tops.Count;
+            foreach (var t in tops)
+            {
+                c.Ct.ThrowIfCancellationRequested();
+                var placed = await PlaceExtracted(c, t, Path.Combine(into, Path.GetFileName(t)), record: op.NewName == null);
+                if (placed != null && op.NewName == null) op.Results.Add(placed);
+                op.DoneItems++;
+            }
+        }
+        finally
+        {
+            try { DeleteTree(staging, CancellationToken.None); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>Moves one extracted item from staging into place (a rename: same volume).</summary>
+    async Task<string?> PlaceExtracted(Ctx c, string src, string dst, bool record)
+    {
+        bool srcDir = Directory.Exists(src);
+        if (NameRules.Exists(dst))
+        {
+            bool dstDir = Directory.Exists(dst);
+            var choice = await AskConflict(c, src, dst);
+            if (choice == ConflictChoice.Skip) { c.Op.Skipped++; return null; }
+            if (choice == ConflictChoice.KeepBoth) dst = NameRules.Unique(Path.GetDirectoryName(dst)!, Path.GetFileName(dst));
+            else if (srcDir && dstDir)
+            {
+                // Merge into the existing folder: each clash inside is asked on its own.
+                foreach (var e in FsReader.List(src)) await PlaceExtracted(c, Path.Combine(src, e.Name), Path.Combine(dst, e.Name), record: true);
+                return dst;
+            }
+            else if (!await Displace(c, dst)) return null;
+        }
+        if (!await Guard(c, dst, () => { if (srcDir) Directory.Move(src, dst); else File.Move(src, dst); })) return null;
+        if (record) c.Op.UndoSteps.Add(new UndoCreated(dst));
+        return dst;
+    }
+
+    async Task Compress(Ctx c)
+    {
+        var op = c.Op;
+        var target = op.TargetDir ?? throw new IOException("No destination folder.");
+        var name = op.NewName ?? throw new IOException("No archive name.");
+        if (NameRules.Validate(name) is { } why) throw new IOException(why);
+        var sources = NameRules.WithoutNested(op.Sources);
+        foreach (var s in sources) if (!NameRules.Exists(s)) throw new FileNotFoundException("The item is no longer there; nothing was changed.", s);
+        MeasureAll(c, sources);
+        var zip = NameRules.Unique(target, name);
+        var partial = Path.Combine(target, $".explo-{Guid.NewGuid():N}.partial");
+        try
+        {
+            long last = 0;
+            ManagedArchiveReader.CreateZip(sources, partial, done => { op.AddBytes(done - last); last = done; c.Progress(); }, c.Ct);
+            await Guard(c, zip, () => File.Move(partial, zip));
+        }
+        finally
+        {
+            try { if (File.Exists(partial)) File.Delete(partial); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        if (File.Exists(zip)) { op.UndoSteps.Add(new UndoCreated(zip)); op.Results.Add(zip); }
+        op.DoneItems = op.TotalItems;
+    }
+
+    static void TestArchive(Ctx c)
+    {
+        var op = c.Op;
+        var archive = op.Sources[0];
+        var reader = Archives.ReaderFor(archive) ?? throw new IOException($"Explo cannot read \"{Path.GetFileName(archive)}\".");
+        op.TotalBytes = reader.List(archive, c.Ct).Sum(i => i.Size);
+        op.Current = archive;
+        long last = 0;
+        reader.Test(archive, done => { op.AddBytes(done - last); last = done; c.Progress(); }, c.Ct);
+        op.TotalItems = op.DoneItems = 1;
     }
 
     // ---------- undo ----------

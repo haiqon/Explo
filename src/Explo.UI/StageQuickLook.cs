@@ -5,6 +5,7 @@
 //   contributors, MIT License. The glass card and its spring follow Chop (https://github.com/whostea/chop),
 //   StageDraw.cs. Copyright (c) 2026 whostea, MIT License.
 
+using Explo.FileSystem;
 using Explo.Analytics;
 using Explo.Animation;
 using Explo.Preview;
@@ -91,11 +92,12 @@ public sealed partial class Stage
             DateTime? when = null;
             try
             {
-                when = dir ? Directory.GetLastWriteTime(path) : File.GetLastWriteTime(path);
-                if (!dir) r = previews.Load(path, 2048, cts.Token, full: true);
+                var local = dir ? path : ArchiveCache.Local(path, cts.Token, 256L << 20);
+                when = dir ? Directory.GetLastWriteTime(path) : local != null ? File.GetLastWriteTime(local) : null;
+                if (!dir && local != null) r = previews.Load(local, 2048, cts.Token, full: true);
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
             Later(() =>
             {
                 if (ql != q || q.Gen != gen) { r?.Dispose(); return; }
@@ -139,7 +141,7 @@ public sealed partial class Stage
             case Keys.End: q.Scroll = float.MaxValue; return true;
             case Keys.Enter:
                 if (q.Pane.ix != null && q.Pane.ix.IsDir(q.Id)) { var id = q.Id; CloseQuickLook(); On(q.Pane, () => { Select(id); FitTo(id, true); }); }
-                else shell.Open(q.Path);
+                else { var path = q.Path; var pane = q.Pane; CloseQuickLook(); On(pane, () => OpenFile(path)); }
                 return true;
             case Keys.C when ctrl: Host?.CopyText(q.Path); Toast("Path copied"); return true;
         }
@@ -182,8 +184,8 @@ public sealed partial class Stage
         float bx = r.Right - 16;
         SKRect Btn(float w) { var b = new SKRect(bx - w, r.Top + 14, bx, r.Top + 46); bx -= w + 8; return b; }
         if (ui.Button("ql-close", Btn(38), "×", size: 18)) { CloseQuickLook(); return; }
-        if (ui.Button("ql-reveal", Btn(116), "Show in folder")) shell.Reveal(q.Path);
-        if (!dir && shell.CanOpenWith && ui.Button("ql-openwith", Btn(100), "Open with…")) Host?.OpenWith(q.Path);
+        if (ui.Button("ql-reveal", Btn(116), "Show in folder")) shell.Reveal(q.Pane.isArchive ? q.Pane.scanRoot! : q.Path);
+        if (!dir && shell.CanOpenWith && ui.Button("ql-openwith", Btn(100), "Open with…")) { var path = q.Path; if (ArchiveCache.IsInside(path)) WithLocal(path, "Opening", local => Host?.OpenWith(local)); else Host?.OpenWith(path); }
         if (ui.Button("ql-open", Btn(dir ? 92 : 70), dir ? "Go there" : "Open", primary: true)) { QuickLookKey(Keys.Enter); if (ql == null || ql.Closing) return; }
         var seq = QuickLookSequence(q);
         int at = IndexOf(seq, q.Id);
@@ -360,7 +362,7 @@ public sealed partial class Stage
             if (!e.IsFolder)
             {
                 P.Text(Theme.Bytes((ulong)Math.Max(0, e.Size)), colSize + 70, y, 11.5f, Theme.Dim, false, 1);
-                P.Text(Theme.Bytes((ulong)Math.Max(0, e.Packed)), colPacked + 70, y, 11.5f, Theme.Dim, false, 1);
+                P.Text(e.Packed < 0 ? "—" : Theme.Bytes((ulong)e.Packed), colPacked + 70, y, 11.5f, Theme.Dim, false, 1);
             }
         }
     }

@@ -32,7 +32,7 @@ static class Program
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
 
-        StartRoot = args.FirstOrDefault(a => !a.StartsWith("--") && Directory.Exists(a));
+        StartRoot = args.FirstOrDefault(a => !a.StartsWith("--") && (Directory.Exists(a) || File.Exists(a) && ArchiveFormats.IsBrowsable(a)));
         AppBuilder.Configure<ExploApp>()
             .UsePlatformDetect()
             .With(new Win32PlatformOptions
@@ -60,6 +60,7 @@ static class Bootstrap
             PlatformServices.Register<IShellService>(new Explo.Platform.Windows.WindowsShellService());
             PlatformServices.Register<IFileClipboard>(new Explo.Platform.Windows.WindowsClipboard());
             PlatformServices.Register<ITrash>(new Explo.Platform.Windows.WindowsTrash());
+            Archives.OriginMark = new Explo.Platform.Windows.ZoneOriginMark();
             PlatformServices.Register<IChangeWatcherFactory>(new Explo.Platform.Windows.WindowsChangeWatcherFactory());
             PlatformServices.Register<Explo.Preview.IPreviewProvider[]>(new Explo.Preview.IPreviewProvider[] { new Explo.Platform.Windows.ShellThumbnailPreview() });
             if (Explo.Platform.Windows.NativeScanBackend.Available)

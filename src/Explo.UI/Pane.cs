@@ -33,6 +33,8 @@ sealed class Pane
     public bool firstFit;
     /// <summary>A restored or duplicated tab selects this path once its index is in.</summary>
     public string? selectOnLoad;
+    /// <summary>The root is an archive file: its contents, read-only.</summary>
+    public bool isArchive;
 
     // map camera
     public double camX = -40, camY = -40, z = 0.5, tgtZ = 0.5;

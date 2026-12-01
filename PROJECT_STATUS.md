@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **06, Universal Quick Look** (05 Tabs and Split View done).
+Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **07, Archive Manager** (06 Universal Quick Look done).
 
 ## Decisions
 
@@ -39,7 +39,11 @@ Updated: 2026-12-01. Version 0.1.0-alpha. Phase: **06, Universal Quick Look** (0
   and view; split view with a divider; tabs saved and restored. Hidden tabs stay live.
 - Quick Look (stage 06): Space previews images, text and code, zip-family archives, raw bytes, folders,
   and (Windows) anything with a thumbnail handler; ← → walk the folder.
-- `tests/Explo.Tests`: 55 tests pass (10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
+- Archive manager (stage 07): archives open as read-only tabs in every view; extract (here, to a named
+  folder, picked entries to a chosen folder), compress to zip and test on the operation queue, with
+  Undo; zip/tar/gz by .NET, other formats through an installed 7-Zip process; zip-slip and link
+  protection; Zone.Identifier carried onto extracted files on Windows.
+- `tests/Explo.Tests`: 72 tests pass (17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
 ## QA
@@ -57,6 +61,11 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Archives: no password prompt (encrypted archives are refused with a message); no writing into an
+  archive (add, delete, rename inside); items can't be dragged out of an archive tab (Extract to… or
+  Copy instead); only zip is created. Formats other than zip/tar/gz need 7-Zip installed. 7z, rar and
+  others list through 7-Zip each time a tab opens or is rescanned (no listing cache yet).
 
 - Quick Look shows PDF pages only where a Windows PDF thumbnail handler is installed (none on the
   development machine), and plays no audio or video (it shows the handler's frame).

@@ -36,6 +36,10 @@ runtime. Test-only packages (xUnit, Microsoft.NET.Test.Sdk) are not shipped.
 | mpv (external tool) | 20261006 | GPL-2.0-or-later; must stay a separate optional executable | upstream notice |
 | 7-Zip (external DLL/EXE) | 26.04 | LGPL-2.1-or-later, BSD notices, unRAR restriction | upstream notice |
 
+Explo itself ships no 7-Zip code or binary. When a 7-Zip executable (`7z.exe`, or `7zz` / `7z` / `7za`
+elsewhere) is installed, Explo runs it as a separate process to list, extract and test the archive formats
+that .NET does not read (7z, rar, iso, cab…). Zip, tar and gzip are read by .NET itself.
+
 UltraExplorer's WPF-only packages (Nodify, FlaUI, Vortice D3D interop) are not used by Explo.
 
 ## Not included

@@ -82,7 +82,7 @@ sealed class Surface : Control, IHost
     public void Start(string root, bool restoreTabs)
     {
         Focus();
-        if (Directory.Exists(root) || restoreTabs) stage.Later(() => stage.Start(root, restoreTabs));
+        if (Directory.Exists(root) || File.Exists(root) || restoreTabs) stage.Later(() => stage.Start(root, restoreTabs));
         Frame();
     }
 

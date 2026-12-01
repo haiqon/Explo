@@ -57,6 +57,8 @@ public sealed partial class Stage : IDisposable
         InitPanes();
         Ops = new FileOperationQueue(trash, this);
         Ops.Changed += op => Later(() => OnOpChanged(op));
+        // Copies taken out of archives for opening and previews are kept a day.
+        Task.Run(() => { try { ArchiveCache.Clean(TimeSpan.FromDays(1)); } catch (IOException) { } catch (UnauthorizedAccessException) { } });
     }
 
     // ---------- threading ----------
@@ -95,14 +97,16 @@ public sealed partial class Stage : IDisposable
         var cts = scanCts = new CancellationTokenSource();
         scanRoot = root; scanning = true; scanError = null; scanItems = 0;
         State.Root = root;
-        StartWatching(root);
+        bool archive = cur.isArchive = File.Exists(root) && ArchiveFormats.IsBrowsable(root);
+        if (archive) StopWatching(); else StartWatching(root);
         var pane = cur;
         var progress = new SyncProgress(n => { Interlocked.Exchange(ref pane.scanItems, n); Host?.Frame(); });
         Task.Run(async () =>
         {
             try
             {
-                var index = await indexer.ScanAsync(root, progress, cts.Token, State.PreferNativeEngine);
+                var index = archive ? await Task.Run(() => ArchiveIndex.Build(root, cts.Token), cts.Token)
+                                    : await indexer.ScanAsync(root, progress, cts.Token, State.PreferNativeEngine);
                 var s = new NameSearch(index);
                 Later(pane, () =>
                 {
@@ -132,6 +136,7 @@ public sealed partial class Stage : IDisposable
         ScanMethod.Mft => "NTFS MFT",
         ScanMethod.Walk => "native walk",
         ScanMethod.ManagedWalk => "managed walk",
+        ScanMethod.Archive => "archive listing",
         _ => "unknown",
     };
 

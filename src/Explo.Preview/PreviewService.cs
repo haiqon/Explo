@@ -6,6 +6,7 @@
 using System.IO.Compression;
 using System.Text;
 using Explo.Core;
+using Explo.FileSystem;
 using SkiaSharp;
 
 namespace Explo.Preview;
@@ -51,6 +52,7 @@ public sealed class PreviewService
         providers.Add(new ImagePreview());
         providers.Add(new TextPreview());
         providers.Add(new ZipPreview());
+        providers.Add(new ArchiveListPreview());
         foreach (var p in platform ?? PlatformServices.Get<IPreviewProvider[]>() ?? Array.Empty<IPreviewProvider>()) providers.Add(p);
         providers.Add(new HexPreview());
     }
@@ -156,7 +158,30 @@ sealed class ZipPreview : IPreviewProvider
         return new PreviewResult { Entries = list, Kind = "archive", Truncated = z.Entries.Count > limit, Details = details };
     }
 
-    static string Bytes(long b) => b < 1024 ? $"{b} B" : b < 1 << 20 ? $"{b / 1024.0:0.#} KB" : b < 1L << 30 ? $"{b / 1048576.0:0.#} MB" : $"{b / 1073741824.0:0.##} GB";
+    internal static string Bytes(long b) => b < 1024 ? $"{b} B" : b < 1 << 20 ? $"{b / 1024.0:0.#} KB" : b < 1L << 30 ? $"{b / 1048576.0:0.#} MB" : $"{b / 1073741824.0:0.##} GB";
+}
+
+/// <summary>Every other archive Explo can open (7z, rar, tar, iso…), listed through its archive reader.</summary>
+sealed class ArchiveListPreview : IPreviewProvider
+{
+    public bool CanPreview(string path) => ArchiveFormats.IsBrowsable(path) && Archives.ReaderFor(path) != null;
+
+    public PreviewResult? Load(string path, int maxSide, bool full, CancellationToken ct)
+    {
+        var reader = Archives.ReaderFor(path);
+        if (reader == null) return null;
+        var items = reader.List(path, ct);
+        int limit = full ? 20_000 : 200;
+        long size = 0, packed = 0;
+        foreach (var i in items) { size += i.Size; packed += i.Packed; }
+        // A solid archive packs files together: per-file packed sizes are unknown there ("—").
+        bool solid = items.Any(i => !i.IsFolder && i.Size > 0 && i.Packed == 0);
+        var list = items.Take(limit).Select(i => new ArchiveEntry(i.IsFolder ? i.Path + "/" : i.Path, i.Size, solid ? -1 : i.Packed, i.IsFolder)).ToList();
+        var details = new List<(string, string)> { ("Entries", items.Count.ToString("N0")), ("Unpacked", ZipPreview.Bytes(size)) };
+        if (packed > 0 && size > 0) details.Add(("Ratio", $"{100.0 * packed / size:0}%"));
+        details.Add(("Read by", reader.Name));
+        return new PreviewResult { Entries = list, Kind = "archive", Truncated = items.Count > limit, Details = details };
+    }
 }
 
 /// <summary>Anything else: the file's first bytes, which at least show what it really is.</summary>

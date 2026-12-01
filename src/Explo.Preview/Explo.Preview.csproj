@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Explo.Core\Explo.Core.csproj" />
+    <ProjectReference Include="..\Explo.FileSystem\Explo.FileSystem.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="2.88.9" />

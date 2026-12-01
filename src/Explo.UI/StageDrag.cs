@@ -23,7 +23,7 @@ public sealed partial class Stage
     public int DropEffect(IReadOnlyList<string> files, bool ctrl, bool shift)
     {
         var target = DropTargetPath;
-        if (target == null || files.Count == 0) return 0;
+        if (target == null || files.Count == 0 || InArchive) return 0;
         foreach (var f in files)
         {
             // Never into itself or one of its own subfolders.

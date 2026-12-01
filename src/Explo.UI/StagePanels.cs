@@ -2,6 +2,7 @@
 // Glass dock and panel style follow Chop (https://github.com/whostea/chop), StageDraw.cs.
 //   Copyright (c) 2026 whostea, MIT License.
 
+using Explo.FileSystem;
 using Explo.Analytics;
 using Explo.Animation;
 using Explo.Preview;
@@ -217,9 +218,13 @@ public sealed partial class Stage
         float by = r.Bottom - 50;
         float bw = (w - 8) / 2;
         if (ui.Button("reveal", new SKRect(x, by, x + bw, by + 32), dir ? "Open" : "Open file"))
-            shell.Open(ix.PathOf(id));
+        {
+            if (InArchive && dir) FitTo(id, true);
+            else if (dir) shell.Open(ix.PathOf(id));
+            else OpenFile(ix.PathOf(id));
+        }
         if (ui.Button("showin", new SKRect(x + bw + 8, by, x + w, by + 32), "Show in folder"))
-            shell.Reveal(ix.PathOf(id));
+            shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(id));
     }
 
     void DrawCategories(uint id, float x, ref float y, float w, float bottom)
@@ -283,7 +288,9 @@ public sealed partial class Stage
             var pane = cur;
             Task.Run(() =>
             {
-                var res = previews.Load(path, 600);
+                PreviewResult? res = null;
+                try { if (ArchiveCache.Local(path, default, 64L << 20) is { } local) res = previews.Load(local, 600); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
                 Later(pane, () => { if (previewFor == id) { preview = res; previewBusy = false; } else res?.Dispose(); });
             });
         }

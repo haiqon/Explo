@@ -54,11 +54,16 @@ public sealed partial class Stage
 
         if (m.Background)
         {
-            Add("New folder", "Ctrl+Shift+N", () => NewItem(folder: true));
-            Add("New text file", "", () => NewItem(folder: false));
-            Add("Paste", "Ctrl+V", Paste, CanPaste);
+            if (!InArchive)
+            {
+                Add("New folder", "Ctrl+Shift+N", () => NewItem(folder: true));
+                Add("New text file", "", () => NewItem(folder: false));
+                Add("Paste", "Ctrl+V", Paste, CanPaste);
+                L.Add(MenuItem.Line);
+            }
+            if (!InArchive) Add("Open in file manager", "", () => shell.Open(ix.RootPath));
+            AddArchiveItems((l, s, r, e) => Add(l, s, r, e), items, background: true);
             L.Add(MenuItem.Line);
-            Add("Open in file manager", "", () => shell.Open(ix.RootPath));
             Add("Copy path", "Ctrl+Shift+C", CopyPaths);
             Add("Rescan", "F5", () => { if (scanRoot != null) Scan(scanRoot); });
             Add("Properties", "Alt+Enter", ShowProperties);
@@ -67,34 +72,45 @@ public sealed partial class Stage
         {
             Add(dir ? "Open (fly in)" : "Open", "Enter", OpenSelection);
             Add("Quick Look", "Space", ToggleQuickLook, one);
-            if (dir)
+            if (dir && !InArchive)
             {
                 var folder = ix.PathOf(items[0]);
                 Add("Open in new tab", "", () => NewTab(folder));
                 if (IsSplit) Add("Open on the other side", "", () => OpenOnOtherSide(folder));
             }
             if (one && !dir && shell.CanOpenWith) Add("Open with…", "", OpenWith);
-            Add("Show in folder", "", () => shell.Reveal(ix.PathOf(selected)), one);
+            Add(InArchive ? "Show archive in folder" : "Show in folder", "", () => shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(selected)), one);
             L.Add(MenuItem.Line);
-            Add("Cut", "Ctrl+X", () => ToClipboard(cut: true), any);
-            Add("Copy", "Ctrl+C", () => ToClipboard(cut: false), any);
-            Add(dir ? "Paste into folder" : "Paste", "Ctrl+V", Paste, CanPaste);
-            Add("Duplicate", "Ctrl+D", Duplicate, any);
-            Add("Rename", "F2", BeginRename, one);
-            if (dir)
+            int before = L.Count;
+            AddArchiveItems((l, s, r, e) => Add(l, s, r, e), items, background: false);
+            if (L.Count > before) L.Add(MenuItem.Line);
+            if (InArchive)
             {
-                L.Add(MenuItem.Line);
-                Add("New folder inside", "Ctrl+Shift+N", () => NewItem(folder: true));
-                Add("New text file inside", "", () => NewItem(folder: false));
+                // Read-only: copying out is the one change-free action.
+                Add("Copy", "Ctrl+C", () => ToClipboard(cut: false), any);
             }
-            L.Add(MenuItem.Line);
-            if (Ops.Trash != null) Add($"Move to {Ops.Trash.DisplayName}", "Del", TrashSelection, any);
-            Add("Delete permanently…", "Shift+Del", () => AskDeletePermanently(), any, danger: true);
+            else
+            {
+                Add("Cut", "Ctrl+X", () => ToClipboard(cut: true), any);
+                Add("Copy", "Ctrl+C", () => ToClipboard(cut: false), any);
+                Add(dir ? "Paste into folder" : "Paste", "Ctrl+V", Paste, CanPaste);
+                Add("Duplicate", "Ctrl+D", Duplicate, any);
+                Add("Rename", "F2", BeginRename, one);
+                if (dir)
+                {
+                    L.Add(MenuItem.Line);
+                    Add("New folder inside", "Ctrl+Shift+N", () => NewItem(folder: true));
+                    Add("New text file inside", "", () => NewItem(folder: false));
+                }
+                L.Add(MenuItem.Line);
+                if (Ops.Trash != null) Add($"Move to {Ops.Trash.DisplayName}", "Del", TrashSelection, any);
+                Add("Delete permanently…", "Shift+Del", () => AskDeletePermanently(), any, danger: true);
+            }
             L.Add(MenuItem.Line);
             Add(items.Length > 1 ? "Copy paths" : "Copy path", "Ctrl+Shift+C", CopyPaths, any);
             Add("Properties", "Alt+Enter", ShowProperties);
         }
-        if (shell.CanShowContextMenu)
+        if (shell.CanShowContextMenu && !InArchive)
         {
             L.Add(MenuItem.Line);
             bool bg = m.Background;

@@ -67,10 +67,24 @@ what changed. Destructive tests run only in temporary folders.
       thumbnail handler installed here, so it falls back to bytes + "PDF document"
 - [ ] PDF pages and media playback without a Windows handler (needs PDFium / mpv as separate components)
 
+## 07 Archive Manager: done
+
+- [x] Formats: zip / tar / tar.gz / gz by .NET; 7z, rar, iso, cab… through an installed 7-Zip process
+- [x] Archive tab: listing as an index (implied folders, sizes), every view, read-only with messages
+- [x] Open / Open with / Quick Look / Copy from inside an archive through a temporary cache; nested archives
+- [x] Extract here, Extract to "name", Extract to… (selection or all), Compress to zip, Test archive
+- [x] Queue: progress, cancel, conflicts, Undo; staging folder; zip-slip and link refusal
+- [x] Zone.Identifier copied onto extracted files (Windows)
+- [x] Tests: formats, unsafe names, index, extract (conflict, picked entries, named folder), zip slip,
+      compress round trip, test good/damaged, tar.gz, cache and nested archives, 7-Zip backend with
+      a password-protected archive, zone mark, read-only tab
+- [ ] Password prompt; writing into archives; drag out of an archive tab
+- [ ] Hand check with the real mouse: double-click an archive, extract by menu, Open with from inside
+
 ## Next
 
 
 
-- [ ] Quick Look backends (PDF, media, archives)
+- [ ] Quick Look backends (PDF, media)
 - [ ] Release pipeline (installer, license bundle check, CI version stamping)
 - [ ] Linux backend (shell, clipboard, scanner)

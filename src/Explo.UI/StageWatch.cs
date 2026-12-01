@@ -236,6 +236,7 @@ public sealed partial class Stage
 
     string WatchStatus()
     {
+        if (InArchive) return "read-only";
         if (!State.WatchChanges) return "not watching";
         if (watcher == null) return watchError != null ? "not watching: " + watchError : "not watching";
         return time - lastChangeAt < 1.5f ? "updating" : "live · " + watcher.Method;

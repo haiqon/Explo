@@ -2,6 +2,7 @@
 // Tabs and split view. The tab strip's look (glass pills, a sliding accent, springs) follows Chop
 //   (https://github.com/whostea/chop), StageDraw.cs. Copyright (c) 2026 whostea, MIT License.
 
+using Explo.FileSystem;
 using Explo.Animation;
 using Explo.Rendering;
 using SkiaSharp;
@@ -223,7 +224,7 @@ public sealed partial class Stage
     /// </summary>
     public void Start(string root, bool restoreTabs)
     {
-        var saved = restoreTabs ? State.Tabs.Where(t => Directory.Exists(t.Root)).ToList() : new();
+        var saved = restoreTabs ? State.Tabs.Where(t => Directory.Exists(t.Root) || File.Exists(t.Root) && ArchiveFormats.IsBrowsable(t.Root)).ToList() : new();
         if (saved.Count == 0) { Scan(root); return; }
         tabs.Clear();
         foreach (var t in saved) tabs.Add(new Pane { scanRoot = t.Root, view = t.View, selectOnLoad = t.Selected });

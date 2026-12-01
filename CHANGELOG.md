@@ -3,6 +3,17 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Archives: zip, tar, tar.gz and gz are read by .NET itself; 7z, rar, iso, cab and the rest of 7-Zip's
+  formats through an installed 7-Zip, run as a separate program. Double-click (or "Open archive") opens
+  an archive in a tab of its own, shown in every view like a folder (read-only: changes are refused with
+  a message). Inside it: Open, Open with and Quick Look work on a temporary copy taken out of the archive
+  (archives inside archives too); Copy puts extracted copies on the clipboard; "Extract to…" for the
+  selection, "Extract all to…". On an archive file: Extract here, Extract to "name", Test archive. On
+  any selection: Compress to zip…. Extract, compress and test run on the operation queue with progress,
+  cancel, conflict questions and Undo. Extraction goes through a hidden staging folder, refuses unsafe
+  names ("..", absolute, drive names) and writing through links, and on Windows copies a downloaded
+  archive's Zone.Identifier mark onto every extracted file. Password-protected archives are refused with
+  a message (no password prompt yet). Quick Look lists every archive format Explo can read.
 - Quick Look (Space, or "Quick Look" in the menu): the selected item large in a glass card that grows
   out of it. Images with zoom about the pointer, pan and actual-size; text and code (first megabyte,
   line numbers, monospace); zip-family archives as a listing (zip, jar, nupkg, Office, epub…); the raw

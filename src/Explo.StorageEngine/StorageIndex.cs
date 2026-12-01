@@ -5,7 +5,7 @@
 
 namespace Explo.StorageEngine;
 
-public enum ScanMethod { None = 0, Mft = 1, Walk = 2, ManagedWalk = 3 }
+public enum ScanMethod { None = 0, Mft = 1, Walk = 2, ManagedWalk = 3, Archive = 4 }
 
 /// <summary>
 /// Index of one scanned tree that can be updated in place. Node 0 is the root. A node id is a stable

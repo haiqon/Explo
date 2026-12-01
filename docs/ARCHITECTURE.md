@@ -103,15 +103,28 @@ starts and keeps changes that arrive mid-scan for when the index lands. Renames 
 changes mark folders dirty, re-read a few per frame (4 ms budget) inside `PreserveView`, so the camera
 and selection stay where they were.
 
+## Archives
+
+`Explo.FileSystem/Archives.cs` holds the format rules and the readers: `ManagedArchiveReader` (zip, tar,
+gzip through .NET) and `SevenZipTool` (an installed 7-Zip run as a process, `7z l -slt` / `x` / `t`).
+An archive tab is a pane whose root is an archive file: `Explo.Indexer/ArchiveIndex` turns the listing into
+a `StorageIndex` (`ScanMethod.Archive`), so every view works unchanged; the pane is read-only and has no
+watcher. Virtual paths (`a.zip\docs\b.md`) become real files through `ArchiveCache.Local`, which extracts
+an entry once into `%TEMP%\Explo\Archives\<archive version>`. Extract, Compress and TestArchive are
+`FileOperationQueue` kinds: extraction stages into a hidden folder on the destination volume and then
+moves items into place with the usual conflict questions and Undo. `IOriginMark` (Windows:
+`ZoneOriginMark`) carries a download's Zone.Identifier onto extracted files.
+
 ## Still to come from UltraExplorer
 
 Reused as **behaviour and algorithms**, re-implemented on the Skia surface (its WPF/XAML code is not
 carried over): Quick Look for PDF,
-media, 3D and archives, tags, favorites, split view, the shelf. The Windows-only parts (Shell menus,
+media and 3D, tags, favorites, split view, the shelf. The Windows-only parts (Shell menus,
 dialog integration, PDFium, mpv, 7-Zip) go into `Explo.Platform.Windows` as backends.
 
 ## Licensing consequences
 
 - All reused upstream code is MIT, so Explo is MIT.
 - Chop's audio stack is not carried over (no NAudio, SoundTouch.Net, OpenAL Soft).
-- mpv (GPL-2.0+) and 7-Zip (LGPL-2.1+), when added, stay separate optional executables or DLLs.
+- mpv (GPL-2.0+), when added, stays a separate optional executable. 7-Zip (LGPL-2.1+) is used only as an
+  installed, separate executable that Explo runs; nothing of it is shipped or loaded in process.

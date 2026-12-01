@@ -211,7 +211,8 @@ public sealed partial class Stage
                     {
                         if (!sel.Contains(pressedOn)) Select(pressedOn);
                         mode = Mode.None;
-                        Host?.StartDrag(SelectedPaths());
+                        if (InArchive) Toast("Items in an archive can't be dragged out yet: use right-click › Extract to…");
+                        else Host?.StartDrag(SelectedPaths());
                     }
                     else { mode = Mode.Pan; panButton = 0; rMoved = true; city.Dragging = true; }
                 }
@@ -248,7 +249,7 @@ public sealed partial class Stage
         if (ix == null) return;
         Select(id);
         if (ix.IsDir(id)) ViewFocus(id, true);
-        else shell.Open(ix.PathOf(id));
+        else OpenFile(ix.PathOf(id));
     }
 
     void ViewWheel(float steps)
