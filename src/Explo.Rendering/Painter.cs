@@ -1,0 +1,277 @@
+// Explo, MIT License. See LICENSE.
+// Derived from Chop (https://github.com/whostea/chop), Ui.cs (drawing part of class Ui) and
+//   StageDraw.cs (Stage.Glass)
+//   Copyright (c) 2026 whostea, MIT License.
+
+using SkiaSharp;
+
+namespace Explo.Rendering;
+
+/// <summary>
+/// Skia drawing primitives shared by every Explo view: rounded fills, nine-patch glows, cached text
+/// fitting and frosted glass panels. One instance per render thread; set <see cref="C"/> (and
+/// <see cref="Surface"/> for glass backdrops) at the start of each frame.
+/// </summary>
+public sealed class Painter
+{
+    public SKCanvas C = null!;
+    /// <summary>The surface being drawn, used for glass backdrop blur. May be null (then glass is a translucent fill).</summary>
+    public SKSurface? Surface;
+
+    readonly SKPaint p = new() { IsAntialias = true };
+    readonly SKPaint tp = new() { IsAntialias = true, SubpixelText = true };
+    static readonly SKTypeface Regular = Face(SKFontStyleWeight.Normal), Bold = Face(SKFontStyleWeight.SemiBold);
+
+    static SKTypeface Face(SKFontStyleWeight w)
+    {
+        foreach (string f in new[] { "Inter", "Segoe UI Variable Text", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Noto Sans", "DejaVu Sans" })
+        {
+            var t = SKTypeface.FromFamilyName(f, w, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
+            if (t != null && t.FamilyName.Equals(f, StringComparison.OrdinalIgnoreCase)) return t;
+        }
+        return SKTypeface.FromFamilyName(null, w, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright) ?? SKTypeface.Default;
+    }
+
+    /// <summary>
+    /// A card zoomed far in can be millions of pixels wide; Skia still walks (and, for blurs and anti-aliased
+    /// clips, rasterizes) the whole shape. Cut it to what is visible plus a margin wide enough that its rounded
+    /// corners and shadow never show the cut.
+    /// </summary>
+    public SKRect Visible(SKRect r, float margin)
+    {
+        var b = C.LocalClipBounds;
+        if (b.IsEmpty) return r;
+        float l = b.Left - margin, t = b.Top - margin, rt = b.Right + margin, bt = b.Bottom + margin;
+        if (r.Left >= l && r.Top >= t && r.Right <= rt && r.Bottom <= bt) return r;
+        return new SKRect(Math.Max(r.Left, l), Math.Max(r.Top, t), Math.Min(r.Right, rt), Math.Min(r.Bottom, bt));
+    }
+
+    /// <summary>Clip to a rounded card (anti-aliased only when it is big enough for the corners to matter).</summary>
+    public void ClipCard(SKRect r, float rad)
+    {
+        r = Visible(r, rad + 4);
+        if (r.Height > 48 && r.Width > 48) { using var rr = new SKRoundRect(r, rad); C.ClipRoundRect(rr, SKClipOperation.Intersect, true); }
+        else C.ClipRect(r);
+    }
+
+    public void Fill(SKRect r, float rad, SKColor c)
+    {
+        r = Visible(r, rad + 4);
+        p.Style = SKPaintStyle.Fill; p.Color = c; p.Shader = null; p.MaskFilter = null;
+        if (rad <= 0) C.DrawRect(r, p); else C.DrawRoundRect(r, rad, rad, p);
+    }
+
+    public void Stroke(SKRect r, float rad, SKColor c, float w = 1)
+    {
+        r = Visible(r, rad + w + 4);
+        p.Style = SKPaintStyle.Stroke; p.StrokeWidth = w; p.Color = c; p.Shader = null; p.MaskFilter = null;
+        C.DrawRoundRect(r, rad, rad, p);
+        p.Style = SKPaintStyle.Fill;
+    }
+
+    public void Line(float x0, float y0, float x1, float y1, SKColor c, float w = 1)
+    {
+        p.Style = SKPaintStyle.Stroke; p.StrokeWidth = w; p.Color = c; p.Shader = null; p.MaskFilter = null;
+        C.DrawLine(x0, y0, x1, y1, p);
+        p.Style = SKPaintStyle.Fill;
+    }
+
+    public void Circle(float x, float y, float r, SKColor c)
+    {
+        p.Style = SKPaintStyle.Fill; p.Color = c; p.Shader = null; p.MaskFilter = null;
+        C.DrawCircle(x, y, r, p);
+    }
+
+    /// <summary>
+    /// Soft drop shadow / glow behind a rounded rect. A real blur per call costs a blur of the whole area every frame,
+    /// which hundreds of cards can't afford, so each (blur, radius) pair is blurred once into a small white nine-patch
+    /// and stretched over the rect, tinted by the paint colour.
+    /// </summary>
+    public void Glow(SKRect r, float rad, float blur, float dy, SKColor c)
+    {
+        if (c.Alpha == 0 || r.Width <= 0 || r.Height <= 0) return;
+        r = Visible(r, rad + blur * 2 + Math.Abs(dy) + 8);
+        int b = Math.Max(1, (int)MathF.Round(blur));
+        float rq = MathF.Round(Math.Max(0, rad) * 2) / 2;
+        var (img, pad, corner) = GlowImage(b, rq);
+        r.Offset(0, dy);
+        var dst = new SKRect(r.Left - pad, r.Top - pad, r.Right + pad, r.Bottom + pad);
+        p.Style = SKPaintStyle.Fill; p.Color = c; p.Shader = null; p.MaskFilter = null;
+        // Only the ring: the middle of a glow sits under the card it belongs to.
+        float k = pad + corner;
+        float kx = Math.Min(k, dst.Width / 2), ky = Math.Min(k, dst.Height / 2);
+        int sz = img.Width;
+        float s0 = k;
+        float x0 = dst.Left, x1 = dst.Left + kx, x2 = dst.Right - kx, x3 = dst.Right;
+        float y0 = dst.Top, y1 = dst.Top + ky, y2 = dst.Bottom - ky, y3 = dst.Bottom;
+        void Part(float sl, float st, float sr, float sb, float dl, float dt, float dr, float db)
+        {
+            if (dr - dl < 0.01f || db - dt < 0.01f) return;
+            C.DrawImage(img, new SKRect(sl, st, sr, sb), new SKRect(dl, dt, dr, db), p);
+        }
+        Part(0, 0, kx, ky, x0, y0, x1, y1);
+        Part(sz - kx, 0, sz, ky, x2, y0, x3, y1);
+        Part(0, sz - ky, kx, sz, x0, y2, x1, y3);
+        Part(sz - kx, sz - ky, sz, sz, x2, y2, x3, y3);
+        Part(s0, 0, s0 + 1, ky, x1, y0, x2, y1);
+        Part(s0, sz - ky, s0 + 1, sz, x1, y2, x2, y3);
+        Part(0, s0, kx, s0 + 1, x0, y1, x1, y2);
+        Part(sz - kx, s0, sz, s0 + 1, x2, y1, x3, y2);
+        if (pad > Math.Min(r.Width, r.Height) / 2) Part(s0, s0, s0 + 1, s0 + 1, x1, y1, x2, y2);
+    }
+
+    static readonly Dictionary<(int, float), (SKImage, int, int)> glows = new();
+
+    static (SKImage img, int pad, int corner) GlowImage(int blur, float rad)
+    {
+        lock (glows)
+        {
+            if (glows.TryGetValue((blur, rad), out var g)) return g;
+            float sigma = blur * 0.5f;
+            int pad = (int)MathF.Ceiling(sigma * 3) + 1, corner = (int)MathF.Ceiling(rad);
+            int size = 2 * (pad + corner) + 1;
+            using var surf = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Alpha8, SKAlphaType.Premul));
+            surf.Canvas.Clear(SKColors.Transparent);
+            using (var mf = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, sigma))
+            using (var bp = new SKPaint { IsAntialias = true, Color = SKColors.White, MaskFilter = mf })
+                surf.Canvas.DrawRoundRect(new SKRect(pad, pad, size - pad, size - pad), rad, rad, bp);
+            g = (surf.Snapshot(), pad, corner);
+            if (glows.Count > 512) glows.Clear();
+            glows[(blur, rad)] = g;
+            return g;
+        }
+    }
+
+    // ---------- text ----------
+
+    public float Measure(string s, float size, bool bold = false)
+    {
+        tp.Typeface = bold ? Bold : Regular; tp.TextSize = size;
+        return tp.MeasureText(s);
+    }
+
+    /// <summary>Draws text vertically centred on cy. align: -1 left, 0 centre, 1 right. Returns the width.</summary>
+    public float Text(string? s, float x, float cy, float size, SKColor c, bool bold = false, int align = -1)
+    {
+        if (string.IsNullOrEmpty(s)) return 0;
+        tp.Typeface = bold ? Bold : Regular; tp.TextSize = size; tp.Color = c;
+        float w = tp.MeasureText(s);
+        var m = tp.FontMetrics;
+        float bx = align < 0 ? x : align == 0 ? x - w / 2 : x - w;
+        C.DrawText(s, bx, cy - (m.Ascent + m.Descent) / 2, tp);
+        return w;
+    }
+
+    readonly Dictionary<(string, int, float, bool), string> fits = new();
+
+    /// <summary>Shortens text with an ellipsis so it fits maxW (cached per string and width).</summary>
+    public string Fit(string s, float maxW, float size, bool bold = false)
+    {
+        if (string.IsNullOrEmpty(s) || maxW <= 0) return "";
+        var key = (s, (int)maxW, size, bold);
+        if (fits.TryGetValue(key, out var hit)) return hit;
+        string res;
+        if (Measure(s, size, bold) <= maxW) res = s;
+        else
+        {
+            int lo = 0, hi = s.Length - 1;
+            while (lo < hi) { int m = (lo + hi + 1) / 2; if (Measure(s[..m] + "…", size, bold) <= maxW) lo = m; else hi = m - 1; }
+            res = lo <= 1 ? "" : s[..lo] + "…";
+        }
+        if (fits.Count > 8192) fits.Clear();
+        fits[key] = res;
+        return res;
+    }
+
+    /// <summary>Word-wraps text into lines no wider than maxW.</summary>
+    public List<string> Wrap(string s, float maxW, float size, bool bold = false)
+    {
+        var lines = new List<string>();
+        foreach (var para in s.Split('\n'))
+        {
+            var cur = "";
+            foreach (var w0 in para.Split(' '))
+            {
+                var word = w0;
+                // A word wider than the line (a long path) is broken by characters.
+                while (Measure(word, size, bold) > maxW && word.Length > 1)
+                {
+                    if (cur.Length > 0) { lines.Add(cur); cur = ""; }
+                    int n = word.Length - 1;
+                    while (n > 1 && Measure(word[..n], size, bold) > maxW) n--;
+                    lines.Add(word[..n]); word = word[n..];
+                }
+                var next = cur.Length == 0 ? word : cur + " " + word;
+                if (Measure(next, size, bold) <= maxW || cur.Length == 0) cur = next;
+                else { lines.Add(cur); cur = word; }
+            }
+            lines.Add(cur);
+        }
+        return lines;
+    }
+
+    // ---------- panels ----------
+
+    /// <summary>Floating panel: shadow, translucent body, hairline highlight.</summary>
+    public void Card(SKRect r, float rad, float alpha = 1)
+    {
+        Glow(r, rad, 34, 10, new SKColor(0, 0, 0, (byte)(130 * alpha)));
+        Fill(r, rad, Theme.Panel.A(0.96f * alpha));
+        Stroke(r, rad, new SKColor(255, 255, 255, (byte)(22 * alpha)));
+    }
+
+    readonly SKPaint glassPaint = new() { IsAntialias = true, FilterQuality = SKFilterQuality.Low };
+    SKImageFilter? glassBlur; float glassSigma;
+
+    /// <summary>
+    /// Frosted glass: what is already drawn under r is copied off the surface, blurred and drawn back clipped to
+    /// the rounded rect, then tinted, given a top sheen and a hairline outline. Without a surface it falls back
+    /// to a translucent fill.
+    /// </summary>
+    public void Glass(SKRect r, float rad, float alpha = 1, SKColor? outline = null)
+    {
+        if (alpha <= 0.01f || r.Width < 2 || r.Height < 2) return;
+        var c = C;
+        Glow(r, rad, 36, 12, new SKColor(0, 0, 0, (byte)(150 * alpha)));
+        bool blurred = false;
+        if (Surface != null)
+        {
+            var m = c.TotalMatrix;
+            float scale = MathF.Sqrt(Math.Abs(m.ScaleX * m.ScaleY - m.SkewX * m.SkewY));
+            float sigma = 18 * Math.Max(0.5f, scale);
+            var dev = m.MapRect(r);
+            dev.Inflate(sigma * 2, sigma * 2);
+            var ir = SKRectI.Intersect(SKRectI.Round(dev), c.DeviceClipBounds);
+            if (ir.Width > 2 && ir.Height > 2)
+            {
+                c.Flush();
+                using var img = Surface.Snapshot(ir);
+                if (img != null)
+                {
+                    if (glassBlur == null || glassSigma != sigma) { glassBlur?.Dispose(); glassBlur = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp); glassSigma = sigma; }
+                    c.Save();
+                    ClipCard(r, rad);
+                    c.ResetMatrix();
+                    glassPaint.ImageFilter = glassBlur;
+                    glassPaint.Color = SKColors.White.WithAlpha((byte)(255 * alpha));
+                    c.DrawImage(img, ir.Left, ir.Top, glassPaint);
+                    glassPaint.ImageFilter = null;
+                    c.Restore();
+                    blurred = true;
+                }
+            }
+        }
+        Fill(r, rad, new SKColor(24, 26, 34, (byte)((blurred ? 120 : 235) * alpha)));
+        using (var sh = SKShader.CreateLinearGradient(new SKPoint(0, r.Top), new SKPoint(0, r.Top + Math.Min(r.Height, 60)),
+                   new[] { new SKColor(255, 255, 255, (byte)(22 * alpha)), SKColors.Transparent }, SKShaderTileMode.Clamp))
+        {
+            p.Shader = sh; p.Style = SKPaintStyle.Fill; p.MaskFilter = null; p.Color = SKColors.White;
+            c.DrawRoundRect(r, rad, rad, p);
+            p.Shader = null;
+        }
+        var o = outline ?? new SKColor(255, 255, 255, 46);
+        Stroke(r, rad, o.A(alpha), 1.2f);
+        var inner = r; inner.Inflate(-1.5f, -1.5f);
+        Stroke(inner, Math.Max(0, rad - 1.5f), new SKColor(255, 255, 255, (byte)(10 * alpha)), 1);
+    }
+}

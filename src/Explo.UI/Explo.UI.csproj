@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Explo.UI</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Explo.Core\Explo.Core.csproj" />
+    <ProjectReference Include="..\Explo.Animation\Explo.Animation.csproj" />
+    <ProjectReference Include="..\Explo.Rendering\Explo.Rendering.csproj" />
+    <ProjectReference Include="..\Explo.Indexer\Explo.Indexer.csproj" />
+    <ProjectReference Include="..\Explo.Search\Explo.Search.csproj" />
+    <ProjectReference Include="..\Explo.Analytics\Explo.Analytics.csproj" />
+    <ProjectReference Include="..\Explo.Visualization\Explo.Visualization.csproj" />
+    <ProjectReference Include="..\Explo.Preview\Explo.Preview.csproj" />
+    <ProjectReference Include="..\Explo.Shell\Explo.Shell.csproj" />
+    <ProjectReference Include="..\Explo.Workspaces\Explo.Workspaces.csproj" />
+    <ProjectReference Include="..\Explo.Plugins\Explo.Plugins.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+  </ItemGroup>
+</Project>
+

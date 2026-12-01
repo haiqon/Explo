@@ -1,0 +1,105 @@
+// Explo, MIT License. See LICENSE.
+// Start-up and the Win32 composition options follow Chop (https://github.com/whostea/chop), Program.cs.
+//   Copyright (c) 2026 whostea, MIT License.
+
+using Avalonia;
+using Explo.Core;
+using Explo.Indexer;
+using Explo.Shell;
+using Explo.StorageEngine;
+using Explo.UI;
+using Explo.Workspaces;
+using SkiaSharp;
+
+namespace Explo.App;
+
+static class Program
+{
+    public static string? StartRoot;
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
+        Bootstrap.RegisterPlatform();
+
+        // Headless: renders the real UI into a PNG without a window.
+        //   Explo --shot out.png --root <folder> [--size 1600x1000] [--about] [--scroll px] [--select name] [--search text]
+        if (args.Length >= 2 && args[0] == "--shot")
+            return Shot.Run(args);
+
+        StartRoot = args.FirstOrDefault(a => !a.StartsWith("--") && Directory.Exists(a));
+        AppBuilder.Configure<ExploApp>()
+            .UsePlatformDetect()
+            .With(new Win32PlatformOptions
+            {
+                CompositionMode = new[]
+                {
+                    Win32CompositionMode.LowLatencyDxgiSwapChain,
+                    Win32CompositionMode.WinUIComposition,
+                    Win32CompositionMode.DirectComposition,
+                    Win32CompositionMode.RedirectionSurface,
+                },
+            })
+            .StartWithClassicDesktopLifetime(args);
+        return 0;
+    }
+}
+
+/// <summary>Wires platform backends into the shared code. Windows-specific types are only touched on Windows.</summary>
+static class Bootstrap
+{
+    public static void RegisterPlatform()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            PlatformServices.Register<IShellService>(new Explo.Platform.Windows.WindowsShellService());
+            if (Explo.Platform.Windows.NativeScanBackend.Available)
+                PlatformServices.Register<IScanBackend[]>(new IScanBackend[] { new Explo.Platform.Windows.NativeScanBackend() });
+        }
+        // Linux / macOS backends register here when they exist; the shared defaults cover the rest.
+    }
+
+    public static Stage CreateStage(WorkspaceState state) =>
+        new(IndexService.FromPlatform(), PlatformServices.Get<IShellService>() ?? new DefaultShellService(), state);
+}
+
+static class Shot
+{
+    public static int Run(string[] args)
+    {
+        string Arg(string name, string def) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : def; }
+        string outPath = args[1];
+        string root = Arg("--root", ExploPaths.DefaultRoot);
+        var size = Arg("--size", "1600x1000").Split('x').Select(int.Parse).ToArray();
+        int w = size[0], h = size[1];
+
+        var stage = Bootstrap.CreateStage(new WorkspaceState()) ;
+        stage.FixedDt = 1 / 60f;
+        using var surface = SKSurface.Create(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
+        stage.Scan(root);
+        var deadline = DateTime.UtcNow.AddMinutes(2);
+        while (!stage.Ready && DateTime.UtcNow < deadline) { stage.Frame(surface.Canvas, w, h, surface); Thread.Sleep(10); }
+        if (!stage.Ready) { File.WriteAllText(outPath + ".txt", "scan did not finish"); return 1; }
+
+        if (Arg("--select", "") is { Length: > 0 } sel) stage.SelectByName(sel);
+        if (Arg("--search", "") is { Length: > 0 } q) stage.TypeForShot(q);
+        if (args.Contains("--about")) stage.OpenSettings(1);
+        if (args.Contains("--general")) stage.OpenSettings(0);
+        if (args.Contains("--move")) stage.Push(new In { Kind = InKind.Move, X = w * 0.42f, Y = h * 0.45f });
+        float scroll = float.Parse(Arg("--scroll", "0"), System.Globalization.CultureInfo.InvariantCulture);
+
+        for (int i = 0; i < 150; i++)
+        {
+            if (i == 60 && scroll != 0) stage.ScrollAboutForShot(scroll);
+            stage.Frame(surface.Canvas, w, h, surface);
+            Thread.Sleep(i < 40 ? 15 : 0); // lets background work (search, stats, preview) land
+        }
+        using var img = surface.Snapshot();
+        using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(outPath, data.ToArray());
+        var ix = stage.Index!;
+        File.WriteAllText(outPath + ".txt", $"root {ix.RootPath}\nmethod {ix.Method}\nitems {ix.Count}\nfiles {ix.FileCount}\nbytes {ix.Size[0]}\nscan {ix.Elapsed.TotalMilliseconds:0} ms\n");
+        return 0;
+    }
+}

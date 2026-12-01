@@ -1,0 +1,41 @@
+// Explo, MIT License. See LICENSE.
+using System.Text.Json;
+using Explo.Core;
+
+namespace Explo.Workspaces;
+
+/// <summary>What comes back on the next start: the scanned root and the camera.</summary>
+public sealed class WorkspaceState
+{
+    public string? Root { get; set; }
+    public double CamX { get; set; }
+    public double CamY { get; set; }
+    public double Zoom { get; set; } = 1;
+    public List<string> Favorites { get; set; } = new();
+
+    // Preferences (Settings → General)
+    public bool ColorByType { get; set; } = true;
+    public bool InertialPan { get; set; } = true;
+    public bool PreferNativeEngine { get; set; } = true;
+
+    static string FilePath => ExploPaths.File("workspace.json");
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static WorkspaceState Load()
+    {
+        try { return JsonSerializer.Deserialize<WorkspaceState>(File.ReadAllText(FilePath)) ?? new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+    }
+
+    /// <summary>Written to a temp file and moved over, so a crash never leaves half a file.</summary>
+    public void Save()
+    {
+        try
+        {
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
+            File.Move(tmp, FilePath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+}

@@ -1,0 +1,332 @@
+// Explo, MIT License. See LICENSE.
+// Camera and canvas mechanics follow Chop (https://github.com/whostea/chop), Stage.cs (UpdateCamera,
+//   Zoom, pan inertia). Copyright (c) 2026 whostea, MIT License.
+
+using Explo.Analytics;
+using Explo.Animation;
+using Explo.Rendering;
+using Explo.StorageEngine;
+using Explo.Visualization;
+using SkiaSharp;
+
+namespace Explo.UI;
+
+public sealed partial class Stage
+{
+    const uint NoId = uint.MaxValue;
+    static readonly Box World = new(0, 0, 1600, 1000);
+    const int MaxCards = 6000;
+
+    // Camera: world point at the screen's top-left, zoom in pixels per world unit.
+    double camX = -40, camY = -40, z = 0.5, tgtZ = 0.5;
+    double anchorX, anchorY; float anchorSx, anchorSy;
+    bool fly; double flyX, flyY; float velX, velY;
+
+    enum Mode { None, Press, Pan }
+    Mode mode; int panButton; float downX, downY, panX, panY;
+
+    uint hover = NoId, selected = 0, hoverDraw, pressedOn = NoId;
+    int cardsDrawn;
+    readonly Spring hoverFade = new(0, 600, 1);
+
+    float Sx(double wx) => (float)((wx - camX) * z);
+    float Sy(double wy) => (float)((wy - camY) * z);
+    double Wx(float sx) => camX + sx / z;
+    double Wy(float sy) => camY + sy / z;
+    SKRect ToScreen(Box b) => new(Sx(b.X), Sy(b.Y), Sx(b.X + b.W), Sy(b.Y + b.H));
+
+    /// <summary>Children of a folder sit inside it below a header; proportions are constant so every level looks alike.</summary>
+    static Box Inner(Box b)
+    {
+        float m = Math.Min(b.W, b.H);
+        float pad = m * 0.014f, hdr = m * 0.07f;
+        return b.Inset(pad, hdr, pad, pad);
+    }
+
+    // ---------- camera ----------
+
+    void UpdateCamera()
+    {
+        if (fly)
+        {
+            z = Math.Exp(Anim.To(Math.Log(z), Math.Log(tgtZ), 8, dt, 1e-4));
+            camX = Anim.To(camX, flyX, 8, dt, 0.2 / z);
+            camY = Anim.To(camY, flyY, 8, dt, 0.2 / z);
+            // While zooming, aim the camera so the target box centre stays where it is heading.
+            if (Math.Abs(Math.Log(z / tgtZ)) < 1e-3 && Math.Abs(camX - flyX) * z < 0.5 && Math.Abs(camY - flyY) * z < 0.5)
+            { fly = false; z = tgtZ; camX = flyX; camY = flyY; }
+            return;
+        }
+        // Zoom eases towards its target while keeping the point under the cursor fixed.
+        if (Math.Abs(Math.Log(z / tgtZ)) > 1e-4)
+        {
+            z = Math.Exp(Anim.To(Math.Log(z), Math.Log(tgtZ), 20, dt, 1e-5));
+            camX = anchorX - anchorSx / z;
+            camY = anchorY - anchorSy / z;
+        }
+        else z = tgtZ;
+        // Inertia after a pan.
+        if (mode != Mode.Pan && State.InertialPan && (Math.Abs(velX) > 2 || Math.Abs(velY) > 2))
+        {
+            camX -= velX * dt / z; camY -= velY * dt / z;
+            float k = MathF.Exp(-7 * dt);
+            velX *= k; velY *= k;
+            Anim.Busy = true;
+        }
+    }
+
+    void Zoom(float steps, float atX, float atY)
+    {
+        fly = false;
+        anchorSx = atX; anchorX = Wx(atX);
+        anchorSy = atY; anchorY = Wy(atY);
+        tgtZ = Math.Clamp(tgtZ * Math.Pow(1.25, steps), 0.05, 1e9);
+    }
+
+    /// <summary>The world box of a node: the layout of each ancestor, from the root down.</summary>
+    Box BoxOf(uint id)
+    {
+        if (ix == null || map == null || id == 0) return World;
+        var chain = new Stack<uint>();
+        for (uint i = id; i != 0; i = ix.Parent[i]) chain.Push(i);
+        var b = World; uint parent = 0;
+        while (chain.Count > 0)
+        {
+            uint next = chain.Pop();
+            var items = map.Layout(parent, Inner(b));
+            var found = Array.FindIndex(items, it => it.id == next);
+            if (found < 0) return b; // too small to have a box (beyond the layout cap): stop at its ancestor
+            b = items[found].b; parent = next;
+        }
+        return b;
+    }
+
+    // Area of the window not covered by the glass panels.
+    SKRect ViewArea => new(16, 76, W - (infoOpen ? InfoW + 32 : 16), H - 84);
+
+    void FitTo(uint id, bool animate)
+    {
+        var b = BoxOf(id);
+        var v = ViewArea;
+        if (v.Width < 10 || v.Height < 10) v = new SKRect(0, 0, Math.Max(W, 10), Math.Max(H, 10));
+        double nz = Math.Min(v.Width / (b.W * 1.06), v.Height / (b.H * 1.06));
+        double nx = b.X + b.W / 2 - (v.MidX) / nz, ny = b.Y + b.H / 2 - (v.MidY) / nz;
+        velX = velY = 0;
+        if (!animate) { z = tgtZ = nz; camX = nx; camY = ny; fly = false; return; }
+        tgtZ = nz; flyX = nx; flyY = ny; fly = true;
+    }
+
+    // ---------- input ----------
+
+    void CanvasInput()
+    {
+        bool overUi = ui.PointerOverUi || settingsOpen;
+        if (wheel != 0 && !overUi) { Zoom(wheel, mx, my); }
+
+        switch (mode)
+        {
+            case Mode.None:
+                if (overUi) break;
+                if (ui.Pressed)
+                {
+                    mode = Mode.Press; panButton = 0; downX = panX = mx; downY = panY = my; velX = velY = 0; fly = false;
+                    pressedOn = hover;
+                    if (searchFocus && query.Length == 0) searchFocus = false;
+                }
+                else if (rPressed || mPressed)
+                {
+                    mode = Mode.Pan; panButton = rPressed ? 1 : 2; panX = downX = mx; panY = downY = my; velX = velY = 0; fly = false;
+                }
+                break;
+            case Mode.Press:
+                if (Math.Abs(mx - downX) + Math.Abs(my - downY) > 5) { mode = Mode.Pan; }
+                else if (ui.Released)
+                {
+                    mode = Mode.None;
+                    if (pressedOn != NoId && ix != null)
+                    {
+                        if (clicks >= 2) Activate(pressedOn);
+                        else { selected = pressedOn; previewFor = NoId; }
+                    }
+                }
+                break;
+            case Mode.Pan:
+                {
+                    float dx = mx - panX, dy = my - panY;
+                    camX -= dx / z; camY -= dy / z;
+                    if (dt > 0) { velX = velX * 0.7f + dx / dt * 0.3f; velY = velY * 0.7f + dy / dt * 0.3f; }
+                    panX = mx; panY = my;
+                    bool up = panButton == 0 ? !lmb : panButton == 1 ? rReleased : mReleased;
+                    if (up) mode = Mode.None;
+                    ui.Cursor = 3;
+                }
+                break;
+        }
+    }
+
+    /// <summary>Double-click / Enter: fly into a folder, open a file.</summary>
+    void Activate(uint id)
+    {
+        if (ix == null) return;
+        selected = id; previewFor = NoId;
+        if (ix.IsDir(id)) FitTo(id, true);
+        else shell.Open(ix.PathOf(id));
+    }
+
+    void Reveal(uint id)
+    {
+        if (ix == null) return;
+        selected = id; previewFor = NoId;
+        FitTo(ix.IsDir(id) || id == 0 ? id : ix.Parent[id], true);
+    }
+
+    // ---------- drawing ----------
+
+    void DrawGrid()
+    {
+        // Dot grid that scales with the camera, Chop's node-editor feel. Step snaps to powers of 4.
+        double step = 40;
+        double px = step * z;
+        while (px < 18) { step *= 4; px = step * z; }
+        while (px > 72) { step /= 4; px = step * z; }
+        float a = (float)Math.Clamp((px - 18) / 30, 0, 1);
+        double x0 = Math.Floor(camX / step) * step, y0 = Math.Floor(camY / step) * step;
+        var col = Theme.GridMajor.A(0.5f + 0.5f * a);
+        int n = 0;
+        for (double wy = y0; Sy(wy) < H && n < 8000; wy += step)
+            for (double wx = x0; Sx(wx) < W && n < 8000; wx += step, n++)
+                P.Circle(Sx(wx), Sy(wy), 1.1f, col);
+    }
+
+    void DrawCanvas()
+    {
+        if (ix == null || map == null)
+        {
+            DrawEmpty();
+            return;
+        }
+        hoverDraw = NoId; cardsDrawn = 0;
+        DrawNode(0, World, 0);
+        if (mode == Mode.None) hover = ui.PointerOverUi || settingsOpen ? NoId : hoverDraw;
+    }
+
+    void DrawNode(uint id, Box b, int depth)
+    {
+        var s = ToScreen(b);
+        if (s.Right < 0 || s.Bottom < 0 || s.Left > W || s.Top > H) return;
+        if (s.Width < 1.2f || s.Height < 1.2f || cardsDrawn >= MaxCards) return;
+        cardsDrawn++;
+        var ix = this.ix!;
+        bool dir = ix.IsDir(id);
+        bool under = s.Contains(mx, my);
+        if (under) hoverDraw = id;
+
+        float m = Math.Min(s.Width, s.Height);
+        float rad = Math.Clamp(m * 0.05f, 0, 12);
+        bool isHover = id == hover, isSel = id == selected, isHit = searchHits.Contains(id);
+        bool dimmed = searchHits.Count > 0 && !isHit && !dir;
+
+        SKColor fill;
+        if (dir) fill = Theme.Mix(Theme.Card, new SKColor(36, 40, 50), Math.Min(1, depth * 0.12f));
+        else
+        {
+            var hue = State.ColorByType ? Theme.Hues[CategoryHue(ix.Name[id])] : new SKColor(90, 100, 120);
+            fill = Theme.Mix(new SKColor(30, 33, 41), hue, 0.42f);
+        }
+        if (dimmed) fill = fill.A(0.35f);
+        if (isHover) fill = Theme.Mix(fill, SKColors.White, 0.07f);
+
+        if (dir && depth <= 1 && m > 60) P.Glow(s, rad, 22, 6, new SKColor(0, 0, 0, 90));
+        P.Fill(s, rad, fill);
+        if (m > 6) P.Stroke(s, rad, isSel ? Theme.Accent : isHit ? Theme.Warn : new SKColor(255, 255, 255, (byte)(dir ? 22 : 14)), isSel || isHit ? 2 : 1);
+        if (isSel && m > 20) P.Glow(s, rad, 14, 0, Theme.Accent.A(0.35f));
+
+        if (dir)
+        {
+            var inner = Inner(b);
+            float hdr = Sy(inner.Y) - s.Top;
+            if (hdr >= 11 && s.Width > 40)
+            {
+                float fs = Math.Clamp(hdr * 0.5f, 9, 15);
+                float y = s.Top + hdr * 0.55f, x = s.Left + Math.Max(6, hdr * 0.35f);
+                string size = Theme.Bytes(ix.Size[id]);
+                float sw = P.Measure(size, fs * 0.9f);
+                float avail = s.Width - (x - s.Left) * 2 - sw - 8;
+                if (avail > 20)
+                {
+                    P.Text(P.Fit(id == 0 ? ix.RootPath : ix.Name[id], avail, fs, true), Math.Max(x, Math.Min(x, W)), y, fs, Theme.Text, true);
+                    P.Text(size, s.Right - (x - s.Left), y, fs * 0.9f, Theme.Dim, false, 1);
+                }
+            }
+            if (s.Width > 26 && s.Height > 26)
+            {
+                P.C.Save();
+                P.ClipCard(s, rad);
+                foreach (var (kid, kb) in map!.Layout(id, inner)) DrawNode(kid, kb, depth + 1);
+                P.C.Restore();
+            }
+        }
+        else if (s.Width > 54 && s.Height > 22)
+        {
+            float fs = Math.Clamp(Math.Min(s.Height * 0.28f, s.Width * 0.09f), 9, 14);
+            float x = s.Left + 8;
+            var name = P.Fit(ix.Name[id], s.Width - 16, fs, false);
+            if (s.Height > fs * 3.2f)
+            {
+                P.Text(name, x, s.Top + fs * 1.3f, fs, Theme.Text.A(dimmed ? 0.4f : 0.95f));
+                P.Text(Theme.Bytes(ix.Size[id]), x, s.Top + fs * 2.7f, fs * 0.85f, Theme.Dim.A(dimmed ? 0.4f : 1));
+            }
+            else P.Text(name, x, s.MidY, fs, Theme.Text.A(dimmed ? 0.4f : 0.95f));
+        }
+    }
+
+    static readonly string[] CategoryOrder = { "Images", "Video", "Audio", "Documents", "Archives", "Code", "Binaries", "3D", "Other" };
+    static int CategoryHue(string name)
+    {
+        int i = Array.IndexOf(CategoryOrder, TypeStats.CategoryOf(name));
+        return (i < 0 ? CategoryOrder.Length - 1 : i) % Theme.Hues.Length;
+    }
+
+    void DrawEmpty()
+    {
+        float cx = W / 2, cy = H / 2 - 20;
+        var r = new SKRect(cx - 220, cy - 90, cx + 220, cy + 90);
+        P.Glass(r, 20);
+        DrawLogo(cx, cy - 34, 40);
+        if (scanning)
+        {
+            P.Text("Indexing " + P.Fit(scanRoot ?? "", 300, 13), cx, cy + 22, 13, Theme.Text, true, 0);
+            P.Text($"{Interlocked.Read(ref scanItems):N0} items", cx, cy + 46, 12, Theme.Dim, false, 0);
+            float t = time * 2.2f % 1;
+            P.Fill(new SKRect(cx - 120, cy + 66, cx + 120, cy + 70), 2, Theme.Ctl);
+            P.Fill(new SKRect(cx - 120 + 200 * t, cy + 66, cx - 80 + 200 * t, cy + 70), 2, Theme.Accent);
+            Anim.Busy = true;
+        }
+        else if (scanError != null)
+        {
+            P.Text("Could not index this folder", cx, cy + 22, 13, Theme.Warn, true, 0);
+            P.Text(P.Fit(scanError, 400, 12), cx, cy + 46, 12, Theme.Dim, false, 0);
+        }
+        else
+        {
+            P.Text("Open a folder or drive to map it", cx, cy + 22, 13, Theme.Text, true, 0);
+            P.Text("Ctrl+O", cx, cy + 46, 12, Theme.Dim, false, 0);
+        }
+    }
+
+    /// <summary>The Explo mark: nested rounded squares (folders inside folders) on an accent tile.</summary>
+    void DrawLogo(float cx, float cy, float size)
+    {
+        var r = new SKRect(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
+        float rad = size * 0.26f;
+        P.Glow(r, rad, size * 0.4f, size * 0.08f, Theme.Accent.A(0.45f));
+        using (var sh = SKShader.CreateLinearGradient(new SKPoint(r.Left, r.Top), new SKPoint(r.Right, r.Bottom),
+                   new[] { new SKColor(255, 110, 160), new SKColor(150, 90, 255) }, SKShaderTileMode.Clamp))
+        using (var paint = new SKPaint { IsAntialias = true, Shader = sh })
+            P.C.DrawRoundRect(r, rad, rad, paint);
+        var a = r; a.Inflate(-size * 0.2f, -size * 0.2f);
+        P.Stroke(a, size * 0.1f, SKColors.White.A(0.95f), Math.Max(1.2f, size * 0.06f));
+        var b = new SKRect(a.Left + a.Width * 0.38f, a.Top + a.Height * 0.38f, a.Right - a.Width * 0.12f, a.Bottom - a.Height * 0.12f);
+        P.Fill(b, size * 0.05f, SKColors.White.A(0.95f));
+    }
+}

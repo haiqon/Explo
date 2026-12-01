@@ -1,0 +1,33 @@
+<Project>
+  <!-- Shared by every Explo project. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <Product>Explo</Product>
+    <Company>Explo contributors</Company>
+    <Copyright>Copyright (c) 2026 Explo contributors. Portions (c) whostea, So2K, UltraExplorer contributors.</Copyright>
+    <Description>Next-generation spatial file explorer and storage intelligence platform.</Description>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix>alpha</VersionSuffix>
+
+    <!-- Build number and commit: passed by CI (EXPLO_BUILD, EXPLO_COMMIT), "dev" / "unknown" locally. -->
+    <ExploBuild Condition="'$(EXPLO_BUILD)' != ''">$(EXPLO_BUILD)</ExploBuild>
+    <ExploBuild Condition="'$(ExploBuild)' == ''">dev</ExploBuild>
+    <ExploCommit Condition="'$(EXPLO_COMMIT)' != ''">$(EXPLO_COMMIT)</ExploCommit>
+    <ExploCommit Condition="'$(ExploCommit)' == ''">unknown</ExploCommit>
+    <SourceRevisionId>$(ExploCommit)</SourceRevisionId>
+
+    <AvaloniaVersion>11.3.23</AvaloniaVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ExploBuild" Value="$(ExploBuild)" />
+    <AssemblyMetadata Include="ExploCommit" Value="$(ExploCommit)" />
+  </ItemGroup>
+</Project>
