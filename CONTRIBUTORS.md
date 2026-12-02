@@ -7,8 +7,16 @@ checked. Commit counts are as GitHub reported them on that date.
 
 ## Explo contributors
 
-None recorded yet. Add yourself here with your first merged contribution:
-GitHub username, profile link and area of work.
+| GitHub | Profile | Area |
+|---|---|---|
+| whostea | https://github.com/whostea | Author of Chop, whose UI architecture, rendering, springs, glass and setup code are ported into Explo |
+| So2K | https://github.com/So2K | Author of WarpTree and UltraExplorer, whose storage engine, scanners, nested canvas and file operations are ported into Explo |
+
+They are credited as co-authors of Explo's commits because their code is part of Explo. They did not write
+those commits, are not members of the Explo team, and have not endorsed Explo. File-by-file origins:
+[CREDITS.md](CREDITS.md).
+
+Add yourself here with your first merged contribution: GitHub username, profile link and area of work.
 
 ## Original Chop contributors
 
