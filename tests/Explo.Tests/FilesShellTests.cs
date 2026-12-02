@@ -2,6 +2,7 @@
 // Files with the real Windows shell, without touching the mouse or keyboard of the desktop: the clipboard against
 // Explorer's own Copy / Cut / Paste verbs, the real Recycle Bin (delete and restore one temporary file) and
 // shortcuts to folders. Every file lives in a temporary folder.
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Explo.Core;
 using Explo.FileSystem;
@@ -148,5 +149,28 @@ public sealed class FilesShellTests : IDisposable
         rig.Pump(() => rig.Stage.FilesSelection.Count == 1, "selected");
         rig.Key(Keys.Enter);
         rig.Pump(() => rig.Stage.FilesLocation == Dst, "followed the shortcut");
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string? cls, string title);
+    [DllImport("user32.dll")] static extern IntPtr PostMessageW(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
+
+    [Fact]
+    public void Properties_open_without_blocking_the_caller_and_close()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var file = Path.Combine(Src, "props-" + Guid.NewGuid().ToString("N")[..6] + ".txt");
+        File.WriteAllText(file, "p");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        new WindowsShellService().ShowProperties(file, IntPtr.Zero);
+        Assert.True(sw.ElapsedMilliseconds < 500, $"the call took {sw.ElapsedMilliseconds} ms");
+        // The sheet appears on Explo's dialog thread (its title is "<name> Properties" in English Windows).
+        IntPtr sheet = IntPtr.Zero;
+        for (int i = 0; i < 100 && sheet == IntPtr.Zero; i++) { Thread.Sleep(50); sheet = FindWindowW(null, Path.GetFileName(file) + " Properties"); }
+        // In another display language the title differs; the call still returned at once.
+        if (sheet == IntPtr.Zero && System.Globalization.CultureInfo.InstalledUICulture.TwoLetterISOLanguageName != "en") return;
+        Assert.NotEqual(IntPtr.Zero, sheet);
+        PostMessageW(sheet, 0x0010 /* WM_CLOSE */, IntPtr.Zero, IntPtr.Zero);
+        for (int i = 0; i < 60 && FindWindowW(null, Path.GetFileName(file) + " Properties") != IntPtr.Zero; i++) Thread.Sleep(50);
+        Assert.Equal(IntPtr.Zero, FindWindowW(null, Path.GetFileName(file) + " Properties"));
     }
 }

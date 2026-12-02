@@ -50,15 +50,17 @@ public sealed class WindowsShellService : IShellService
 
     public bool CanOpenWith => true;
 
-    public void OpenWith(string path, IntPtr owner)
+    public void OpenWith(string path, IntPtr owner) => DialogThread.Run(() =>
     {
         var info = new OpenAsInfo { cszFile = path, cszClass = null, oaifInFlags = OaifAllowRegistration | OaifExec };
         SHOpenWithDialog(owner, ref info);
-    }
+    });
 
     public bool CanShowProperties => true;
 
-    public void ShowProperties(string path, IntPtr owner) => SHObjectProperties(owner, ShopFilePath, path, null);
+    // The Properties sheet and Open With run on a thread of their own: the property sheet's handlers (any installed
+    // program's) call back into the thread that asked, and on the window's UI thread that froze Explo (found in QA).
+    public void ShowProperties(string path, IntPtr owner) => DialogThread.Run(() => SHObjectProperties(owner, ShopFilePath, path, null));
 
     public bool CanShowContextMenu => true;
 
@@ -115,4 +117,73 @@ public sealed class WindowsShellService : IShellService
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool SHObjectProperties(IntPtr hwnd, int type, string obj, string? page);
+}
+
+/// <summary>
+/// One STA thread with a message loop for the shell's dialogs (Properties, Open With). It lives as long as Explo, so
+/// a modeless sheet created on it keeps working after the call returns, and the window's own thread never waits on it.
+/// </summary>
+[SupportedOSPlatform("windows")]
+static class DialogThread
+{
+    static readonly object Gate = new();
+    static readonly Queue<Action> Work = new();
+    static readonly AutoResetEvent Wake = new(false);
+    static Thread? thread;
+
+    public static void Run(Action a)
+    {
+        lock (Gate)
+        {
+            Work.Enqueue(a);
+            if (thread == null)
+            {
+                thread = new Thread(Loop) { IsBackground = true, Name = "Explo shell dialogs" };
+                thread.SetApartmentState(ApartmentState.STA);
+                thread.Start();
+            }
+        }
+        Wake.Set();
+    }
+
+    static void Loop()
+    {
+        var handles = new[] { Wake.SafeWaitHandle.DangerousGetHandle() };
+        while (true)
+        {
+            MsgWaitForMultipleObjectsEx(1, handles, 0xFFFFFFFF, 0x04FF /* QS_ALLINPUT */, 0x4 /* MWMO_INPUTAVAILABLE */);
+            while (true)
+            {
+                Action? next;
+                lock (Gate) next = Work.Count > 0 ? Work.Dequeue() : null;
+                if (next == null) break;
+                try { next(); } catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException) { }
+            }
+            while (PeekMessageW(out var msg, IntPtr.Zero, 0, 0, 1 /* PM_REMOVE */))
+            {
+                if (IsDialogMessageAny(ref msg)) continue;
+                TranslateMessage(ref msg);
+                DispatchMessageW(ref msg);
+            }
+        }
+    }
+
+    /// <summary>Tab, Enter and Escape in the property sheet (a modeless dialog needs IsDialogMessage).</summary>
+    static bool IsDialogMessageAny(ref Msg msg)
+    {
+        var root = GetAncestor(msg.hwnd, 2 /* GA_ROOT */);
+        return root != IntPtr.Zero && PropSheet_GetCurrentPageHwnd(root) != IntPtr.Zero && IsDialogMessageW(root, ref msg);
+    }
+
+    static IntPtr PropSheet_GetCurrentPageHwnd(IntPtr sheet) => SendMessageW(sheet, 0x0476 /* PSM_GETCURRENTPAGEHWND */, IntPtr.Zero, IntPtr.Zero);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Msg { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+    [DllImport("user32.dll")] static extern uint MsgWaitForMultipleObjectsEx(uint count, IntPtr[] handles, uint ms, uint wake, uint flags);
+    [DllImport("user32.dll")] static extern bool PeekMessageW(out Msg msg, IntPtr hwnd, uint min, uint max, uint remove);
+    [DllImport("user32.dll")] static extern bool TranslateMessage(ref Msg msg);
+    [DllImport("user32.dll")] static extern IntPtr DispatchMessageW(ref Msg msg);
+    [DllImport("user32.dll")] static extern bool IsDialogMessageW(IntPtr dlg, ref Msg msg);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
 }
