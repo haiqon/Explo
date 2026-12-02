@@ -2,6 +2,7 @@
 // Written for Explo from the Windows documentation (FSCTL_READ_UNPRIVILEGED_USN_JOURNAL, USN_RECORD_V2,
 //   OpenFileById); no upstream code.
 
+using Explo.Core;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Explo.FileSystem;
@@ -35,7 +36,7 @@ public sealed class UsnChangeWatcher : IChangeWatcher
     long next;
 
     public string Root { get; }
-    public string Method => "USN journal";
+    public string Method => L.T("USN journal");
     /// <summary>How long to wait between reads when nothing changed.</summary>
     public TimeSpan Poll = TimeSpan.FromMilliseconds(250);
     public event Action<IReadOnlyList<FsChange>>? Changes;

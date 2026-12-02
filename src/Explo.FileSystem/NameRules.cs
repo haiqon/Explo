@@ -3,6 +3,8 @@
 //   src/UltraExplorer/Services/NativeShellService.cs (Rename, CreateFolder, CreateNoteFile, GetDuplicatePath,
 //   WithoutNested, ThrowIfAnyRoot, ThrowIfAnyNameEndDropped). Copyright (c) 2026 UltraExplorer contributors, MIT License.
 
+using Explo.Core;
+
 namespace Explo.FileSystem;
 
 /// <summary>Validation and naming shared by every file operation.</summary>
@@ -20,15 +22,15 @@ public static class NameRules
     /// <summary>Null when the name is valid for a new item, else why not.</summary>
     public static string? Validate(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return "The name is empty.";
-        if (name is "." or "..") return "That name is reserved.";
-        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "The name contains characters that are not allowed.";
+        if (string.IsNullOrWhiteSpace(name)) return L.T("The name is empty.");
+        if (name is "." or "..") return L.T("That name is reserved.");
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return L.T("The name contains characters that are not allowed.");
         if (OperatingSystem.IsWindows())
         {
-            if (name.EndsWith('.') || name.EndsWith(' ')) return "Windows does not allow a name ending in a dot or a space.";
-            if (Reserved.Contains(Path.GetFileNameWithoutExtension(name))) return "That name is reserved by Windows.";
+            if (name.EndsWith('.') || name.EndsWith(' ')) return L.T("Windows does not allow a name ending in a dot or a space.");
+            if (Reserved.Contains(Path.GetFileNameWithoutExtension(name))) return L.T("That name is reserved by Windows.");
         }
-        if (name.Length > 255) return "The name is too long.";
+        if (name.Length > 255) return L.T("The name is too long.");
         return null;
     }
 
@@ -83,7 +85,7 @@ public static class NameRules
     /// <summary>Explorer's naming for a copy beside the original: "report - Copy.docx", "report - Copy (2).docx".</summary>
     public static string DuplicatePath(string path)
     {
-        var folder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path)) ?? throw new IOException("The parent folder is unavailable.");
+        var folder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path)) ?? throw new IOException(L.T("The parent folder is unavailable."));
         bool dir = Directory.Exists(path);
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         string stem = dir ? name : Path.GetFileNameWithoutExtension(name), ext = dir ? "" : Path.GetExtension(name);

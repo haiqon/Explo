@@ -48,84 +48,84 @@ public sealed partial class Stage
         var m = new MenuState { X = x, Y = y, Target = target, Background = target == 0 && sel.Count == 1 };
         var items = SelectedItems();
         bool one = items.Length == 1, dir = one && ix.IsDir(items[0]), any = items.Length > 0;
-        var L = m.Items;
+        var list = m.Items;
         void Add(string label, string shortcut, Action run, bool enabled = true, bool danger = false) =>
-            L.Add(new MenuItem { Label = label, Shortcut = shortcut, Run = run, Enabled = enabled, Danger = danger });
+            list.Add(new MenuItem { Label = label, Shortcut = shortcut, Run = run, Enabled = enabled, Danger = danger });
 
         if (m.Background)
         {
             if (!InArchive)
             {
-                Add("New folder", "Ctrl+Shift+N", () => NewItem(folder: true));
-                Add("New text file", "", () => NewItem(folder: false));
-                Add("Paste", "Ctrl+V", Paste, CanPaste);
-                L.Add(MenuItem.Line);
+                Add(L.T("New folder"), "Ctrl+Shift+N", () => NewItem(folder: true));
+                Add(L.T("New text file"), "", () => NewItem(folder: false));
+                Add(L.T("Paste"), "Ctrl+V", Paste, CanPaste);
+                list.Add(MenuItem.Line);
             }
-            if (!InArchive) Add("Open in file manager", "", () => shell.Open(ix.RootPath));
+            if (!InArchive) Add(L.T("Open in file manager"), "", () => shell.Open(ix.RootPath));
             AddArchiveItems((l, s, r, e) => Add(l, s, r, e), items, background: true);
-            L.Add(MenuItem.Line);
-            Add("Copy path", "Ctrl+Shift+C", CopyPaths);
-            if (!InArchive) { Add("Find duplicates…", "", () => FindDuplicates(0)); Add("Clean up…", "", () => OpenCleanup(0)); Add("Disk timeline…", "", OpenTimeline); }
-            Add("Spaces…", "Ctrl+B", OpenSpaces);
-            if (!InArchive && cur.repos.Count > 0) Add("Repositories…", "", OpenRepos);
-            Add("Automation…", "", () => OpenAutomation());
-            if (!InArchive) { var rp = ix.RootPath; Add("Open terminal here", "", () => OpenTerminalIn(rp)); if (Explo.Shell.DevTools.VsCode != null) Add("Open in VS Code", "", () => OpenInCode(rp)); }
-            Add("Rescan", "F5", () => { if (scanRoot != null) Scan(scanRoot); });
-            Add("Properties", "Alt+Enter", ShowProperties);
+            list.Add(MenuItem.Line);
+            Add(L.T("Copy path"), "Ctrl+Shift+C", CopyPaths);
+            if (!InArchive) { Add(L.T("Find duplicates…"), "", () => FindDuplicates(0)); Add(L.T("Clean up…"), "", () => OpenCleanup(0)); Add(L.T("Disk timeline…"), "", OpenTimeline); }
+            Add(L.T("Spaces…"), "Ctrl+B", OpenSpaces);
+            if (!InArchive && cur.repos.Count > 0) Add(L.T("Repositories…"), "", OpenRepos);
+            Add(L.T("Automation…"), "", () => OpenAutomation());
+            if (!InArchive) { var rp = ix.RootPath; Add(L.T("Open terminal here"), "", () => OpenTerminalIn(rp)); if (Explo.Shell.DevTools.VsCode != null) Add(L.T("Open in VS Code"), "", () => OpenInCode(rp)); }
+            Add(L.T("Rescan"), "F5", () => { if (scanRoot != null) Scan(scanRoot); });
+            Add(L.T("Properties"), "Alt+Enter", ShowProperties);
         }
         else
         {
-            Add(dir ? "Open (fly in)" : "Open", "Enter", OpenSelection);
-            Add("Quick Look", "Space", ToggleQuickLook, one);
+            Add(dir ? L.T("Open (fly in)") : L.T("Open"), "Enter", OpenSelection);
+            Add(L.T("Quick Look"), "Space", ToggleQuickLook, one);
             if (dir && !InArchive)
             {
                 var folder = ix.PathOf(items[0]);
-                Add("Open in new tab", "", () => NewTab(folder));
-                if (IsSplit) Add("Open on the other side", "", () => OpenOnOtherSide(folder));
+                Add(L.T("Open in new tab"), "", () => NewTab(folder));
+                if (IsSplit) Add(L.T("Open on the other side"), "", () => OpenOnOtherSide(folder));
             }
-            if (dir) { var fid = items[0]; Add("Search in this folder", "", () => SearchIn(fid)); if (!InArchive) { Add("Find duplicates in this folder", "", () => FindDuplicates(fid)); Add("Clean up this folder…", "", () => OpenCleanup(fid)); } }
-            if (one && !dir && shell.CanOpenWith) Add("Open with…", "", OpenWith);
-            if (!InArchive) { var mid = items.Length == 1 ? items[0] : selected; Add(MarkFor(mid) != null ? "Edit mark…" : "Mark…", "", () => AskMark(mid), one); }
-            if (dir && !InArchive) { var pid = items[0]; Add("Pin to places", "", () => PinPlace(pid)); var af = ix.PathOf(items[0]); Add("New rule for this folder…", "", () => OpenAutomation(af)); }
-            if (one && FolderOf(items[0]) is { } tf) { Add("Open terminal here", "", () => OpenTerminalIn(tf)); if (Explo.Shell.DevTools.VsCode != null) { var cp = ix.PathOf(items[0]); Add("Open in VS Code", "", () => OpenInCode(cp)); } }
-            Add(InArchive ? "Show archive in folder" : "Show in folder", "", () => shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(selected)), one);
-            L.Add(MenuItem.Line);
-            int before = L.Count;
+            if (dir) { var fid = items[0]; Add(L.T("Search in this folder"), "", () => SearchIn(fid)); if (!InArchive) { Add(L.T("Find duplicates in this folder"), "", () => FindDuplicates(fid)); Add(L.T("Clean up this folder…"), "", () => OpenCleanup(fid)); } }
+            if (one && !dir && shell.CanOpenWith) Add(L.T("Open with…"), "", OpenWith);
+            if (!InArchive) { var mid = items.Length == 1 ? items[0] : selected; Add(MarkFor(mid) != null ? L.T("Edit mark…") : L.T("Mark…"), "", () => AskMark(mid), one); }
+            if (dir && !InArchive) { var pid = items[0]; Add(L.T("Pin to places"), "", () => PinPlace(pid)); var af = ix.PathOf(items[0]); Add(L.T("New rule for this folder…"), "", () => OpenAutomation(af)); }
+            if (one && FolderOf(items[0]) is { } tf) { Add(L.T("Open terminal here"), "", () => OpenTerminalIn(tf)); if (Explo.Shell.DevTools.VsCode != null) { var cp = ix.PathOf(items[0]); Add(L.T("Open in VS Code"), "", () => OpenInCode(cp)); } }
+            Add(InArchive ? L.T("Show archive in folder") : L.T("Show in folder"), "", () => shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(selected)), one);
+            list.Add(MenuItem.Line);
+            int before = list.Count;
             AddArchiveItems((l, s, r, e) => Add(l, s, r, e), items, background: false);
-            if (L.Count > before) L.Add(MenuItem.Line);
+            if (list.Count > before) list.Add(MenuItem.Line);
             if (InArchive)
             {
                 // Read-only: copying out is the one change-free action.
-                Add("Copy", "Ctrl+C", () => ToClipboard(cut: false), any);
+                Add(L.T("Copy"), "Ctrl+C", () => ToClipboard(cut: false), any);
             }
             else
             {
-                Add("Cut", "Ctrl+X", () => ToClipboard(cut: true), any);
-                Add("Copy", "Ctrl+C", () => ToClipboard(cut: false), any);
-                Add(dir ? "Paste into folder" : "Paste", "Ctrl+V", Paste, CanPaste);
-                Add("Duplicate", "Ctrl+D", Duplicate, any);
-                Add("Rename", "F2", BeginRename, one);
+                Add(L.T("Cut"), "Ctrl+X", () => ToClipboard(cut: true), any);
+                Add(L.T("Copy"), "Ctrl+C", () => ToClipboard(cut: false), any);
+                Add(dir ? L.T("Paste into folder") : L.T("Paste"), "Ctrl+V", Paste, CanPaste);
+                Add(L.T("Duplicate"), "Ctrl+D", Duplicate, any);
+                Add(L.T("Rename"), "F2", BeginRename, one);
                 if (dir)
                 {
-                    L.Add(MenuItem.Line);
-                    Add("New folder inside", "Ctrl+Shift+N", () => NewItem(folder: true));
-                    Add("New text file inside", "", () => NewItem(folder: false));
+                    list.Add(MenuItem.Line);
+                    Add(L.T("New folder inside"), "Ctrl+Shift+N", () => NewItem(folder: true));
+                    Add(L.T("New text file inside"), "", () => NewItem(folder: false));
                 }
-                L.Add(MenuItem.Line);
-                if (Ops.Trash != null) Add($"Move to {Ops.Trash.DisplayName}", "Del", TrashSelection, any);
-                Add("Delete permanently…", "Shift+Del", () => AskDeletePermanently(), any, danger: true);
+                list.Add(MenuItem.Line);
+                if (Ops.Trash != null) Add(L.F("Move to {0}", Ops.Trash.DisplayName), "Del", TrashSelection, any);
+                Add(L.T("Delete permanently…"), "Shift+Del", () => AskDeletePermanently(), any, danger: true);
             }
-            L.Add(MenuItem.Line);
-            Add(items.Length > 1 ? "Copy paths" : "Copy path", "Ctrl+Shift+C", CopyPaths, any);
-            Add("Properties", "Alt+Enter", ShowProperties);
+            list.Add(MenuItem.Line);
+            Add(items.Length > 1 ? L.T("Copy paths") : L.T("Copy path"), "Ctrl+Shift+C", CopyPaths, any);
+            Add(L.T("Properties"), "Alt+Enter", ShowProperties);
         }
         if (shell.CanShowContextMenu && !InArchive)
         {
-            L.Add(MenuItem.Line);
+            list.Add(MenuItem.Line);
             bool bg = m.Background;
             var paths = bg ? new[] { ix.RootPath } : SelectedPaths();
             float mx0 = x, my0 = y;
-            Add("More options (Windows)…", "", () => Host?.ShowSystemMenu(paths, bg, mx0, my0, shift, verb => Later(() =>
+            Add(L.T("More options (Windows)…"), "", () => Host?.ShowSystemMenu(paths, bg, mx0, my0, shift, verb => Later(() =>
             {
                 if (verb == "delete") TrashSelection();
                 else if (verb == "rename") BeginRename();

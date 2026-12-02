@@ -8,6 +8,8 @@ public static class AppInfo
 {
     public const string Name = "Explo";
     public const string Tagline = "Next-generation spatial file explorer and storage intelligence platform.";
+    /// <summary>The tagline in the interface language.</summary>
+    public static string TaglineText => L.T("Next-generation spatial file explorer and storage intelligence platform.");
 
     /// <summary>Explo's own repository. Null until it is published.</summary>
     public static readonly string? RepositoryUrl = null;

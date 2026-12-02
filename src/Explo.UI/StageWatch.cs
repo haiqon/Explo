@@ -109,7 +109,7 @@ public sealed partial class Stage
         if (batch.Any(c => c.Kind == ChangeKind.Rescan && NameRules.PathsEqual(Path.TrimEndingDirectorySeparator(c.Path), Path.TrimEndingDirectorySeparator(index.RootPath))))
         {
             // The watcher lost track of the whole tree: read it again (the selection is kept by path).
-            Toast("Many changes at once: reading the folder again");
+            Toast(L.T("Many changes at once: reading the folder again"));
             if (scanRoot != null) Scan(scanRoot);
             return;
         }
@@ -239,10 +239,10 @@ public sealed partial class Stage
 
     string WatchStatus()
     {
-        if (InArchive) return "read-only";
-        if (!State.WatchChanges) return "not watching";
-        if (watcher == null) return watchError != null ? "not watching: " + watchError : "not watching";
-        return time - lastChangeAt < 1.5f ? "updating" : "live · " + watcher.Method;
+        if (InArchive) return L.T("read-only");
+        if (!State.WatchChanges) return L.T("not watching");
+        if (watcher == null) return watchError != null ? L.F("not watching: {0}", watchError) : L.T("not watching");
+        return time - lastChangeAt < 1.5f ? L.T("updating") : L.F("live · {0}", watcher.Method);
     }
 
     /// <summary>Stops watching and the operation worker; the window calls this when it closes.</summary>

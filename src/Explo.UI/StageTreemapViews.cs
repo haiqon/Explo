@@ -232,7 +232,7 @@ public sealed partial class Stage
             {
                 if (ui.Active == "cl-up" && ui.Released && hot) { Select(focus); ViewFocus(id, true); }
                 P.Text("..", row.Left + 12, row.MidY, 13, Theme.Dim, true);
-                P.Text("Up one level", row.Left + 34, row.MidY, 12, Theme.Dim);
+                P.Text(L.T("Up one level"), row.Left + 34, row.MidY, 12, Theme.Dim);
                 continue;
             }
             drawn.Add((id, row));

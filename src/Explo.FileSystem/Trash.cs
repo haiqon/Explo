@@ -1,4 +1,5 @@
 // Explo, MIT License. See LICENSE.
+using Explo.Core;
 using System.Globalization;
 
 namespace Explo.FileSystem;
@@ -25,7 +26,7 @@ public interface ITrash
 public sealed class FreedesktopTrash : ITrash
 {
     readonly string root;
-    public string DisplayName => "Trash";
+    public string DisplayName => L.T("Trash");
 
     public FreedesktopTrash(string? trashDir = null)
     {
@@ -41,7 +42,7 @@ public sealed class FreedesktopTrash : ITrash
 
     public TrashToken MoveToTrash(string path)
     {
-        if (!CanTrash(path)) throw new IOException("This item cannot be moved to the trash.");
+        if (!CanTrash(path)) throw new IOException(L.T("This item cannot be moved to the trash."));
         Directory.CreateDirectory(FilesDir); Directory.CreateDirectory(InfoDir);
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         // Reserve a unique name by creating its .trashinfo first (CreateNew), as the spec asks.

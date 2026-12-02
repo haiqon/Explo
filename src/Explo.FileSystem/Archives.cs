@@ -7,6 +7,7 @@
 // an installed 7z executable and reads its output; zip and tar are read with .NET's own libraries.
 
 using System.Diagnostics;
+using Explo.Core;
 using System.Formats.Tar;
 using System.Globalization;
 using System.IO.Compression;
@@ -132,13 +133,13 @@ public static class Archives
     public static string SafeOutput(string root, string entry)
     {
         var parts = entry.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0) throw new InvalidDataException("An entry has no name.");
+        if (parts.Length == 0) throw new InvalidDataException(L.T("An entry has no name."));
         foreach (var p in parts)
             if (p is "." or ".." || p.Contains(':') || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 && OperatingSystem.IsWindows())
-                throw new InvalidDataException($"Refusing an unsafe entry name: \"{entry}\"");
+                throw new InvalidDataException(L.F("Refusing an unsafe entry name: \"{0}\"", entry));
         var full = Path.GetFullPath(Path.Combine(root, Path.Combine(parts)));
         var rootFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(rootFull, NameRules.PathComparison)) throw new InvalidDataException($"Refusing an entry outside the destination: \"{entry}\"");
+        if (!full.StartsWith(rootFull, NameRules.PathComparison)) throw new InvalidDataException(L.F("Refusing an entry outside the destination: \"{0}\"", entry));
         return full;
     }
 
@@ -154,7 +155,7 @@ public static class Archives
                 if ((a & FileAttributes.ReparsePoint) != 0)
                 {
                     FileSystemInfo e = (a & FileAttributes.Directory) != 0 ? new DirectoryInfo(cur) : new FileInfo(cur);
-                    if (e.LinkTarget is not null) throw new IOException($"Cannot extract through a symbolic link or junction: {cur}");
+                    if (e.LinkTarget is not null) throw new IOException(L.F("Cannot extract through a symbolic link or junction: {0}", cur));
                 }
             }
             catch (FileNotFoundException) { }
@@ -167,7 +168,7 @@ public static class Archives
 /// <summary>Zip (and its relatives), tar, and tar or single files compressed with gzip, read by .NET itself.</summary>
 public sealed class ManagedArchiveReader : IArchiveReader
 {
-    public string Name => "built in";
+    public string Name => L.T("built in");
 
     enum Kind { None, Zip, Tar, TarGz, Gz }
 
@@ -413,7 +414,7 @@ public sealed class SevenZipTool : IArchiveReader
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
-        using var p = Process.Start(psi) ?? throw new IOException("7-Zip did not start.");
+        using var p = Process.Start(psi) ?? throw new IOException(L.T("7-Zip did not start."));
         p.StandardInput.Close();   // never wait on a console prompt
         var err = new StringBuilder();
         p.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (err) err.AppendLine(e.Data); };
@@ -434,17 +435,18 @@ public sealed class SevenZipTool : IArchiveReader
     // -p with a value that is not the password: an encrypted archive then fails instead of asking on the console.
     const string NoPassword = "-p\u0001explo";
 
-    static IOException Failure(string what, int code, string error)
+    /// <summary>Why 7-Zip failed: its first message line, for the caller's sentence.</summary>
+    static string Reason(int code, string error)
     {
-        var msg = error.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("7-Zip", StringComparison.Ordinal)) ?? $"exit code {code}";
-        if (msg.Contains("password", StringComparison.OrdinalIgnoreCase)) msg = "the archive is password-protected, which Explo does not open yet";
-        return new IOException($"7-Zip could not {what}: {msg}");
+        var msg = error.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("7-Zip", StringComparison.Ordinal)) ?? L.F("exit code {0}", code);
+        if (msg.Contains("password", StringComparison.OrdinalIgnoreCase)) msg = L.T("the archive is password-protected, which Explo does not open yet");
+        return msg;
     }
 
     public IReadOnlyList<ArchiveItem> List(string archive, CancellationToken ct)
     {
         var (code, output, error) = Run(new[] { "l", "-slt", "-sccUTF-8", NoPassword, "--", archive }, ct);
-        if (code > 1) throw Failure("list the archive", code, error);
+        if (code > 1) throw new IOException(L.F("7-Zip could not list the archive: {0}", Reason(code, error)));
         var l = new List<ArchiveItem>();
         // After the "----------" line, each item is a block of "Key = Value" lines separated by blank lines.
         int start = output.IndexOf("\n----------", StringComparison.Ordinal);
@@ -491,14 +493,14 @@ public sealed class SevenZipTool : IArchiveReader
             int pct = t.IndexOf('%');
             if (pct > 0 && int.TryParse(t[..pct].Trim(), out var v)) progress(total * v / 100);
         });
-        if (code > 1) throw Failure("extract", code, error);
+        if (code > 1) throw new IOException(L.F("7-Zip could not extract: {0}", Reason(code, error)));
         progress(total);
     }
 
     public void Test(string archive, Action<long> progress, CancellationToken ct)
     {
         var (code, _, error) = Run(new[] { "t", "-bso0", "-bsp0", NoPassword, "--", archive }, ct);
-        if (code != 0) throw Failure("verify the archive", code, error);
+        if (code != 0) throw new IOException(L.F("7-Zip could not verify the archive: {0}", Reason(code, error)));
     }
 }
 
@@ -540,8 +542,8 @@ public static class ArchiveCache
     public static string? Local(string path, CancellationToken ct = default, long maxBytes = long.MaxValue)
     {
         if (Split(path) is not { } s) return path;
-        var archive = Local(s.Archive, ct, long.MaxValue) ?? throw new FileNotFoundException("The archive is no longer there.", s.Archive);
-        var reader = Archives.ReaderFor(archive) ?? throw new IOException($"Explo cannot read \"{Path.GetFileName(archive)}\".");
+        var archive = Local(s.Archive, ct, long.MaxValue) ?? throw new FileNotFoundException(L.T("The archive is no longer there."), s.Archive);
+        var reader = Archives.ReaderFor(archive) ?? throw new IOException(L.F("Explo cannot read \"{0}\".", Path.GetFileName(archive)));
         var fi = new FileInfo(archive);
         var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{fi.FullName.ToLowerInvariant()}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}")))[..20];
@@ -564,7 +566,7 @@ public static class ArchiveCache
             {
                 reader.Extract(archive, new[] { s.Inner }, staging, _ => { }, ct);
                 var got = Archives.SafeOutput(staging, s.Inner);
-                if (!File.Exists(got) && !Directory.Exists(got)) throw new FileNotFoundException("The archive has no such entry.", s.Inner);
+                if (!File.Exists(got) && !Directory.Exists(got)) throw new FileNotFoundException(L.T("The archive has no such entry."), s.Inner);
                 if (Archives.OriginMark is { } mark && File.Exists(got)) mark.Propagate(archive, got);
                 Directory.CreateDirectory(Path.GetDirectoryName(output)!);
                 if (Directory.Exists(got)) Directory.Move(got, output); else File.Move(got, output);

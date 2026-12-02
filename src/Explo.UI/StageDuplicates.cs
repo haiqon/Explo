@@ -38,7 +38,7 @@ public sealed partial class Stage
     void FindDuplicates(uint folder)
     {
         if (ix == null) return;
-        if (InArchive) { Toast("Duplicates are found on disk: extract the archive first."); return; }
+        if (InArchive) { Toast(L.T("Duplicates are found on disk: extract the archive first.")); return; }
         if (!ix.IsDir(folder)) folder = ix.Parent[folder];
         var d = dupes = new DupesState { Pane = cur, Scope = folder, ScopePath = ix.PathOf(folder), MinSizeStep = dupes?.MinSizeStep ?? 1 };
         RunDuplicates(d);
@@ -108,13 +108,13 @@ public sealed partial class Stage
         foreach (var g in r.Groups)
             if (g.Files.All(f => d.Marked.Contains(f.Path)))
             {
-                Toast($"Every copy of \"{Path.GetFileName(g.Files[0].Path)}\" is marked: leave at least one.");
+                Toast(L.F("Every copy of \"{0}\" is marked: leave at least one.", Path.GetFileName(g.Files[0].Path)));
                 return;
             }
         var marked = r.Groups.SelectMany(g => g.Files).Where(f => d.Marked.Contains(f.Path)).ToList();
         var changed = marked.Where(f => !DuplicateFinder.Unchanged(f)).ToList();
         var go = marked.Except(changed).Select(f => f.Path).ToArray();
-        if (changed.Count > 0) Toast($"{Items(changed.Count)} changed since they were compared and were left alone.");
+        if (changed.Count > 0) Toast(L.P(changed.Count, "{0:N0} item changed since it was compared and was left alone.|{0:N0} items changed since they were compared and were left alone."));
         if (go.Length == 0) return;
         long freed = marked.Except(changed).Sum(f => f.Size);
         void Done()
@@ -131,12 +131,12 @@ public sealed partial class Stage
         if (Ops.Trash != null && go.All(Ops.Trash.CanTrash))
         {
             Ops.Enqueue(OpKind.Trash, go);
-            Toast($"Moving {Items(go.Length)} ({Theme.Bytes((ulong)freed)}) to the {Ops.Trash.DisplayName}");
+            Toast(L.P(go.Length, "Moving {0:N0} item ({1}) to the {2}|Moving {0:N0} items ({1}) to the {2}", Theme.Bytes((ulong)freed), Ops.Trash.DisplayName));
             Done();
         }
         else
-            Confirm("Delete duplicates permanently?", $"{Items(go.Length)} ({Theme.Bytes((ulong)freed)}) can't go to the {Bin} and will be deleted permanently. This cannot be undone.",
-                    "Delete", danger: true, () => { Ops.Enqueue(OpKind.Delete, go); Done(); });
+            Confirm(L.T("Delete duplicates permanently?"), L.P(go.Length, "{0:N0} item ({1}) can't go to the {2} and will be deleted permanently. This cannot be undone.|{0:N0} items ({1}) can't go to the {2} and will be deleted permanently. This cannot be undone.", Theme.Bytes((ulong)freed), Bin),
+                    L.T("Delete"), danger: true, () => { Ops.Enqueue(OpKind.Delete, go); Done(); });
     }
 
     bool DupesKey(Keys k)
@@ -172,15 +172,15 @@ public sealed partial class Stage
         SKRect Btn(float w) { var b = new SKRect(bx - w, r.Top + 14, bx, r.Top + 46); bx -= w + 8; return b; }
         if (ui.Button("dup-close", Btn(38), "×", size: 18)) { CloseDuplicates(); return; }
         int marked = d.Marked.Count;
-        string trashLabel = marked == 0 ? $"Move marked to {Bin}" : $"Move {marked:N0} to {Bin}";
+        string trashLabel = marked == 0 ? L.F("Move marked to {0}", Bin) : L.P(marked, "Move {0:N0} to {1}|Move {0:N0} to {1}", Bin);
         if (ui.Button("dup-trash", Btn(P.Measure(trashLabel, 12.5f) + 28), trashLabel, primary: marked > 0, enabled: marked > 0 && !d.Busy)) TrashMarked();
-        string minLabel = $"Min size: {Theme.Bytes((ulong)MinSizes[d.MinSizeStep])}";
+        string minLabel = L.F("Min size: {0}", Theme.Bytes((ulong)MinSizes[d.MinSizeStep]));
         if (ui.Button("dup-min", Btn(P.Measure(minLabel, 12.5f) + 28), minLabel, enabled: true))
         {
             d.MinSizeStep = (d.MinSizeStep + 1) % MinSizes.Length;
             RunDuplicates(d);
         }
-        P.Text("Duplicate files", x, y - 2, 16, Theme.Text, true);
+        P.Text(L.T("Duplicate files"), x, y - 2, 16, Theme.Text, true);
         P.Text(P.Fit(d.ScopePath, bx - x - 10, 11.5f), x, y + 17, 11.5f, Theme.Dim);
 
         var body = new SKRect(r.Left + 16, r.Top + 66, r.Right - 16, r.Bottom - 84);
@@ -188,21 +188,27 @@ public sealed partial class Stage
         if (d.Busy)
         {
             var p = d.Progress;
-            string phase = p.Phase ?? "Grouping by size";
-            P.Text(phase + "…", body.MidX, body.MidY - 16, 14, Theme.Text, false, 0);
+            string phase = p.Phase switch
+            {
+                null => L.T("Grouping by size…"),
+                "Comparing beginnings and ends" => L.T("Comparing beginnings and ends…"),
+                "Comparing whole files" => L.T("Comparing whole files…"),
+                _ => L.F("{0}…", p.Phase),
+            };
+            P.Text(phase, body.MidX, body.MidY - 16, 14, Theme.Text, false, 0);
             if (p.Total > 0)
             {
                 var bar = new SKRect(body.MidX - 200, body.MidY + 6, body.MidX + 200, body.MidY + 12);
                 P.Fill(bar, 3, Theme.Ctl);
                 P.Fill(new SKRect(bar.Left, bar.Top, bar.Left + bar.Width * Math.Clamp(p.Done / (float)p.Total, 0, 1), bar.Bottom), 3, Theme.Accent);
-                P.Text($"{Theme.Bytes((ulong)p.Done)} of {Theme.Bytes((ulong)p.Total)}", body.MidX, body.MidY + 30, 11.5f, Theme.Dim, false, 0);
+                P.Text(L.F("{0} of {1}", Theme.Bytes((ulong)p.Done), Theme.Bytes((ulong)p.Total)), body.MidX, body.MidY + 30, 11.5f, Theme.Dim, false, 0);
             }
-            if (ui.Button("dup-cancel", new SKRect(body.MidX - 50, body.MidY + 50, body.MidX + 50, body.MidY + 80), "Cancel")) CloseDuplicates();
+            if (ui.Button("dup-cancel", new SKRect(body.MidX - 50, body.MidY + 50, body.MidX + 50, body.MidY + 80), L.T("Cancel"))) CloseDuplicates();
         }
-        else if (d.Error != null) P.Text("Could not finish: " + d.Error, body.MidX, body.MidY, 13, Theme.Warn, false, 0);
+        else if (d.Error != null) P.Text(L.F("Could not finish: {0}", d.Error), body.MidX, body.MidY, 13, Theme.Warn, false, 0);
         else if (d.Report is { } rep)
         {
-            if (rep.Groups.Count == 0) P.Text("No duplicate files here", body.MidX, body.MidY, 14, Theme.Dim, false, 0);
+            if (rep.Groups.Count == 0) P.Text(L.T("No duplicate files here"), body.MidX, body.MidY, 14, Theme.Dim, false, 0);
             else DrawDuplicateList(d, rep, body);
         }
 
@@ -210,28 +216,28 @@ public sealed partial class Stage
         float fy = r.Bottom - 58;
         if (d.Report is { } rr && !d.Busy)
         {
-            string sum = rr.Groups.Count == 0 ? $"{rr.FilesLooked:N0} files of equal size compared"
-                : $"{rr.Groups.Count:N0} groups · {rr.Groups.Sum(g => g.Files.Count):N0} files · {Theme.Bytes((ulong)rr.Reclaimable)} reclaimable";
+            string sum = rr.Groups.Count == 0 ? L.P(rr.FilesLooked, "{0:N0} file of equal size compared|{0:N0} files of equal size compared")
+                : L.P(rr.Groups.Count, "{0:N0} group|{0:N0} groups") + " · " + L.P(rr.Groups.Sum(g => g.Files.Count), "{0:N0} file|{0:N0} files") + " · " + L.F("{0} reclaimable", Theme.Bytes((ulong)rr.Reclaimable));
             if (marked > 0)
             {
                 long sel = rr.Groups.SelectMany(g => g.Files).Where(f => d.Marked.Contains(f.Path)).Sum(f => f.Size);
-                sum += $" · {Theme.Bytes((ulong)sel)} marked";
+                sum += " · " + L.F("{0} marked", Theme.Bytes((ulong)sel));
             }
             P.Text(sum, r.Left + 24, fy, 12, Theme.Text, true);
             var left = new List<string>();
-            if (rr.CloudSkipped > 0) left.Add($"{rr.CloudSkipped:N0} online-only files not downloaded");
-            if (rr.HardLinks > 0) left.Add($"{rr.HardLinks:N0} hard links counted once");
-            if (rr.Unreadable > 0) left.Add($"{rr.Unreadable:N0} unreadable");
+            if (rr.CloudSkipped > 0) left.Add(L.P(rr.CloudSkipped, "{0:N0} online-only file not downloaded|{0:N0} online-only files not downloaded"));
+            if (rr.HardLinks > 0) left.Add(L.P(rr.HardLinks, "{0:N0} hard link counted once|{0:N0} hard links counted once"));
+            if (rr.Unreadable > 0) left.Add(L.P(rr.Unreadable, "{0:N0} unreadable|{0:N0} unreadable"));
             if (left.Count > 0) P.Text(string.Join(" · ", left), r.Left + 24, fy + 20, 11, Theme.Dim);
 
             float hx = r.Right - 16;
             SKRect H2(float w) { var b = new SKRect(hx - w, r.Bottom - 46, hx, r.Bottom - 16); hx -= w + 8; return b; }
             bool any = rr.Groups.Count > 0;
-            if (ui.Button("dup-clear", H2(80), "Clear", enabled: marked > 0)) d.Marked.Clear();
-            if (ui.Button("dup-short", H2(150), "Keep shortest path", enabled: any)) MarkAllButOne(fs => fs.OrderBy(f => f.Path.Length).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).First());
-            if (ui.Button("dup-new", H2(116), "Keep newest", enabled: any)) MarkAllButOne(fs => fs.OrderByDescending(f => f.ModifiedUtc).First());
-            if (ui.Button("dup-old", H2(108), "Keep oldest", enabled: any)) MarkAllButOne(fs => fs.OrderBy(f => f.ModifiedUtc).First());
-            P.Text("Mark all but one:", hx - 4, r.Bottom - 31, 11.5f, Theme.Dim, false, 1);
+            if (ui.Button("dup-clear", H2(80), L.T("Clear"), enabled: marked > 0)) d.Marked.Clear();
+            if (ui.Button("dup-short", H2(150), L.T("Keep shortest path"), enabled: any)) MarkAllButOne(fs => fs.OrderBy(f => f.Path.Length).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).First());
+            if (ui.Button("dup-new", H2(116), L.T("Keep newest"), enabled: any)) MarkAllButOne(fs => fs.OrderByDescending(f => f.ModifiedUtc).First());
+            if (ui.Button("dup-old", H2(108), L.T("Keep oldest"), enabled: any)) MarkAllButOne(fs => fs.OrderBy(f => f.ModifiedUtc).First());
+            P.Text(L.T("Mark all but one:"), hx - 4, r.Bottom - 31, 11.5f, Theme.Dim, false, 1);
         }
     }
 
@@ -254,7 +260,7 @@ public sealed partial class Stage
             if (y > body.Bottom) break;
             var head = new SKRect(body.Left + 8, y, body.Right - 8, y + DupGroupRow);
             P.Text(P.Fit(Path.GetFileName(g.Files[0].Path), head.Width * 0.5f, 12.5f, true), head.Left + 10, head.MidY + 2, 12.5f, Theme.Text, true);
-            P.Text($"{g.Files.Count} copies · {Theme.Bytes((ulong)g.Size)} each · {Theme.Bytes((ulong)g.Reclaimable)} reclaimable",
+            P.Text(L.P(g.Files.Count, "{0} copy · {1} each · {2} reclaimable|{0} copies · {1} each · {2} reclaimable", Theme.Bytes((ulong)g.Size), Theme.Bytes((ulong)g.Reclaimable)),
                    head.Right - 10, head.MidY + 2, 11.5f, Theme.Dim, false, 1);
             y += DupGroupRow;
             foreach (var f in g.Files)

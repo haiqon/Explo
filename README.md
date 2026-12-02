@@ -39,6 +39,18 @@ Windows: запустите `Explo-<версия>-win-x64-setup.exe` (стави
 запустите `./Explo`. Пакеты содержат собственную среду .NET, больше ничего устанавливать не нужно.
 Собрать пакеты: `powershell -File scripts\package.ps1`, подробнее в docs/INSTALL.md.
 
+## Языки
+
+Интерфейс переведён на 22 языка: English, русский, українська, беларуская, қазақ тілі, Deutsch, français,
+español, português (Brasil), italiano, Nederlands, polski, čeština, svenska, suomi, Türkçe, 日本語, 简体中文,
+繁體中文, 한국어, Tiếng Việt, Bahasa Indonesia. Язык меняется в Settings → General → Language («Системный»
+берёт язык системы), сразу и без перезапуска. Переводы сделаны машинно, исправления приветствуются.
+Подробнее: [docs/LOCALIZATION.md](docs/LOCALIZATION.md).
+
+| | |
+|---|---|
+| ![Настройки на русском](screenshots/readme-lang-ru.png) | ![Классический вид на японском](screenshots/readme-lang-ja.png) |
+
 ## Платформы
 
 В первую очередь Windows 11 x64. Интерфейс, отрисовка, поиск и аналитика кроссплатформенные

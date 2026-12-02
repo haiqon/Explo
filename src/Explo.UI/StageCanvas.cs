@@ -164,7 +164,7 @@ public sealed partial class Stage
                     {
                         if (!sel.Contains(pressedOn)) Select(pressedOn);
                         mode = Mode.None;
-                        if (InArchive) Toast("Items in an archive can't be dragged out yet: use right-click › Extract to…");
+                        if (InArchive) Toast(L.T("Items in an archive can't be dragged out yet: use right-click › Extract to…"));
                         else Host?.StartDrag(SelectedPaths());
                     }
                     else { mode = Mode.Marquee; marqueeBase = ctrl ? new HashSet<uint>(sel) : new HashSet<uint>(); }
@@ -364,8 +364,8 @@ public sealed partial class Stage
         DrawLogo(cx, cy - 34, 40);
         if (scanning)
         {
-            P.Text("Indexing " + P.Fit(scanRoot ?? "", 300, 13), cx, cy + 22, 13, Theme.Text, true, 0);
-            P.Text($"{Interlocked.Read(ref scanItems):N0} items", cx, cy + 46, 12, Theme.Dim, false, 0);
+            P.Text(L.F("Indexing {0}", P.Fit(scanRoot ?? "", 300, 13)), cx, cy + 22, 13, Theme.Text, true, 0);
+            P.Text(L.P(Interlocked.Read(ref scanItems), "{0:N0} item|{0:N0} items"), cx, cy + 46, 12, Theme.Dim, false, 0);
             float t = time * 2.2f % 1;
             P.Fill(new SKRect(cx - 120, cy + 66, cx + 120, cy + 70), 2, Theme.Ctl);
             P.Fill(new SKRect(cx - 120 + 200 * t, cy + 66, cx - 80 + 200 * t, cy + 70), 2, Theme.Accent);
@@ -373,12 +373,12 @@ public sealed partial class Stage
         }
         else if (scanError != null)
         {
-            P.Text("Could not index this folder", cx, cy + 22, 13, Theme.Warn, true, 0);
+            P.Text(L.T("Could not index this folder"), cx, cy + 22, 13, Theme.Warn, true, 0);
             P.Text(P.Fit(scanError, 400, 12), cx, cy + 46, 12, Theme.Dim, false, 0);
         }
         else
         {
-            P.Text("Open a folder or drive to map it", cx, cy + 22, 13, Theme.Text, true, 0);
+            P.Text(L.T("Open a folder or drive to map it"), cx, cy + 22, 13, Theme.Text, true, 0);
             P.Text("Ctrl+O", cx, cy + 46, 12, Theme.Dim, false, 0);
         }
     }

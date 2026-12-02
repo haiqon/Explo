@@ -52,7 +52,7 @@ public sealed partial class Stage : IOperationPrompts
         dialogs.Add(new Dialog
         {
             Title = title, Body = body, EscapeResult = 0, EnterResult = 1,
-            Buttons = { new() { Label = "Cancel", Result = 0 }, new() { Label = ok, Primary = true, Danger = danger, Result = 1 } },
+            Buttons = { new() { Label = L.T("Cancel"), Result = 0 }, new() { Label = ok, Primary = true, Danger = danger, Result = 1 } },
             Done = r => { if (r == 1) onOk(); },
         });
     }
@@ -65,7 +65,7 @@ public sealed partial class Stage : IOperationPrompts
         {
             Title = title, HasField = true, FieldLabel = label, Text = initial, Anchor = 0, Caret = stem,
             Validate = validate, EscapeResult = 0, EnterResult = 1,
-            Buttons = { new() { Label = "Cancel", Result = 0 }, new() { Label = "OK", Primary = true, Result = 1 } },
+            Buttons = { new() { Label = L.T("Cancel"), Result = 0 }, new() { Label = L.T("OK"), Primary = true, Result = 1 } },
         };
         d.Done = r => { if (r == 1) onOk(d.Text); };
         dialogs.Add(d);
@@ -83,23 +83,23 @@ public sealed partial class Stage : IOperationPrompts
             bool merge = c.SourceIsDir && c.TargetIsDir;
             var d = new Dialog
             {
-                Title = merge ? "Merge folders?" : "Replace or skip?",
+                Title = merge ? L.T("Merge folders?") : L.T("Replace or skip?"),
                 Body = merge
-                    ? $"\"{name}\" already exists in {folder}. Replace merges the two folders; files with the same name are asked about again."
-                    : $"\"{name}\" already exists in {folder}. A replaced item goes to the {Ops.Trash?.DisplayName ?? "trash"} where possible.",
-                SwitchLabel = "Do this for the remaining conflicts",
+                    ? L.F("\"{0}\" already exists in {1}. Replace merges the two folders; files with the same name are asked about again.", name, folder)
+                    : L.F("\"{0}\" already exists in {1}. A replaced item goes to the {2} where possible.", name, folder, Ops.Trash?.DisplayName ?? L.T("trash")),
+                SwitchLabel = L.T("Do this for the remaining conflicts"),
                 EscapeResult = (int)ConflictChoice.Cancel, EnterResult = (int)ConflictChoice.KeepBoth,
                 Rows =
                 {
-                    ("Incoming", Describe(c.SourceIsDir, c.SourceSize, c.SourceTime)),
-                    ("Existing", Describe(c.TargetIsDir, c.TargetSize, c.TargetTime)),
+                    (L.T("Incoming"), Describe(c.SourceIsDir, c.SourceSize, c.SourceTime)),
+                    (L.T("Existing"), Describe(c.TargetIsDir, c.TargetSize, c.TargetTime)),
                 },
                 Buttons =
                 {
-                    new() { Label = "Cancel", Result = (int)ConflictChoice.Cancel },
-                    new() { Label = "Skip", Result = (int)ConflictChoice.Skip },
-                    new() { Label = "Keep both", Result = (int)ConflictChoice.KeepBoth },
-                    new() { Label = merge ? "Merge" : "Replace", Primary = true, Result = (int)ConflictChoice.Replace },
+                    new() { Label = L.T("Cancel"), Result = (int)ConflictChoice.Cancel },
+                    new() { Label = L.T("Skip"), Result = (int)ConflictChoice.Skip },
+                    new() { Label = L.T("Keep both"), Result = (int)ConflictChoice.KeepBoth },
+                    new() { Label = merge ? L.T("Merge") : L.T("Replace"), Primary = true, Result = (int)ConflictChoice.Replace },
                 },
             };
             d.Done = r => tcs.TrySetResult(r < 0 ? (ConflictChoice.Cancel, false) : ((ConflictChoice)r, d.SwitchOn));
@@ -115,15 +115,15 @@ public sealed partial class Stage : IOperationPrompts
         {
             var d = new Dialog
             {
-                Title = $"Problem with \"{Path.GetFileName(Path.TrimEndingDirectorySeparator(path))}\"",
+                Title = L.F("Problem with \"{0}\"", Path.GetFileName(Path.TrimEndingDirectorySeparator(path))),
                 Body = error.Message + "\n" + path,
                 EscapeResult = (int)ErrorChoice.Cancel, EnterResult = (int)ErrorChoice.Retry,
                 Buttons =
                 {
-                    new() { Label = "Cancel operation", Result = (int)ErrorChoice.Cancel },
-                    new() { Label = "Skip all", Result = (int)ErrorChoice.SkipAll },
-                    new() { Label = "Skip", Result = (int)ErrorChoice.Skip },
-                    new() { Label = "Try again", Primary = true, Result = (int)ErrorChoice.Retry },
+                    new() { Label = L.T("Cancel operation"), Result = (int)ErrorChoice.Cancel },
+                    new() { Label = L.T("Skip all"), Result = (int)ErrorChoice.SkipAll },
+                    new() { Label = L.T("Skip"), Result = (int)ErrorChoice.Skip },
+                    new() { Label = L.T("Try again"), Primary = true, Result = (int)ErrorChoice.Retry },
                 },
             };
             d.Done = r => tcs.TrySetResult(r < 0 ? ErrorChoice.Cancel : (ErrorChoice)r);
@@ -140,7 +140,7 @@ public sealed partial class Stage : IOperationPrompts
     }
 
     static string Describe(bool dir, long size, DateTime time) =>
-        (dir ? "Folder" : Theme.Bytes((ulong)Math.Max(0, size))) + " · modified " + time.ToLocalTime().ToString("g");
+        L.F("{0} · modified {1}", dir ? L.T("Folder") : Theme.Bytes((ulong)Math.Max(0, size)), time.ToLocalTime().ToString("g"));
 
     void Close(Dialog d, int result)
     {
@@ -162,7 +162,7 @@ public sealed partial class Stage : IOperationPrompts
         if (ix == null) return;
         var items = SelectedItems();
         var ids = items.Length > 0 ? items : new[] { selected };
-        var d = new Dialog { Title = "Properties", EscapeResult = 0, EnterResult = 0 };
+        var d = new Dialog { Title = L.T("Properties"), EscapeResult = 0, EnterResult = 0 };
         string? one = ids.Length == 1 ? ix.PathOf(ids[0]) : null;
 
         if (one != null)
@@ -170,54 +170,54 @@ public sealed partial class Stage : IOperationPrompts
             uint id = ids[0];
             bool dir = ix.IsDir(id);
             d.Title = id == 0 ? ix.RootPath : ix.Name[id];
-            d.Rows.Add(("Type", dir ? "Folder" : Path.GetExtension(one) is { Length: > 1 } e ? e[1..].ToUpperInvariant() + " file" : "File"));
-            d.Rows.Add(("Location", Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(one)) ?? one));
-            d.Rows.Add(("Size", $"{Theme.Bytes(ix.Size[id])} ({ix.Size[id]:N0} bytes)"));
+            d.Rows.Add((L.T("Type"), dir ? L.T("Folder") : Path.GetExtension(one) is { Length: > 1 } e ? L.F("{0} file", e[1..].ToUpperInvariant()) : L.T("File")));
+            d.Rows.Add((L.T("Location"), Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(one)) ?? one));
+            d.Rows.Add((L.T("Size"), L.P((long)ix.Size[id], "{1} ({0:N0} byte)|{1} ({0:N0} bytes)", Theme.Bytes(ix.Size[id]))));
             if (dir)
             {
                 var (files, folders) = CountUnder(id);
-                d.Rows.Add(("Contains", $"{files:N0} files, {folders:N0} folders"));
+                d.Rows.Add((L.T("Contains"), L.P(files, "{0:N0} file|{0:N0} files") + ", " + L.P(folders, "{0:N0} folder|{0:N0} folders")));
             }
             try
             {
                 FileSystemInfo fi = dir ? new DirectoryInfo(one) : new FileInfo(one);
                 if (fi.Exists)
                 {
-                    d.Rows.Add(("Created", fi.CreationTime.ToString("F")));
-                    d.Rows.Add(("Modified", fi.LastWriteTime.ToString("F")));
-                    d.Rows.Add(("Accessed", fi.LastAccessTime.ToString("F")));
+                    d.Rows.Add((L.T("Created"), fi.CreationTime.ToString("F")));
+                    d.Rows.Add((L.T("Modified"), fi.LastWriteTime.ToString("F")));
+                    d.Rows.Add((L.T("Accessed"), fi.LastAccessTime.ToString("F")));
                     var attrs = new List<string>();
-                    if (fi.Attributes.HasFlag(FileAttributes.ReadOnly)) attrs.Add("Read-only");
-                    if (fi.Attributes.HasFlag(FileAttributes.Hidden)) attrs.Add("Hidden");
-                    if (fi.Attributes.HasFlag(FileAttributes.System)) attrs.Add("System");
-                    if (fi.Attributes.HasFlag(FileAttributes.Compressed)) attrs.Add("Compressed");
-                    if (fi.Attributes.HasFlag(FileAttributes.Encrypted)) attrs.Add("Encrypted");
-                    if (fi.LinkTarget != null) attrs.Add("Link to " + fi.LinkTarget);
-                    d.Rows.Add(("Attributes", attrs.Count > 0 ? string.Join(", ", attrs) : "None"));
+                    if (fi.Attributes.HasFlag(FileAttributes.ReadOnly)) attrs.Add(L.T("Read-only"));
+                    if (fi.Attributes.HasFlag(FileAttributes.Hidden)) attrs.Add(L.T("Hidden"));
+                    if (fi.Attributes.HasFlag(FileAttributes.System)) attrs.Add(L.T("System"));
+                    if (fi.Attributes.HasFlag(FileAttributes.Compressed)) attrs.Add(L.T("Compressed"));
+                    if (fi.Attributes.HasFlag(FileAttributes.Encrypted)) attrs.Add(L.T("Encrypted"));
+                    if (fi.LinkTarget != null) attrs.Add(L.F("Link to {0}", fi.LinkTarget));
+                    d.Rows.Add((L.T("Attributes"), attrs.Count > 0 ? string.Join(", ", attrs) : L.T("None")));
                 }
-                else d.Rows.Add(("State", "No longer exists on disk"));
+                else d.Rows.Add((L.T("State"), L.T("No longer exists on disk")));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { d.Rows.Add(("State", ex.Message)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { d.Rows.Add((L.T("State"), ex.Message)); }
         }
         else
         {
             ulong total = 0; int dirs = 0;
             foreach (var i in ids) { total += ix.Size[i]; if (ix.IsDir(i)) dirs++; }
-            d.Title = $"{ids.Length:N0} items";
-            d.Rows.Add(("Selection", $"{ids.Length - dirs:N0} files, {dirs:N0} folders"));
-            d.Rows.Add(("Total size", $"{Theme.Bytes(total)} ({total:N0} bytes)"));
+            d.Title = L.P(ids.Length, "{0:N0} item|{0:N0} items");
+            d.Rows.Add((L.T("Selection"), L.P(ids.Length - dirs, "{0:N0} file|{0:N0} files") + ", " + L.P(dirs, "{0:N0} folder|{0:N0} folders")));
+            d.Rows.Add((L.T("Total size"), L.P((long)total, "{1} ({0:N0} byte)|{1} ({0:N0} bytes)", Theme.Bytes(total))));
             var parents = ids.Select(i => ix.Parent[i]).Distinct().ToArray();
-            d.Rows.Add(("Location", parents.Length == 1 && parents[0] != StorageEngine.StorageIndex.NoParent ? ix.PathOf(parents[0]) : "Several folders"));
+            d.Rows.Add((L.T("Location"), parents.Length == 1 && parents[0] != StorageEngine.StorageIndex.NoParent ? ix.PathOf(parents[0]) : L.T("Several folders")));
         }
 
-        d.Buttons.Add(new() { Label = "Copy path", Result = 2 });
-        if (one != null && shell.CanShowProperties) d.Buttons.Add(new() { Label = "Windows properties…", Result = 1 });
-        d.Buttons.Add(new() { Label = "Close", Primary = true, Result = 0 });
+        d.Buttons.Add(new() { Label = L.T("Copy path"), Result = 2 });
+        if (one != null && shell.CanShowProperties) d.Buttons.Add(new() { Label = L.T("Windows properties…"), Result = 1 });
+        d.Buttons.Add(new() { Label = L.T("Close"), Primary = true, Result = 0 });
         var paths = ids.Select(i => ix.PathOf(i)).ToArray();
         d.Done = r =>
         {
             if (r == 1 && one != null) Host?.SystemProperties(one);
-            else if (r == 2) { Host?.CopyText(string.Join(Environment.NewLine, paths)); Toast(paths.Length == 1 ? "Path copied" : $"{paths.Length} paths copied"); }
+            else if (r == 2) { Host?.CopyText(string.Join(Environment.NewLine, paths)); Toast(paths.Length == 1 ? L.T("Path copied") : L.P(paths.Length, "{0} path copied|{0} paths copied")); }
         };
         dialogs.Add(d);
     }

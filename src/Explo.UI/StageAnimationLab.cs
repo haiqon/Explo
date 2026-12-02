@@ -104,18 +104,18 @@ public sealed partial class Stage
         P.Glass(r, 22, a);
         if (s < 0.5f || l.Closing) return;
 
-        P.Text("Animation Lab", r.Left + 22, r.Top + 28, 16, Theme.Text, true);
-        P.Text("The delete animation, frame by frame. Nothing is deleted here.", r.Left + 22, r.Top + 47, 11.5f, Theme.Dim);
+        P.Text(L.T("Animation Lab"), r.Left + 22, r.Top + 28, 16, Theme.Text, true);
+        P.Text(L.T("The delete animation, frame by frame. Nothing is deleted here."), r.Left + 22, r.Top + 47, 11.5f, Theme.Dim);
         if (ui.Button("lab-close", new SKRect(r.Right - 54, r.Top + 14, r.Right - 16, r.Top + 46), "×", size: 18)) { l.Closing = true; return; }
 
         // Controls on the right.
         float cx = r.Right - 300, cy = r.Top + 78, cr = r.Right - 18;
         void Label(string t) { P.Text(t, cx, cy, 10.5f, Theme.Dim, true); cy += 12; }
-        Label("QUALITY");
-        l.Quality = ui.Segments("lab-q", new SKRect(cx, cy, cr, cy + 28), LabQualities, l.Quality); cy += 44;
-        Label("DURATION");
-        l.Duration = ui.Segments("lab-d", new SKRect(cx, cy, cr, cy + 28), new[] { "0.5×", "1× (1150 ms)", "2×" }, l.Duration); cy += 44;
-        Label("PLAYBACK SPEED");
+        Label(L.T("QUALITY"));
+        l.Quality = ui.Segments("lab-q", new SKRect(cx, cy, cr, cy + 28), Array.ConvertAll(LabQualities, L.T), l.Quality); cy += 44;
+        Label(L.T("DURATION"));
+        l.Duration = ui.Segments("lab-d", new SKRect(cx, cy, cr, cy + 28), new[] { "0.5×", L.T("1× (1150 ms)"), "2×" }, l.Duration); cy += 44;
+        Label(L.T("PLAYBACK SPEED"));
         int sp = Array.IndexOf(LabSpeeds, l.Speed);
         sp = ui.Segments("lab-sp", new SKRect(cx, cy, cr, cy + 28), new[] { "0.1×", "0.25×", "0.5×", "1×" }, sp < 0 ? 3 : sp);
         l.Speed = LabSpeeds[sp]; cy += 46;
@@ -126,15 +126,15 @@ public sealed partial class Stage
             cy += 30;
             return v;
         }
-        l.Sparks = Sw("lab-sparks", "Sparks", l.Sparks);
-        l.Scraps = Sw("lab-scraps", "Paper scraps", l.Scraps);
-        l.Blade = Sw("lab-blade", "Blade", l.Blade);
-        l.Perspective = Sw("lab-persp", "Perspective and curl", l.Perspective);
-        l.Mesh = Sw("lab-mesh", "Show the mesh", l.Mesh);
-        l.Light = Sw("lab-light", "Light background", l.Light);
-        l.Transparent = Sw("lab-transp", "Transparent sample", l.Transparent);
-        l.FixedSeed = Sw("lab-seed", $"Fixed seed ({l.Seed})", l.FixedSeed);
-        if (ui.Button("lab-newseed", new SKRect(cx, cy, cx + 130, cy + 30), "New seed")) { l.Seed = l.Seed % 9999 + 1; l.FixedSeed = true; }
+        l.Sparks = Sw("lab-sparks", L.T("Sparks"), l.Sparks);
+        l.Scraps = Sw("lab-scraps", L.T("Paper scraps"), l.Scraps);
+        l.Blade = Sw("lab-blade", L.T("Blade"), l.Blade);
+        l.Perspective = Sw("lab-persp", L.T("Perspective and curl"), l.Perspective);
+        l.Mesh = Sw("lab-mesh", L.T("Show the mesh"), l.Mesh);
+        l.Light = Sw("lab-light", L.T("Light background"), l.Light);
+        l.Transparent = Sw("lab-transp", L.T("Transparent sample"), l.Transparent);
+        l.FixedSeed = Sw("lab-seed", L.F("Fixed seed ({0})", l.Seed), l.FixedSeed);
+        if (ui.Button("lab-newseed", new SKRect(cx, cy, cx + 130, cy + 30), L.T("New seed"))) { l.Seed = l.Seed % 9999 + 1; l.FixedSeed = true; }
 
         // The stage on the left.
         var pv = new SKRect(r.Left + 18, r.Top + 70, cx - 22, r.Bottom - 118);
@@ -190,15 +190,16 @@ public sealed partial class Stage
         // Transport and figures.
         float by = tl.Bottom + 12, bx = pv.Left;
         SKRect B(float w) { var b = new SKRect(bx, by, bx + w, by + 32); bx += w + 8; return b; }
-        if (ui.Button("lab-play", B(96), l.Playing ? "Pause" : l.Ms >= life ? "Replay" : "Play", primary: true)) LabToggle(l);
-        if (ui.Button("lab-stop", B(70), "Stop")) { l.Playing = false; l.Ms = 0; }
-        if (ui.Button("lab-prev", B(110), "← Keyframe")) LabKey(Keys.Left);
-        if (ui.Button("lab-next", B(110), "Keyframe →")) LabKey(Keys.Right);
+        if (ui.Button("lab-play", B(96), l.Playing ? L.T("Pause") : l.Ms >= life ? L.T("Replay") : L.T("Play"), primary: true)) LabToggle(l);
+        if (ui.Button("lab-stop", B(70), L.T("Stop"))) { l.Playing = false; l.Ms = 0; }
+        if (ui.Button("lab-prev", B(110), L.T("← Keyframe"))) LabKey(Keys.Left);
+        if (ui.Button("lab-next", B(110), L.T("Keyframe →"))) LabKey(Keys.Right);
         l.FrameMs = l.FrameMs * 0.9 + dt * 1000 * 0.1;
         int key27 = (int)MathF.Round(Math.Min(l.Ms, dur) / dur * K);
-        P.Text($"{l.Ms:0} / {dur:0} ms (+{fx.Plan.O.CleanupMs:0} cleanup) · keyframe {key27} of {K} · {(l.Ms < fx.Plan.FeedMs ? "feeding" : l.Ms < dur ? "falling" : "done")}",
+        P.Text(L.F("{0:0} / {1:0} ms (+{2:0} cleanup)", l.Ms, dur, fx.Plan.O.CleanupMs) + " · " + L.F("keyframe {0} of {1}", key27, K) + " · " + (l.Ms < fx.Plan.FeedMs ? L.T("feeding") : l.Ms < dur ? L.T("falling") : L.T("done")),
             bx + 8, by + 10, 11.5f, Theme.Text);
-        P.Text($"{fx.Plan.Strips.Length} strips × {fx.Plan.O.SegmentsPerStrip} = {fx.Segments} segments · {fx.Plan.Scraps.Length} scraps · {fx.Plan.Sparks.Length} sparks · effect {l.DrawMs:0.00} ms · {1000 / Math.Max(1, l.FrameMs):0} fps · {shreds.Count} more in the map",
+        P.Text(L.F("{0} strips × {1} = {2} segments", fx.Plan.Strips.Length, fx.Plan.O.SegmentsPerStrip, fx.Segments) + " · " + L.P(fx.Plan.Scraps.Length, "{0} scrap|{0} scraps") + " · " + L.P(fx.Plan.Sparks.Length, "{0} spark|{0} sparks")
+            + " · " + L.F("effect {0:0.00} ms", l.DrawMs) + " · " + L.F("{0:0} fps", 1000 / Math.Max(1, l.FrameMs)) + " · " + L.P(shreds.Count, "{0} more in the map|{0} more in the map"),
             bx + 8, by + 26, 11, Theme.Dim);
     }
 }

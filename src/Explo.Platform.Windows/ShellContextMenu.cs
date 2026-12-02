@@ -4,6 +4,7 @@
 // Explo changes: no WPF (the owner window is subclassed with comctl32 instead of an HwndSource hook),
 //   app entries without ICommand or glyph bitmaps, Explo namespace.
 
+using Explo.Core;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
@@ -869,8 +870,8 @@ internal sealed class ShellContextMenu : IDisposable
         var canPaste = IsClipboardFormatAvailable(ClipboardFileDrop) || IsClipboardFormatAvailable(ShellIdListFormat);
         var entries = new[]
         {
-            new ShellMenuEntry("Paste", () => InvokeVerb("paste")) { IsEnabled = canPaste, Shortcut = "Ctrl+V" },
-            new ShellMenuEntry("Paste shortcut", () => InvokeVerb("pastelink")) { IsEnabled = canPaste }
+            new ShellMenuEntry(L.T("Paste"), () => InvokeVerb("paste")) { IsEnabled = canPaste, Shortcut = "Ctrl+V" },
+            new ShellMenuEntry(L.T("Paste shortcut"), () => InvokeVerb("pastelink")) { IsEnabled = canPaste }
         };
 
         var position = 0u;

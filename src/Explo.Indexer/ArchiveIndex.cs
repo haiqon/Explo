@@ -4,6 +4,7 @@
 //   (https://github.com/So2K/UltraExplorer), src/UltraExplorer/Services/Archives/ArchiveIndex.cs.
 //   Copyright (c) 2026 UltraExplorer contributors, MIT License.
 
+using Explo.Core;
 using System.Diagnostics;
 using Explo.FileSystem;
 using Explo.StorageEngine;
@@ -32,7 +33,7 @@ public static class ArchiveIndex
     {
         var sw = Stopwatch.StartNew();
         var reader = Archives.ReaderFor(archive) ?? throw new IOException(
-            $"Explo cannot read \"{Path.GetFileName(archive)}\": install 7-Zip (7-zip.org) for this format.");
+            L.F("Explo cannot read \"{0}\": install 7-Zip (7-zip.org) for this format.", Path.GetFileName(archive)));
         var items = reader.List(archive, ct);
         return FromItems(archive, items, reader.Name, sw.Elapsed);
     }

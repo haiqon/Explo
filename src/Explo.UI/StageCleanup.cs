@@ -34,7 +34,7 @@ public sealed partial class Stage
     void OpenCleanup(uint folder)
     {
         if (ix == null) return;
-        if (InArchive) { Toast("Archives open read-only: there is nothing to clean up inside one."); return; }
+        if (InArchive) { Toast(L.T("Archives open read-only: there is nothing to clean up inside one.")); return; }
         if (!ix.IsDir(folder)) folder = ix.Parent[folder];
         var c = cleanup = new CleanupState { Pane = cur, Scope = folder, ScopePath = ix.PathOf(folder) };
         RunCleanup(c);
@@ -88,7 +88,7 @@ public sealed partial class Stage
         if (chosen.Count == 0) return;
         var ids = chosen.SelectMany(k => k.Items).Distinct().Where(index.IsAlive).ToList();
         var paths = ids.Select(index.PathOf).Where(NameRules.Exists).ToArray();
-        if (paths.Length == 0) { Toast("Those items are already gone."); return; }
+        if (paths.Length == 0) { Toast(L.T("Those items are already gone.")); return; }
         ulong bytes = 0; foreach (var i in ids) bytes += index.Size[i];
         void Go()
         {
@@ -97,13 +97,14 @@ public sealed partial class Stage
             foreach (var k in chosen) { k.Items.Clear(); k.Bytes = 0; }
             c.On.Clear();
         }
-        var rebuild = chosen.Where(k => k.Safety != CleanupSafety.Safe).Select(k => k.Title).ToList();
+        var rebuild = chosen.Where(k => k.Safety != CleanupSafety.Safe).Select(k => k.DisplayTitle).ToList();
         bool toTrash = Ops.Trash != null && paths.All(Ops.Trash.CanTrash);
-        string where = toTrash ? $"to the {Ops.Trash!.DisplayName} (Undo brings them back)" : "permanently: this cannot be undone";
-        string body = $"{Items(paths.Length)} ({Theme.Bytes(bytes)}) will be moved {where}.";
-        if (rebuild.Count > 0) body += " Includes: " + string.Join(", ", rebuild) + ".";
+        string body = toTrash
+            ? L.P(paths.Length, "{0:N0} item ({1}) will be moved to the {2} (Undo brings them back).|{0:N0} items ({1}) will be moved to the {2} (Undo brings them back).", Theme.Bytes(bytes), Ops.Trash!.DisplayName)
+            : L.P(paths.Length, "{0:N0} item ({1}) will be moved permanently: this cannot be undone.|{0:N0} items ({1}) will be moved permanently: this cannot be undone.", Theme.Bytes(bytes));
+        if (rebuild.Count > 0) body += " " + L.F("Includes: {0}.", string.Join(", ", rebuild));
         if (rebuild.Count == 0 && toTrash) Go();
-        else Confirm(toTrash ? "Clean up?" : "Delete permanently?", body, toTrash ? "Move to " + Ops.Trash!.DisplayName : "Delete", danger: !toTrash || rebuild.Count > 0, Go);
+        else Confirm(toTrash ? L.T("Clean up?") : L.T("Delete permanently?"), body, toTrash ? L.F("Move to {0}", Ops.Trash!.DisplayName) : L.T("Delete"), danger: !toTrash || rebuild.Count > 0, Go);
     }
 
     void DrawCleanup()
@@ -130,15 +131,15 @@ public sealed partial class Stage
         float x = r.Left + 22, y = r.Top + 30, bx = r.Right - 16;
         SKRect Btn(float w) { var b = new SKRect(bx - w, r.Top + 14, bx, r.Top + 46); bx -= w + 8; return b; }
         if (ui.Button("cl-close", Btn(38), "×", size: 18)) { CloseCleanup(); return; }
-        if (ui.Button("cl-rescan", Btn(84), "Rescan", enabled: !c.Busy)) RunCleanup(c);
-        P.Text("Clean up", x, y - 2, 16, Theme.Text, true);
+        if (ui.Button("cl-rescan", Btn(84), L.T("Rescan"), enabled: !c.Busy)) RunCleanup(c);
+        P.Text(L.T("Clean up"), x, y - 2, 16, Theme.Text, true);
         P.Text(P.Fit(c.ScopePath, bx - x - 10, 11.5f), x, y + 17, 11.5f, Theme.Dim);
 
         var body = new SKRect(r.Left + 16, r.Top + 66, r.Right - 16, r.Bottom - 64);
-        if (c.Busy) { P.Text("Looking for what can go…", body.MidX, body.MidY, 14, Theme.Dim, false, 0); return; }
-        if (c.Error != null) { P.Text("Could not finish: " + c.Error, body.MidX, body.MidY, 13, Theme.Warn, false, 0); return; }
+        if (c.Busy) { P.Text(L.T("Looking for what can go…"), body.MidX, body.MidY, 14, Theme.Dim, false, 0); return; }
+        if (c.Error != null) { P.Text(L.F("Could not finish: {0}", c.Error), body.MidX, body.MidY, 13, Theme.Warn, false, 0); return; }
         var cats = c.Categories!;
-        if (cats.All(k => k.Items.Count == 0)) { P.Text("Nothing to clean up here", body.MidX, body.MidY, 14, Theme.Dim, false, 0); return; }
+        if (cats.All(k => k.Items.Count == 0)) { P.Text(L.T("Nothing to clean up here"), body.MidX, body.MidY, 14, Theme.Dim, false, 0); return; }
 
         // Categories on the left, the items of the one picked on the right.
         float split = body.Left + Math.Min(460, body.Width * 0.46f);
@@ -161,16 +162,16 @@ public sealed partial class Stage
                 P.Line(box.Left + 3, box.MidY, box.Left + 6, box.Bottom - 3, Theme.Bg, 2);
                 P.Line(box.Left + 6, box.Bottom - 3, box.Right - 3, box.Top + 3, Theme.Bg, 2);
             }
-            var tag = k.Safety switch { CleanupSafety.Safe => ("safe", Theme.Ok), CleanupSafety.Rebuildable => ("rebuildable", Theme.Warn), _ => ("review", Theme.Dim) };
-            string size = empty ? "cleaned" : Theme.Bytes(k.Bytes);
+            var tag = k.Safety switch { CleanupSafety.Safe => (L.T("safe"), Theme.Ok), CleanupSafety.Rebuildable => (L.T("rebuildable"), Theme.Warn), _ => (L.T("review"), Theme.Dim) };
+            string size = empty ? L.T("cleaned") : Theme.Bytes(k.Bytes);
             float sw = P.Measure(size, 12.5f, true);
-            P.Text(P.Fit(k.Title, row.Width - sw - 60, 12.5f, true), row.Left + 36, row.Top + 19, 12.5f, empty ? Theme.Dim : Theme.Text, true);
+            P.Text(P.Fit(k.DisplayTitle, row.Width - sw - 60, 12.5f, true), row.Left + 36, row.Top + 19, 12.5f, empty ? Theme.Dim : Theme.Text, true);
             P.Text(size, row.Right - 12, row.Top + 19, 12.5f, Theme.Text, true, 1);
             float tw = P.Measure(tag.Item1, 10.5f) + 12;
             var tr = new SKRect(row.Left + 36, row.Top + 31, row.Left + 36 + tw, row.Top + 45);
             P.Fill(tr, 7, tag.Item2.A(0.18f));
             P.Text(tag.Item1, tr.MidX, tr.MidY, 10.5f, tag.Item2, false, 0);
-            P.Text($"{k.Items.Count:N0} item{(k.Items.Count == 1 ? "" : "s")}", tr.Right + 8, tr.MidY, 11, Theme.Dim);
+            P.Text(Items(k.Items.Count), tr.Right + 8, tr.MidY, 11, Theme.Dim);
             if (hot) ui.Cursor = 1;
             if (hot && ui.Pressed) ui.Active = "clc" + k.Id;
             if (ui.Active == "clc" + k.Id && ui.Released && hot)
@@ -186,7 +187,7 @@ public sealed partial class Stage
         {
             P.Fill(right, 12, new SKColor(0, 0, 0, 70));
             float ty = right.Top + 20;
-            foreach (var line in P.Wrap(sk.Why, right.Width - 28, 12).Take(3)) { P.Text(line, right.Left + 14, ty, 12, Theme.Dim); ty += 18; }
+            foreach (var line in P.Wrap(sk.DisplayWhy, right.Width - 28, 12).Take(3)) { P.Text(line, right.Left + 14, ty, 12, Theme.Dim); ty += 18; }
             var list = new SKRect(right.Left + 6, ty + 4, right.Right - 6, right.Bottom - 6);
             float total = sk.Items.Count * CleanItemRow;
             float maxScroll = Math.Max(0, total - list.Height);
@@ -222,8 +223,8 @@ public sealed partial class Stage
         ulong sel = 0; int n = 0;
         foreach (var k in cats) if (c.On.Contains(k.Id)) { sel += k.Bytes; n += k.Items.Count; }
         float fy = r.Bottom - 32;
-        P.Text(n == 0 ? "Check the categories to clean up" : $"{Items(n)} checked · {Theme.Bytes(sel)}", r.Left + 24, fy, 12.5f, Theme.Text, true);
-        string label = Ops.Trash != null ? $"Move to {Ops.Trash.DisplayName}" : "Delete…";
+        P.Text(n == 0 ? L.T("Check the categories to clean up") : L.P(n, "{0:N0} item checked · {1}|{0:N0} items checked · {1}", Theme.Bytes(sel)), r.Left + 24, fy, 12.5f, Theme.Text, true);
+        string label = Ops.Trash != null ? L.F("Move to {0}", Ops.Trash.DisplayName) : L.T("Delete…");
         var gb = new SKRect(r.Right - 16 - (P.Measure(label, 12.5f) + 32), r.Bottom - 48, r.Right - 16, r.Bottom - 16);
         if (ui.Button("cl-go", gb, label, primary: n > 0, enabled: n > 0)) RemoveChecked();
     }

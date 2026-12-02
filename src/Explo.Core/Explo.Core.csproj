@@ -2,5 +2,9 @@
   <PropertyGroup>
     <RootNamespace>Explo.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Interface translations (L.cs): Lang/<code>.json, embedded as Explo.Lang.<code>.json. -->
+    <EmbeddedResource Include="Lang\*.json" LogicalName="Explo.Lang.%(Filename).json" />
+  </ItemGroup>
 </Project>
 

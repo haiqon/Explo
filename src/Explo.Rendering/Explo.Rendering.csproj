@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Explo.Animation\Explo.Animation.csproj" />
+    <ProjectReference Include="..\Explo.Core\Explo.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- The app icon artwork (icons/), drawn wherever the logo appears in the UI. -->

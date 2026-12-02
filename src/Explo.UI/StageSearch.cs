@@ -29,7 +29,7 @@ public sealed partial class Stage
         var parsed = cur.parsedQuery = q.Trim().Length == 0 ? null : SearchQuery.Parse(q);
         if (search == null || parsed == null || parsed.IsEmpty)
         {
-            searchHits.Clear(); searchResults.Clear(); searchBusy = false; cur.searchNote = parsed?.Errors.Count > 0 ? "Not understood: " + string.Join(", ", parsed.Errors) : null;
+            searchHits.Clear(); searchResults.Clear(); searchBusy = false; cur.searchNote = parsed?.Errors.Count > 0 ? NotUnderstood + string.Join(", ", parsed.Errors) : null;
             return;
         }
         var cts = searchCts = new CancellationTokenSource();
@@ -126,16 +126,31 @@ public sealed partial class Stage
         ui.Block(resultsR);
     }
 
-    static readonly (string Example, string What)[] SyntaxHelp =
+    // Built when drawn, so the explanations follow the interface language (the examples are syntax and stay as they are).
+    static (string Example, string What)[] SyntaxHelp => new (string, string)[]
     {
-        ("report 2026", "all words in the name"),
-        ("\"two words\"   a|b   !tmp", "phrase · either · not"),
-        ("*.jpg   ext:png;gif   file:   folder:", "patterns, extensions, kind"),
-        ("size:>100mb   size:huge   type:video", "size and type, from the index"),
-        ("dm:today   dm:last7days   dm:older1year", "modified / created (read from disk)"),
-        ("content:\"TODO\"   regex:^IMG_\\d+", "inside text files · name pattern"),
-        ("path:docs\\   depth:<=2   sort:size", "path, depth, order"),
+        ("report 2026", L.T("all words in the name")),
+        ("\"two words\"   a|b   !tmp", L.T("phrase · either · not")),
+        ("*.jpg   ext:png;gif   file:   folder:", L.T("patterns, extensions, kind")),
+        ("size:>100mb   size:huge   type:video", L.T("size and type, from the index")),
+        ("dm:today   dm:last7days   dm:older1year", L.T("modified / created (read from disk)")),
+        ("content:\"TODO\"   regex:^IMG_\\d+", L.T("inside text files · name pattern")),
+        ("path:docs\\   depth:<=2   sort:size", L.T("path, depth, order")),
     };
+
+    /// <summary>A search note in the interface language. Notes are kept in English (they are matched by their start).</summary>
+    static string NoteText(string note) =>
+        note.StartsWith(NotUnderstood) ? L.F("Not understood: {0}", note[NotUnderstood.Length..]) : note switch
+        {
+            "largest first" => L.T("largest first"),
+            "by name" => L.T("by name"),
+            "newest first" => L.T("newest first"),
+            "best matches first" => L.T("best matches first"),
+            "Dates and contents can't be searched inside an archive: extract it first." => L.T("Dates and contents can't be searched inside an archive: extract it first."),
+            _ when note.StartsWith("more than ") && note.EndsWith(" matches: largest first") => L.F("more than {0} matches: largest first", note["more than ".Length..^" matches: largest first".Length]),
+            _ => L.T(note),
+        };
+    const string NotUnderstood = "Not understood: ";
 
     void DrawResults()
     {
@@ -181,8 +196,8 @@ public sealed partial class Stage
         cur.resultScroll = Math.Clamp(cur.resultScroll, 0, Math.Max(0, n - rows));
         if (n == 0)
         {
-            string msg = searchBusy ? (cur.searchProgress.total > 0 ? $"Checking on disk… {cur.searchProgress.done:N0} of {cur.searchProgress.total:N0}" : "Searching…")
-                                    : cur.searchNote?.StartsWith("Not understood") == true || cur.searchNote?.StartsWith("Dates") == true ? cur.searchNote! : "No matches";
+            string msg = searchBusy ? (cur.searchProgress.total > 0 ? L.F("Checking on disk… {0:N0} of {1:N0}", cur.searchProgress.done, cur.searchProgress.total) : L.T("Searching…"))
+                                    : cur.searchNote?.StartsWith("Not understood") == true || cur.searchNote?.StartsWith("Dates") == true ? NoteText(cur.searchNote!) : L.T("No matches");
             P.Text(P.Fit(msg, list.Width - 20, 12), list.MidX, list.MidY, 12, Theme.Dim, false, 0);
         }
         P.C.Save();
@@ -228,11 +243,11 @@ public sealed partial class Stage
         // Footer: how many, how ordered, progress.
         float fy = r.Bottom - ResultsFoot / 2;
         string count = searchBusy
-            ? (cur.searchProgress.total > 0 ? $"checking {cur.searchProgress.done:N0} / {cur.searchProgress.total:N0} on disk…" : "searching…")
-            : searchHits.Count == 0 ? "" : searchHits.Count > n ? $"{searchHits.Count:N0} matches · first {n:N0} listed" : $"{searchHits.Count:N0} matches";
-        if (!searchBusy && cur.searchNote != null && searchHits.Count > 0) count += " · " + cur.searchNote;
+            ? (cur.searchProgress.total > 0 ? L.F("checking {0:N0} / {1:N0} on disk…", cur.searchProgress.done, cur.searchProgress.total) : L.T("searching…"))
+            : searchHits.Count == 0 ? "" : searchHits.Count > n ? L.P(searchHits.Count, "{0:N0} match · first {1:N0} listed|{0:N0} matches · first {1:N0} listed", n) : L.P(searchHits.Count, "{0:N0} match|{0:N0} matches");
+        if (!searchBusy && cur.searchNote != null && searchHits.Count > 0) count += " · " + NoteText(cur.searchNote);
         P.Text(P.Fit(count, r.Width - 260, 11), r.Left + 14, fy, 11, Theme.Dim);
-        P.Text("↑ ↓  Enter go to  ·  Ctrl+Enter open", r.Right - 14, fy, 11, Theme.Dim.A(0.75f), false, 1);
+        P.Text(L.T("↑ ↓  Enter go to  ·  Ctrl+Enter open"), r.Right - 14, fy, 11, Theme.Dim.A(0.75f), false, 1);
         if (searchBusy) Working();
     }
 
@@ -259,7 +274,7 @@ public sealed partial class Stage
         float x = r.Left + 16, y = r.Top + 22;
         if (State.RecentSearches.Count > 0)
         {
-            P.Text("RECENT", x, y, 10.5f, Theme.Dim, true);
+            P.Text(L.T("RECENT"), x, y, 10.5f, Theme.Dim, true);
             y += 22;
             foreach (var s in State.RecentSearches.Take(6).ToArray())
             {
@@ -273,7 +288,7 @@ public sealed partial class Stage
             }
             y += 8;
         }
-        P.Text("SYNTAX", x, y, 10.5f, Theme.Dim, true);
+        P.Text(L.T("SYNTAX"), x, y, 10.5f, Theme.Dim, true);
         y += 22;
         foreach (var (ex, what) in SyntaxHelp)
         {

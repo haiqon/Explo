@@ -1,4 +1,5 @@
 // Explo, MIT License. See LICENSE.
+using Explo.Core;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
@@ -39,7 +40,18 @@ public sealed class DuplicateReport
 }
 
 /// <summary>Progress of a search for duplicates: what it is doing, and how far (bytes).</summary>
-public readonly record struct DuplicateProgress(string Phase, long Done, long Total);
+public readonly record struct DuplicateProgress(string Phase, long Done, long Total)
+{
+    /// <summary><see cref="Phase"/> in the interface language (Phase stays English); no phase yet is "Grouping by size".</summary>
+    public string PhaseText => Phase switch
+    {
+        null => L.T("Grouping by size"),
+        "Grouping by size" => L.T("Grouping by size"),
+        "Comparing beginnings and ends" => L.T("Comparing beginnings and ends"),
+        "Comparing whole files" => L.T("Comparing whole files"),
+        _ => Phase,
+    };
+}
 
 /// <summary>
 /// Finds files with identical contents in three passes, each only over what the last one left: equal sizes,

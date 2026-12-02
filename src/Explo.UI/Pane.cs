@@ -124,7 +124,7 @@ sealed class Pane
     {
         get
         {
-            if (scanRoot == null) return "New tab";
+            if (scanRoot == null) return L.T("New tab");
             return TitleOf(scanRoot);
         }
     }

@@ -65,21 +65,37 @@ public sealed partial class Stage
         };
     }
 
+    /// <summary>The name the automatic workspace is saved under (English, kept in spaces.json; shown through <see cref="WorkspaceName"/>).</summary>
     const string AutoName = "Before switching (automatic)";
+
+    /// <summary>A workspace's name as shown: the automatic one in the interface language.</summary>
+    static string WorkspaceName(string name) => name == AutoName ? L.T("Before switching (automatic)") : name;
+
+    /// <summary>The name of mark colour <paramref name="i"/> in the interface language.</summary>
+    static string MarkColorName(int i) => i switch
+    {
+        0 => L.T("None"),
+        1 => L.T("Red"),
+        2 => L.T("Amber"),
+        3 => L.T("Green"),
+        4 => L.T("Blue"),
+        5 => L.T("Violet"),
+        _ => L.T(ItemMark.ColorNames[i]),
+    };
 
     void OpenWorkspace(NamedWorkspace w)
     {
         if (w.Tabs.Count == 0) return;
         if (w.Name != AutoName) Spaces.SaveWorkspace(Snapshot(AutoName));
         RestoreTabs(w.Tabs, w.ActiveTab, w.SplitTab, w.SplitAt);
-        Toast($"Workspace \"{w.Name}\": {Items(w.Tabs.Count).Replace("item", "tab")}");
+        Toast(L.P(w.Tabs.Count, "Workspace \"{1}\": {0:N0} tab|Workspace \"{1}\": {0:N0} tabs", WorkspaceName(w.Name)));
     }
 
     void AskSaveWorkspace()
     {
-        Input("Save workspace", $"Name for these {tabs.Count(p => p.scanRoot != null)} tabs (an existing name is replaced)", "Workspace", selectStem: false,
-              n => n.Trim().Length == 0 ? "Give it a name" : n.Trim() == AutoName ? "That name is used for the automatic one" : null,
-              n => { Spaces.SaveWorkspace(Snapshot(n.Trim())); Toast($"Saved \"{n.Trim()}\""); });
+        Input(L.T("Save workspace"), L.P(tabs.Count(p => p.scanRoot != null), "Name for this {0} tab (an existing name is replaced)|Name for these {0} tabs (an existing name is replaced)"), L.T("Workspace"), selectStem: false,
+              n => n.Trim().Length == 0 ? L.T("Give it a name") : n.Trim() == AutoName ? L.T("That name is used for the automatic one") : null,
+              n => { Spaces.SaveWorkspace(Snapshot(n.Trim())); Toast(L.F("Saved \"{0}\"", n.Trim())); });
     }
 
     // ---------- places ----------
@@ -91,7 +107,7 @@ public sealed partial class Stage
         var path = ix.PathOf(id);
         string label = id == 0 ? Pane.TitleOf(ix.RootPath) : ix.Name[id];
         Spaces.AddPlace(new Place { Label = label, Root = scanRoot, Path = path, View = (int)view, CamX = camX, CamY = camY, Zoom = tgtZ });
-        Toast($"Pinned \"{label}\" to places");
+        Toast(L.F("Pinned \"{0}\" to places", label));
     }
 
     void GoToPlace(Place pl)
@@ -99,7 +115,7 @@ public sealed partial class Stage
         var tab = tabs.FirstOrDefault(p => p.scanRoot != null && NameRules.PathsEqual(p.scanRoot, pl.Root));
         if (tab == null)
         {
-            if (!Directory.Exists(pl.Root) && !File.Exists(pl.Root)) { Toast($"\"{pl.Root}\" is not there any more"); return; }
+            if (!Directory.Exists(pl.Root) && !File.Exists(pl.Root)) { Toast(L.F("\"{0}\" is not there any more", pl.Root)); return; }
             tab = NewTab(pl.Root, viewMode: pl.View, select: pl.Path);
             tab.cameraOnLoad = pl.CamX is { } x && pl.CamY is { } y && pl.Zoom is { } z ? (x, y, z) : null;
             return;
@@ -107,7 +123,7 @@ public sealed partial class Stage
         ShowTab(tab);
         On(tab, () =>
         {
-            if (ix?.Find(pl.Path) is not uint id) { Toast($"\"{pl.Label}\" is not in this tab any more"); return; }
+            if (ix?.Find(pl.Path) is not uint id) { Toast(L.F("\"{0}\" is not in this tab any more", pl.Label)); return; }
             Select(id);
             if (view == ViewMode.Map && pl.CamX is { } x && pl.CamY is { } y && pl.Zoom is { } z) FlyCamera(x, y, z);
             else FitTo(id, true);
@@ -126,7 +142,7 @@ public sealed partial class Stage
         }
         bool dir = Directory.Exists(path);
         var folder = dir ? path : Path.GetDirectoryName(path);
-        if (folder == null || !Directory.Exists(folder)) { Toast($"\"{path}\" is not there any more"); return; }
+        if (folder == null || !Directory.Exists(folder)) { Toast(L.F("\"{0}\" is not there any more", path)); return; }
         NewTab(folder, select: dir ? null : path);
     }
 
@@ -174,26 +190,26 @@ public sealed partial class Stage
     void AskMark(uint id)
     {
         if (ix == null || id == NoId) return;
-        if (InArchive) { Toast("Items inside an archive can't be marked."); return; }
+        if (InArchive) { Toast(L.T("Items inside an archive can't be marked.")); return; }
         var path = ix.PathOf(id);
         var old = Spaces.MarkOf(path);
         string name = id == 0 ? ix.RootPath : ix.Name[id];
         var d = new Dialog
         {
-            Title = $"Mark \"{name}\"", HasField = true, FieldLabel = "Note (optional)", Text = old?.Note ?? "",
+            Title = L.F("Mark \"{0}\"", name), HasField = true, FieldLabel = L.T("Note (optional)"), Text = old?.Note ?? "",
             EscapeResult = -1, EnterResult = Math.Max(1, old?.Color ?? 4),
         };
         d.Caret = d.Text.Length;
-        for (int i = 1; i < ItemMark.ColorNames.Length; i++) d.Buttons.Add(new DialogButton { Label = ItemMark.ColorNames[i], Result = i, Primary = i == (old?.Color ?? 4) });
-        d.Buttons.Insert(0, new DialogButton { Label = "Cancel", Result = -1 });
-        d.Buttons.Add(new DialogButton { Label = "Note only", Result = 0 });
-        if (old != null) d.Buttons.Add(new DialogButton { Label = "Remove", Result = 100, Danger = true });
+        for (int i = 1; i < ItemMark.ColorNames.Length; i++) d.Buttons.Add(new DialogButton { Label = MarkColorName(i), Result = i, Primary = i == (old?.Color ?? 4) });
+        d.Buttons.Insert(0, new DialogButton { Label = L.T("Cancel"), Result = -1 });
+        d.Buttons.Add(new DialogButton { Label = L.T("Note only"), Result = 0 });
+        if (old != null) d.Buttons.Add(new DialogButton { Label = L.T("Remove"), Result = 100, Danger = true });
         d.Done = r =>
         {
             if (r < 0) return;
-            if (r == 100) { Spaces.SetMark(path, null); Toast("Mark removed"); return; }
+            if (r == 100) { Spaces.SetMark(path, null); Toast(L.T("Mark removed")); return; }
             var mark = new ItemMark(r, d.Text);
-            if (mark.IsEmpty) { Toast("A mark needs a colour or a note"); return; }
+            if (mark.IsEmpty) { Toast(L.T("A mark needs a colour or a note")); return; }
             Spaces.SetMark(path, mark);
         };
         dialogs.Add(d);
@@ -242,8 +258,8 @@ public sealed partial class Stage
         P.Glass(r, 22, a);
         if (t < 0.5f || spacesClosing) return;
         if (ui.Button("sp-close", new SKRect(r.Right - 54, r.Top + 14, r.Right - 16, r.Top + 46), "×", size: 18)) { CloseSpaces(); return; }
-        P.Text("Spaces", r.Left + 22, r.Top + 28, 16, Theme.Text, true);
-        P.Text("Workspaces of tabs, pinned places and marked items", r.Left + 22, r.Top + 47, 11.5f, Theme.Dim);
+        P.Text(L.T("Spaces"), r.Left + 22, r.Top + 28, 16, Theme.Text, true);
+        P.Text(L.T("Workspaces of tabs, pinned places and marked items"), r.Left + 22, r.Top + 47, 11.5f, Theme.Dim);
 
         float colW = (r.Width - 32 - 2 * 12) / 3;
         var c0 = new SKRect(r.Left + 16, r.Top + 70, r.Left + 16 + colW, r.Bottom - 16);
@@ -252,18 +268,20 @@ public sealed partial class Stage
 
         // Workspaces
         var ws = Spaces.Workspaces.ToList();
-        Column(c0, "WORKSPACES", "Save current tabs…", true, AskSaveWorkspace, ws.Count, ref spacesScroll0, (i, row, hot) =>
+        Column(c0, "WORKSPACES", L.T("WORKSPACES"), L.T("Save current tabs…"), true, AskSaveWorkspace, ws.Count, ref spacesScroll0, (i, row, hot) =>
         {
             var w = ws[i];
-            P.Text(P.Fit(w.Name, row.Width - 60, 12.5f, true), row.Left + 12, row.Top + 15, 12.5f, Theme.Text, true);
-            string sub = $"{w.Tabs.Count} tab{(w.Tabs.Count == 1 ? "" : "s")}{(w.SplitTab >= 0 ? ", split" : "")} · {w.SavedUtc.ToLocalTime():yyyy-MM-dd HH:mm}";
+            P.Text(P.Fit(WorkspaceName(w.Name), row.Width - 60, 12.5f, true), row.Left + 12, row.Top + 15, 12.5f, Theme.Text, true);
+            string sub = w.SplitTab >= 0
+                ? L.P(w.Tabs.Count, "{0} tab, split · {1:yyyy-MM-dd HH:mm}|{0} tabs, split · {1:yyyy-MM-dd HH:mm}", w.SavedUtc.ToLocalTime())
+                : L.P(w.Tabs.Count, "{0} tab · {1:yyyy-MM-dd HH:mm}|{0} tabs · {1:yyyy-MM-dd HH:mm}", w.SavedUtc.ToLocalTime());
             P.Text(P.Fit(sub, row.Width - 60, 11), row.Left + 12, row.Top + 33, 11, Theme.Dim);
             return () => { CloseSpaces(); OpenWorkspace(w); };
-        }, i => { var w = ws[i]; Confirm("Delete workspace?", $"\"{w.Name}\" will be forgotten (no files are touched).", "Delete", false, () => Spaces.DeleteWorkspace(w.Name)); });
+        }, i => { var w = ws[i]; Confirm(L.T("Delete workspace?"), L.F("\"{0}\" will be forgotten (no files are touched).", WorkspaceName(w.Name)), L.T("Delete"), false, () => Spaces.DeleteWorkspace(w.Name)); });
 
         // Places
         var places = Spaces.Places.ToList();
-        Column(c1, "PLACES", "Pin the selected folder", ix != null && !InArchive, () => PinPlace(selected), places.Count, ref spacesScroll1, (i, row, hot) =>
+        Column(c1, "PLACES", L.T("PLACES"), L.T("Pin the selected folder"), ix != null && !InArchive, () => PinPlace(selected), places.Count, ref spacesScroll1, (i, row, hot) =>
         {
             var pl = places[i];
             P.Text(P.Fit(pl.Label, row.Width - 60, 12.5f, true), row.Left + 12, row.Top + 15, 12.5f, Theme.Text, true);
@@ -273,7 +291,7 @@ public sealed partial class Stage
 
         // Marks
         var marks = Spaces.Marks.OrderBy(kv => kv.Value.Color == 0 ? 99 : kv.Value.Color).ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).ToList();
-        Column(c2, "MARKS", "Mark the selection…", ix != null && !InArchive && selected != NoId, () => AskMark(selected), marks.Count, ref spacesScroll2, (i, row, hot) =>
+        Column(c2, "MARKS", L.T("MARKS"), L.T("Mark the selection…"), ix != null && !InArchive && selected != NoId, () => AskMark(selected), marks.Count, ref spacesScroll2, (i, row, hot) =>
         {
             var (path, mk) = (marks[i].Key, marks[i].Value);
             P.Circle(row.Left + 16, row.Top + 15, 5, MarkColors[Math.Clamp(mk.Color, 0, MarkColors.Length - 1)]);
@@ -283,16 +301,17 @@ public sealed partial class Stage
         }, i => Spaces.SetMark(marks[i].Key, null));
     }
 
-    /// <summary>One column of the card: a title, an action button, rows (click to use, × to remove), scrolling.</summary>
-    void Column(SKRect c, string title, string action, bool actionEnabled, Action onAction, int count, ref float scroll,
+    /// <summary>One column of the card: a title, an action button, rows (click to use, × to remove), scrolling.
+    /// <paramref name="id"/> (English) names its controls; <paramref name="title"/> is the shown heading.</summary>
+    void Column(SKRect c, string id, string title, string action, bool actionEnabled, Action onAction, int count, ref float scroll,
                 Func<int, SKRect, bool, Action> drawRow, Action<int> remove)
     {
         P.Fill(c, 14, new SKColor(0, 0, 0, 70));
         P.Text(title, c.Left + 14, c.Top + 20, 10.5f, Theme.Dim, true);
-        if (ui.Button("sp-act" + title, new SKRect(c.Left + 10, c.Top + 36, c.Right - 10, c.Top + 66), action, enabled: actionEnabled)) onAction();
+        if (ui.Button("sp-act" + id, new SKRect(c.Left + 10, c.Top + 36, c.Right - 10, c.Top + 66), action, enabled: actionEnabled)) onAction();
         var list = new SKRect(c.Left + 6, c.Top + 76, c.Right - 6, c.Bottom - 6);
         const float Row = 48;
-        if (count == 0) { P.Text("Nothing yet", list.MidX, list.Top + 30, 12, Theme.Dim, false, 0); return; }
+        if (count == 0) { P.Text(L.T("Nothing yet"), list.MidX, list.Top + 30, 12, Theme.Dim, false, 0); return; }
         float maxScroll = Math.Max(0, count * Row - list.Height);
         if (list.Contains(mx, my) && ui.Wheel != 0) { scroll = Math.Clamp(scroll - ui.Wheel * 60, 0, maxScroll); ui.Wheel = 0; }
         scroll = Math.Clamp(scroll, 0, maxScroll);
@@ -306,10 +325,10 @@ public sealed partial class Stage
             if (hot) P.Fill(row, 10, Theme.CtlHot.A(0.7f));
             var use = drawRow(i, row, hot);
             var x = new SKRect(row.Right - 34, row.MidY - 13, row.Right - 8, row.MidY + 13);
-            if (hot && ui.Button("sp-x" + title + i, x, "×", size: 15)) { remove(i); break; }
+            if (hot && ui.Button("sp-x" + id + i, x, "×", size: 15)) { remove(i); break; }
             if (hot && !x.Contains(mx, my)) ui.Cursor = 1;
-            if (hot && ui.Pressed && !x.Contains(mx, my)) ui.Active = "sp-row" + title + i;
-            if (ui.Active == "sp-row" + title + i && ui.Released && hot && !x.Contains(mx, my)) { use(); break; }
+            if (hot && ui.Pressed && !x.Contains(mx, my)) ui.Active = "sp-row" + id + i;
+            if (ui.Active == "sp-row" + id + i && ui.Released && hot && !x.Contains(mx, my)) { use(); break; }
         }
         P.C.Restore();
     }

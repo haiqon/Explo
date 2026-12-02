@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Explo.Analytics;
+using Explo.Core;
 
 namespace Explo.Search;
 
@@ -17,7 +18,7 @@ public enum RuleAction { MoveTo, CopyTo, Rename, Trash }
 public sealed class AutomationRule
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
-    public string Name { get; set; } = "New rule";
+    public string Name { get; set; } = L.T("New rule");
     public bool Enabled { get; set; } = true;
     public string Folder { get; set; } = "";
     public bool IncludeSubfolders { get; set; }
@@ -37,7 +38,23 @@ public sealed class AutomationRule
 }
 
 /// <summary>One planned step: a file and where it goes (null for Trash), or why it is left alone.</summary>
-public sealed record PlannedStep(string Source, string? Destination, string? Skipped = null);
+public sealed record PlannedStep(string Source, string? Destination, string? Skipped = null)
+{
+    /// <summary><see cref="Skipped"/> in the interface language (Skipped stays English: tests and the UI compare it).</summary>
+    public string? SkippedText => Skipped switch
+    {
+        null => null,
+        "the new name is not valid" => L.T("the new name is not valid"),
+        "already named so" => L.T("already named so"),
+        "another file gets this name" => L.T("another file gets this name"),
+        "a file with this name exists" => L.T("a file with this name exists"),
+        "already there" => L.T("already there"),
+        "another file goes to the same place" => L.T("another file goes to the same place"),
+        "a file with this name is there" => L.T("a file with this name is there"),
+        "still being written" => L.T("still being written"),
+        _ => Skipped,
+    };
+}
 
 public sealed record AutomationPlan(AutomationRule Rule, IReadOnlyList<PlannedStep> Steps, IReadOnlyList<string> Errors)
 {
@@ -57,25 +74,25 @@ public static class AutomationPlanner
     public static List<string> Check(AutomationRule r)
     {
         var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(r.Folder)) errors.Add("Choose a folder.");
-        else if (!Path.IsPathFullyQualified(r.Folder)) errors.Add("The folder must be a full path.");
-        else if (!Directory.Exists(r.Folder)) errors.Add("The folder does not exist.");
+        if (string.IsNullOrWhiteSpace(r.Folder)) errors.Add(L.T("Choose a folder."));
+        else if (!Path.IsPathFullyQualified(r.Folder)) errors.Add(L.T("The folder must be a full path."));
+        else if (!Directory.Exists(r.Folder)) errors.Add(L.T("The folder does not exist."));
         var q = SearchQuery.Parse(r.Condition);
         errors.AddRange(q.Errors);
         switch (r.Action)
         {
             case RuleAction.MoveTo or RuleAction.CopyTo:
-                if (string.IsNullOrWhiteSpace(r.Target)) errors.Add("Choose where the files go.");
-                else if (!Path.IsPathFullyQualified(FixedPart(r.Target).Length > 0 ? FixedPart(r.Target) : r.Target)) errors.Add("The destination must be a full path.");
+                if (string.IsNullOrWhiteSpace(r.Target)) errors.Add(L.T("Choose where the files go."));
+                else if (!Path.IsPathFullyQualified(FixedPart(r.Target).Length > 0 ? FixedPart(r.Target) : r.Target)) errors.Add(L.T("The destination must be a full path."));
                 else if (TokenErrors(r.Target, forName: false) is { } te) errors.Add(te);
                 break;
             case RuleAction.Rename:
-                if (string.IsNullOrWhiteSpace(r.Pattern)) errors.Add("Give a name pattern.");
+                if (string.IsNullOrWhiteSpace(r.Pattern)) errors.Add(L.T("Give a name pattern."));
                 else if (TokenErrors(r.Pattern, forName: true) is { } pe) errors.Add(pe);
-                else if (r.Pattern.IndexOfAny(new[] { '/', '\\' }) >= 0) errors.Add("A name pattern can't contain / or \\.");
+                else if (r.Pattern.IndexOfAny(new[] { '/', '\\' }) >= 0) errors.Add(L.T("A name pattern can't contain / or \\."));
                 break;
         }
-        if (r.RunOnChange && r.Action == RuleAction.Trash) errors.Add("Rules that send files to the trash run only when you start them.");
+        if (r.RunOnChange && r.Action == RuleAction.Trash) errors.Add(L.T("Rules that send files to the trash run only when you start them."));
         return errors;
     }
 
@@ -85,9 +102,9 @@ public static class AutomationPlanner
         {
             var t = m.Groups[1].Value.ToLowerInvariant();
             bool ok = t is "ext" or "type" or "yyyy" or "mm" or "dd" or "date" or "parent" || (forName && t is "name" or "n");
-            if (!ok) return $"Unknown token {m.Value}.";
+            if (!ok) return L.F("Unknown token {0}.", m.Value);
             if (m.Groups[2].Success && t is "date")
-                try { _ = DateTime.Now.ToString(m.Groups[2].Value, CultureInfo.InvariantCulture); } catch (FormatException) { return $"Bad date format in {m.Value}."; }
+                try { _ = DateTime.Now.ToString(m.Groups[2].Value, CultureInfo.InvariantCulture); } catch (FormatException) { return L.F("Bad date format in {0}.", m.Value); }
         }
         return null;
     }
@@ -114,7 +131,7 @@ public static class AutomationPlanner
         foreach (var (file, depth) in Files(root, rule.IncludeSubfolders, exclude, ct))
         {
             ct.ThrowIfCancellationRequested();
-            if (n >= MaxFiles) { errors.Add($"Stopped after {MaxFiles:N0} files."); break; }
+            if (n >= MaxFiles) { errors.Add(L.P(MaxFiles, "Stopped after {0:N0} file.|Stopped after {0:N0} files.")); break; }
             FileInfo fi;
             try { fi = new FileInfo(file); if (!fi.Exists) continue; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
@@ -245,16 +262,16 @@ public sealed class AutomationStore
             // Never lose rules to a file that can't be read: it is kept beside, and said so.
             s = new();
             var keep = file + ".unreadable";
-            try { File.Copy(file, keep, true); s.LoadError = $"The saved rules could not be read ({ex.Message}); the file was kept as {Path.GetFileName(keep)}."; }
+            try { File.Copy(file, keep, true); s.LoadError = L.F("The saved rules could not be read ({0}); the file was kept as {1}.", ex.Message, Path.GetFileName(keep)); }
             catch (Exception ex2) when (ex2 is IOException or UnauthorizedAccessException)
             {
-                s.LoadError = "The saved rules could not be read, and could not be kept aside: changes are not saved this session.";
+                s.LoadError = L.T("The saved rules could not be read, and could not be kept aside: changes are not saved this session.");
                 file = "";
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            s = new() { LoadError = $"The saved rules could not be opened ({ex.Message}): changes are not saved this session." };
+            s = new() { LoadError = L.F("The saved rules could not be opened ({0}): changes are not saved this session.", ex.Message) };
             file = "";
         }
         s.file = file;

@@ -3,6 +3,7 @@
 //   src/UltraExplorer/Services/FileThumbnailService.cs (ExtractShellThumbnail, the STA worker, the COM
 //   declarations, ThumbnailFileStamp.CanReadContent). Copyright (c) 2026 UltraExplorer contributors, MIT License.
 
+using Explo.Core;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Explo.Preview;
@@ -55,7 +56,7 @@ public sealed class ShellThumbnailPreview : IPreviewProvider, IDisposable
         return new PreviewResult
         {
             Image = img, Kind = "image",
-            Details = new List<(string, string)> { ("Picture", "Windows thumbnail handler"), ("Size", $"{r.w} × {r.h}") },
+            Details = new List<(string, string)> { ("Picture", L.T("Windows thumbnail handler")), ("Size", $"{r.w} × {r.h}") },
         };
     }
 

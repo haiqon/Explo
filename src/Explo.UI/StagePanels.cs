@@ -36,7 +36,11 @@ public sealed partial class Stage
     void LayoutPanels()
     {
         headerR = new SKRect(16, 16, Math.Min(W - 16, 16 + Math.Max(360, W * 0.45f)), 60);
-        float dw = Math.Min(W - 32, 720);
+        // Wider when translated button labels are longer than the English, so the search box keeps its room.
+        float extra = 0;
+        foreach (var (label, min) in new[] { (L.T("Open folder"), 96f), (L.T("Rescan"), 72f), (L.T("Fit"), 52f), (L.T("Up"), 44f), (L.T("Info"), 58f), (L.T("Settings"), 92f) })
+            extra += Math.Max(0, P.Measure(label, 12.5f) + 26 - min);
+        float dw = Math.Min(W - 32, 720 + extra);
         dockR = new SKRect(W / 2 - dw / 2, H - 68, W / 2 + dw / 2, H - 16);
         infoR = new SKRect(W - InfoW - 16, 76, W - 16, Math.Min(H - 84, 76 + 520));
         LayoutViewSwitcher();
@@ -65,12 +69,12 @@ public sealed partial class Stage
         x += P.Text("Explo", x, r.MidY, 15, Theme.Text, true) + 12;
         P.Line(x, r.Top + 12, x, r.Bottom - 12, Theme.Line);
         x += 12;
-        string path = ix == null ? (scanning ? "Indexing…" : "No folder") : ix.PathOf(hover != NoId ? hover : selected);
+        string path = ix == null ? (scanning ? L.T("Indexing…") : L.T("No folder")) : ix.PathOf(hover != NoId ? hover : selected);
         P.Text(P.Fit(path, r.Right - x - 14, 12.5f), x, r.MidY, 12.5f, Theme.Dim);
 
         if (ix != null)
         {
-            string stat = $"{MethodName(ix.Method)} · {ix.LiveCount:N0} items · {WatchStatus()}";
+            string stat = L.P(ix.LiveCount, "{1} · {0:N0} item · {2}|{1} · {0:N0} items · {2}", MethodName(ix.Method), WatchStatus());
             float sw = P.Measure(stat, 11.5f) + 28;
             var sr = new SKRect(W - 16 - sw, 22, W - 16, 54);
             if (sr.Left > viewsR.Right + 8)
@@ -88,18 +92,21 @@ public sealed partial class Stage
         P.Glass(r, r.Height / 2);
         float x = r.Left + 10, y0 = r.Top + 9, y1 = r.Bottom - 9;
         SKRect Btn(float w) { var b = new SKRect(x, y0, x + w, y1); x += w + 8; return b; }
+        // Buttons grow with their label (translations are often longer than the English); the search box takes the rest.
+        float W(string label, float min) => Math.Max(min, P.Measure(label, 12.5f) + 26);
 
-        if (ui.Button("open", Btn(96), "Open folder")) PickRoot();
-        if (ui.Button("rescan", Btn(72), "Rescan", enabled: scanRoot != null && !scanning) && scanRoot != null) Scan(scanRoot);
-        if (ui.Button("fit", Btn(52), "Fit", enabled: ix != null)) FitTo(selected, true);
-        if (ui.Button("up", Btn(44), "Up", enabled: ix != null && selected != 0) && ix != null) { Select(ix.Parent[selected]); FitTo(selected, true); }
+        string open = L.T("Open folder"), rescan = L.T("Rescan"), fit = L.T("Fit"), up = L.T("Up"), info = L.T("Info"), settings = L.T("Settings");
+        if (ui.Button("open", Btn(W(open, 96)), open)) PickRoot();
+        if (ui.Button("rescan", Btn(W(rescan, 72)), rescan, enabled: scanRoot != null && !scanning) && scanRoot != null) Scan(scanRoot);
+        if (ui.Button("fit", Btn(W(fit, 52)), fit, enabled: ix != null)) FitTo(selected, true);
+        if (ui.Button("up", Btn(W(up, 44)), up, enabled: ix != null && selected != 0) && ix != null) { Select(ix.Parent[selected]); FitTo(selected, true); }
 
-        float settingsW = 92, infoW = 58;
+        float settingsW = W(settings, 92), infoW = W(info, 58);
         var sr = new SKRect(x, y0, r.Right - 10 - settingsW - infoW - 16, y1);
         DrawSearchBox(sr);
         x = sr.Right + 8;
-        if (ui.Button("info", Btn(infoW), "Info", on: infoOpen)) infoOpen = !infoOpen;
-        if (ui.Button("settings", Btn(settingsW), "Settings", on: settingsOpen)) { settingsOpen = !settingsOpen; }
+        if (ui.Button("info", Btn(infoW), info, on: infoOpen)) infoOpen = !infoOpen;
+        if (ui.Button("settings", Btn(settingsW), settings, on: settingsOpen)) { settingsOpen = !settingsOpen; }
     }
 
     void DrawSearchBox(SKRect r)
@@ -126,13 +133,13 @@ public sealed partial class Stage
         {
             if (searchFocus)
             {
-                P.Text(P.Fit("Name, *.ext, size:>1gb, dm:today…", r.Width - 50, 12), tx, cy, 12, Theme.Dim.A(0.8f));
+                P.Text(P.Fit(L.T("Name, *.ext, size:>1gb, dm:today…"), r.Width - 50, 12), tx, cy, 12, Theme.Dim.A(0.8f));
                 ui.TypedText("search", "", tx, cy, 12.5f, Theme.Text);   // so the first letter typed animates
                 ui.Caret("search", tx, cy, 15, Theme.AccentHot);
             }
             else
             {
-                P.Text("Search", tx, cy, 12.5f, Theme.Mix(Theme.Dim, Theme.Text, hv * 0.4f));
+                P.Text(L.T("Search"), tx, cy, 12.5f, Theme.Mix(Theme.Dim, Theme.Text, hv * 0.4f));
                 if (r.Width > 150) P.KeyCap("/", right, cy, 11, 0.9f);
             }
         }
@@ -174,7 +181,7 @@ public sealed partial class Stage
         uint id = selected;
         float x = r.Left + 18, y = r.Top + 24, w = r.Width - 36;
         bool dir = ix.IsDir(id);
-        P.Text(dir ? (id == 0 ? "ROOT" : "FOLDER") : "FILE", x, y, 10.5f, Theme.Accent, true);
+        P.Text(dir ? (id == 0 ? L.T("ROOT") : L.T("FOLDER")) : L.T("FILE"), x, y, 10.5f, Theme.Accent, true);
         y += 22;
         foreach (var line in P.Wrap(id == 0 ? ix.RootPath : ix.Name[id], w, 15, true).Take(3)) { P.Text(line, x, y, 15, Theme.Text, true); y += 20; }
         y += 4;
@@ -183,14 +190,14 @@ public sealed partial class Stage
         if (id != 0)
         {
             double share = ix.Size[0] == 0 ? 0 : (double)ix.Size[id] / ix.Size[0];
-            P.Text($"{share:P1} of {P.Fit(ix.Name[0], 140, 11.5f)}", x, y, 11.5f, Theme.Dim);
+            P.Text(L.F("{0:P1} of {1}", share, P.Fit(ix.Name[0], 140, 11.5f)), x, y, 11.5f, Theme.Dim);
             y += 18;
         }
-        if (dir) { P.Text($"{ix.ChildCount(id):N0} items inside", x, y, 11.5f, Theme.Dim); y += 18; }
+        if (dir) { P.Text(L.P(ix.ChildCount(id), "{0:N0} item inside|{0:N0} items inside"), x, y, 11.5f, Theme.Dim); y += 18; }
         if (MarkFor(id) is { } mark)
         {
             P.Circle(x + 5, y, 4.5f, MarkColors[Math.Clamp(mark.Color, 0, MarkColors.Length - 1)]);
-            var note = mark.Note.Length > 0 ? mark.Note : Explo.Workspaces.ItemMark.ColorNames[mark.Color] + " mark";
+            var note = mark.Note.Length > 0 ? mark.Note : L.F("{0} mark", MarkColorName(mark.Color));
             foreach (var line in P.Wrap(note, w - 16, 11.5f).Take(3)) { P.Text(line, x + 16, y, 11.5f, Theme.Text.A(0.9f)); y += 17; }
             y += 2;
         }
@@ -202,19 +209,19 @@ public sealed partial class Stage
 
         float by = r.Bottom - 50;
         float bw = (w - 8) / 2;
-        if (ui.Button("reveal", new SKRect(x, by, x + bw, by + 32), dir ? "Open" : "Open file"))
+        if (ui.Button("reveal", new SKRect(x, by, x + bw, by + 32), dir ? L.T("Open") : L.T("Open file")))
         {
             if (InArchive && dir) FitTo(id, true);
             else if (dir) shell.Open(ix.PathOf(id));
             else OpenFile(ix.PathOf(id));
         }
-        if (ui.Button("showin", new SKRect(x + bw + 8, by, x + w, by + 32), "Show in folder"))
+        if (ui.Button("showin", new SKRect(x + bw + 8, by, x + w, by + 32), L.T("Show in folder")))
             shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(id));
     }
 
     void DrawCategories(uint id, float x, ref float y, float w, float bottom)
     {
-        P.Text("BY TYPE", x, y, 10.5f, Theme.Dim, true);
+        P.Text(L.T("BY TYPE"), x, y, 10.5f, Theme.Dim, true);
         y += 18;
         if (!categories.TryGetValue(id, out var cats))
         {
@@ -228,7 +235,7 @@ public sealed partial class Stage
                     Later(pane, () => { if (index == ix) { categories[id] = c; categoriesPending.Remove(id); } });
                 });
             }
-            P.Text("Counting…", x, y + 4, 11.5f, Theme.Dim);
+            P.Text(L.T("Counting…"), x, y + 4, 11.5f, Theme.Dim);
             return;
         }
         ulong total = Math.Max(1UL, ix!.Size[id]);
@@ -251,7 +258,7 @@ public sealed partial class Stage
             if (y > bottom) break;
             var col = Theme.Hues[Math.Max(0, Array.IndexOf(CategoryOrder, c.Category)) % Theme.Hues.Length];
             P.Circle(x + 5, y, 4, col);
-            P.Text(c.Category, x + 16, y, 12, Theme.Text);
+            P.Text(TypeStats.Display(c.Category), x + 16, y, 12, Theme.Text);
             P.Text($"{c.Files:N0}", x + w * 0.58f, y, 11, Theme.Dim, false, 1);
             P.Text(Theme.Bytes(c.Bytes), x + w, y, 12, Theme.Text, false, 1);
             y += 22;
@@ -302,7 +309,7 @@ public sealed partial class Stage
             }
             P.C.Restore();
         }
-        else P.Text(previewBusy ? "Loading preview…" : "No preview", box.MidX, box.MidY, 11.5f, Theme.Dim, false, 0);
+        else P.Text(previewBusy ? L.T("Loading preview…") : L.T("No preview"), box.MidX, box.MidY, 11.5f, Theme.Dim, false, 0);
         y = box.Bottom;
     }
 

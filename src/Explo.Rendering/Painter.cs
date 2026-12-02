@@ -3,6 +3,7 @@
 //   StageDraw.cs (Stage.Glass)
 //   Copyright (c) 2026 whostea, MIT License.
 
+using System.Collections.Concurrent;
 using SkiaSharp;
 
 namespace Explo.Rendering;
@@ -423,20 +424,104 @@ public sealed class Painter
 
     public float Measure(string s, float size, bool bold = false)
     {
-        tp.Typeface = bold ? Bold : Regular; tp.TextSize = size;
-        return tp.MeasureText(s);
+        var face = bold ? Bold : Regular;
+        tp.TextSize = size;
+        if (!NeedsFallback(s, face)) { tp.Typeface = face; return tp.MeasureText(s); }
+        float w = 0;
+        foreach (var (start, len, f) in Runs(s, face, bold)) { tp.Typeface = f; w += tp.MeasureText(s.Substring(start, len)); }
+        tp.Typeface = face;
+        return w;
+    }
+
+    // ---------- font fallback ----------
+    // The interface face (Inter, Segoe UI...) has no Chinese, Japanese or Korean glyphs, and file names can hold any
+    // script. Text with characters the face lacks is drawn in runs, each in a system font that has them
+    // (SKFontManager.MatchCharacter), on the main face's baseline.
+
+    static readonly ConcurrentDictionary<(int, bool), SKTypeface?> fallbacks = new();
+    static readonly ConcurrentDictionary<(SKTypeface, int), bool> has = new();
+
+    /// <summary>Whether a character is drawn in <paramref name="face"/> itself.</summary>
+    static bool Covers(SKTypeface face, int cp) => cp < 0x0250 || has.GetOrAdd((face, cp), k => k.Item1.ContainsGlyph(k.Item2));
+
+    static int CodePoint(string s, int i, out int n)
+    {
+        if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { n = 2; return char.ConvertToUtf32(s[i], s[i + 1]); }
+        n = 1; return s[i];
+    }
+
+    static bool NeedsFallback(string s, SKTypeface face)
+    {
+        foreach (char ch in s) if (ch >= 0x0250) return NeedsFallbackSlow(s, face);
+        return false;
+    }
+
+    static bool NeedsFallbackSlow(string s, SKTypeface face)
+    {
+        for (int i = 0; i < s.Length;)
+        {
+            int cp = CodePoint(s, i, out int n);
+            if (!Covers(face, cp) && FallbackFor(cp, false) != null) return true;
+            i += n;
+        }
+        return false;
+    }
+
+    /// <summary>A system face with a glyph for <paramref name="cp"/>, or null (then the main face draws its box).</summary>
+    static SKTypeface? FallbackFor(int cp, bool bold) => fallbacks.GetOrAdd((cp, bold), k =>
+    {
+        var style = new SKFontStyle(k.Item2 ? SKFontStyleWeight.SemiBold : SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
+        var t = SKFontManager.Default.MatchCharacter(null, style, Explo.Core.L.Bcp47, k.Item1);
+        return t != null && t.ContainsGlyph(k.Item1) ? t : null;
+    });
+
+    /// <summary>Splits text into runs that one face can draw. Spaces and ASCII punctuation stay in the run they are in.</summary>
+    static List<(int Start, int Len, SKTypeface Face)> Runs(string s, SKTypeface face, bool bold)
+    {
+        var runs = new List<(int, int, SKTypeface)>();
+        int start = 0; SKTypeface? cur = null;
+        for (int i = 0; i < s.Length;)
+        {
+            int cp = CodePoint(s, i, out int n);
+            SKTypeface f;
+            if (!Covers(face, cp)) f = FallbackFor(cp, bold) ?? face;
+            else if (cur != null && cp < 0x80 && !char.IsLetterOrDigit((char)cp)) f = cur;
+            else f = face;
+            if (cur != null && f != cur) { runs.Add((start, i - start, cur)); start = i; }
+            cur = f;
+            i += n;
+        }
+        if (cur != null) runs.Add((start, s.Length - start, cur));
+        return runs;
     }
 
     /// <summary>Draws text vertically centred on cy. align: -1 left, 0 centre, 1 right. Returns the width.</summary>
     public float Text(string? s, float x, float cy, float size, SKColor c, bool bold = false, int align = -1)
     {
         if (string.IsNullOrEmpty(s)) return 0;
-        tp.Typeface = bold ? Bold : Regular; tp.TextSize = size; tp.Color = c;
-        float w = tp.MeasureText(s);
+        var face = bold ? Bold : Regular;
+        tp.Typeface = face; tp.TextSize = size; tp.Color = c;
         var m = tp.FontMetrics;
-        float bx = align < 0 ? x : align == 0 ? x - w / 2 : x - w;
-        C.DrawText(s, bx, cy - (m.Ascent + m.Descent) / 2, tp);
-        return w;
+        float baseline = cy - (m.Ascent + m.Descent) / 2;
+        if (!NeedsFallback(s, face))
+        {
+            float w = tp.MeasureText(s);
+            C.DrawText(s, align < 0 ? x : align == 0 ? x - w / 2 : x - w, baseline, tp);
+            return w;
+        }
+        var runs = Runs(s, face, bold);
+        var parts = new string[runs.Count];
+        float total = 0;
+        for (int i = 0; i < runs.Count; i++) { parts[i] = s.Substring(runs[i].Start, runs[i].Len); tp.Typeface = runs[i].Face; total += tp.MeasureText(parts[i]); }
+        float px = align < 0 ? x : align == 0 ? x - total / 2 : x - total;
+        for (int i = 0; i < runs.Count; i++)
+        {
+            tp.Typeface = runs[i].Face;
+            C.DrawText(parts[i], px, baseline, tp);
+            px += tp.MeasureText(parts[i]);
+        }
+        tp.Typeface = face;
+        return total;
     }
 
     static readonly SKTypeface MonoFace = MonoTypeface();

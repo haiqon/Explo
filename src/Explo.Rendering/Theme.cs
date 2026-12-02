@@ -36,9 +36,9 @@ public static class Theme
 
     public static string Bytes(ulong b)
     {
-        string[] u = { "B", "KB", "MB", "GB", "TB", "PB" };
+        string[] u = { Explo.Core.L.T("B"), Explo.Core.L.T("KB"), Explo.Core.L.T("MB"), Explo.Core.L.T("GB"), Explo.Core.L.T("TB"), Explo.Core.L.T("PB") };
         double v = b; int i = 0;
         while (v >= 1024 && i < u.Length - 1) { v /= 1024; i++; }
-        return i == 0 ? $"{b} B" : $"{v:0.#} {u[i]}";
+        return i == 0 ? $"{b} {u[0]}" : $"{v:0.#} {u[i]}";
     }
 }

@@ -5,6 +5,7 @@
 
 using System.Diagnostics;
 using System.Threading.Channels;
+using Explo.Core;
 
 namespace Explo.FileSystem;
 
@@ -49,7 +50,9 @@ public sealed class FileOperation
     public FileOperation? Reverses { get; init; }
 
     public OpState State { get; internal set; }
-    public string Title { get; internal set; } = "";
+    /// <summary>What the operation does, in the interface language (made when read, so a language change shows).</summary>
+    public string Title => TitleOf?.Invoke() ?? "";
+    internal Func<string>? TitleOf { get; set; }
     public string? Current { get; internal set; }
     public string? Error { get; internal set; }
     long totalBytes, doneBytes;
@@ -109,7 +112,7 @@ public sealed class FileOperationQueue : IDisposable
     public FileOperation Enqueue(OpKind kind, IEnumerable<string> sources, string? targetDir = null, string? newName = null, IReadOnlyList<string>? entries = null)
     {
         var op = new FileOperation { Kind = kind, Sources = sources.ToArray(), TargetDir = targetDir, NewName = newName, Entries = entries };
-        op.Title = Describe(op);
+        op.TitleOf = () => Describe(op);
         lock (all) { all.Add(op); if (all.Count > 200) all.RemoveAll(o => o.Finished && all.IndexOf(o) < all.Count - 100); }
         channel.Writer.TryWrite(op);
         Changed?.Invoke(op);
@@ -123,7 +126,7 @@ public sealed class FileOperationQueue : IDisposable
         lock (all) last = all.LastOrDefault(o => o.CanUndo);
         if (last == null) return null;
         var op = new FileOperation { Kind = OpKind.Undo, Reverses = last };
-        op.Title = "Undo: " + last.Title;
+        op.TitleOf = () => L.F("Undo: {0}", last.Title);
         last.Undone = true;
         lock (all) all.Add(op);
         channel.Writer.TryWrite(op);
@@ -133,34 +136,58 @@ public sealed class FileOperationQueue : IDisposable
 
     public FileOperation? LastUndoable { get { lock (all) return all.LastOrDefault(o => o.CanUndo); } }
 
-    static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
-
     string Describe(FileOperation op)
     {
-        string items = op.Sources.Count == 1 ? $"\"{Path.GetFileName(Path.TrimEndingDirectorySeparator(op.Sources[0]))}\"" : Count(op.Sources.Count, "item");
-        string into = "";
+        int n = op.Sources.Count;
+        bool one = n == 1;
+        string name = one ? Path.GetFileName(Path.TrimEndingDirectorySeparator(op.Sources[0])) : "";
+        string? to = null;
         if (op.TargetDir != null)
         {
             var leaf = Path.GetFileName(Path.TrimEndingDirectorySeparator(op.TargetDir));
-            into = " to " + (leaf.Length > 0 ? leaf : op.TargetDir);
+            to = leaf.Length > 0 ? leaf : op.TargetDir;
         }
+        string bin = trash?.DisplayName ?? L.T("Recycle Bin");
         return op.Kind switch
         {
-            OpKind.Copy => $"Copy {items}{into}",
-            OpKind.Move => $"Move {items}{into}",
-            OpKind.Rename => $"Rename {items} to \"{op.NewName}\"",
-            OpKind.Duplicate => $"Duplicate {items}",
-            OpKind.NewFolder => $"New folder \"{op.NewName}\"",
-            OpKind.NewFile => $"New file \"{op.NewName}\"",
-            OpKind.Trash => $"Move {items} to the {trash?.DisplayName ?? "Recycle Bin"}",
-            OpKind.Delete => $"Delete {items} permanently",
-            OpKind.Extract => op.Entries is { Count: > 0 } e
-                ? $"Extract {(e.Count == 1 ? "\"" + e[0].Split('/')[^1] + "\"" : Count(e.Count, "item"))} from {items}{into}"
-                : op.NewName != null ? $"Extract {items} to \"{op.NewName}\"" : $"Extract {items}{into}",
-            OpKind.Compress => $"Compress {items} to \"{op.NewName}\"",
-            OpKind.TestArchive => $"Test {items}",
+            OpKind.Copy => to == null
+                ? one ? L.F("Copy \"{0}\"", name) : L.P(n, "Copy {0} item|Copy {0} items")
+                : one ? L.F("Copy \"{0}\" to {1}", name, to) : L.P(n, "Copy {0} item to {1}|Copy {0} items to {1}", to),
+            OpKind.Move => to == null
+                ? one ? L.F("Move \"{0}\"", name) : L.P(n, "Move {0} item|Move {0} items")
+                : one ? L.F("Move \"{0}\" to {1}", name, to) : L.P(n, "Move {0} item to {1}|Move {0} items to {1}", to),
+            OpKind.Rename => one ? L.F("Rename \"{0}\" to \"{1}\"", name, op.NewName) : L.P(n, "Rename {0} item to \"{1}\"|Rename {0} items to \"{1}\"", op.NewName),
+            OpKind.Duplicate => one ? L.F("Duplicate \"{0}\"", name) : L.P(n, "Duplicate {0} item|Duplicate {0} items"),
+            OpKind.NewFolder => L.F("New folder \"{0}\"", op.NewName),
+            OpKind.NewFile => L.F("New file \"{0}\"", op.NewName),
+            OpKind.Trash => one ? L.F("Move \"{0}\" to the {1}", name, bin) : L.P(n, "Move {0} item to the {1}|Move {0} items to the {1}", bin),
+            OpKind.Delete => one ? L.F("Delete \"{0}\" permanently", name) : L.P(n, "Delete {0} item permanently|Delete {0} items permanently"),
+            OpKind.Extract => DescribeExtract(op, one, name, n, to),
+            OpKind.Compress => one ? L.F("Compress \"{0}\" to \"{1}\"", name, op.NewName) : L.P(n, "Compress {0} item to \"{1}\"|Compress {0} items to \"{1}\"", op.NewName),
+            OpKind.TestArchive => one ? L.F("Test \"{0}\"", name) : L.P(n, "Test {0} item|Test {0} items"),
             _ => op.Kind.ToString(),
         };
+    }
+
+    /// <summary>Title of an Extract: one archive (<paramref name="name"/>), all of it or some entries.</summary>
+    static string DescribeExtract(FileOperation op, bool one, string name, int n, string? to)
+    {
+        if (op.Entries is { Count: > 0 } e)
+        {
+            int k = e.Count;
+            string entry = e[0].Split('/')[^1];
+            if (!one) return to == null
+                ? k == 1 ? L.P(n, "Extract \"{1}\" from {0} item|Extract \"{1}\" from {0} items", entry) : L.P(n, "Extract {1} items from {0} item|Extract {1} items from {0} items", k)
+                : k == 1 ? L.P(n, "Extract \"{1}\" from {0} item to {2}|Extract \"{1}\" from {0} items to {2}", entry, to) : L.P(n, "Extract {1} items from {0} item to {2}|Extract {1} items from {0} items to {2}", k, to);
+            return to == null
+                ? k == 1 ? L.F("Extract \"{0}\" from \"{1}\"", entry, name) : L.P(k, "Extract {0} item from \"{1}\"|Extract {0} items from \"{1}\"", name)
+                : k == 1 ? L.F("Extract \"{0}\" from \"{1}\" to {2}", entry, name, to) : L.P(k, "Extract {0} item from \"{1}\" to {2}|Extract {0} items from \"{1}\" to {2}", name, to);
+        }
+        if (op.NewName != null)
+            return one ? L.F("Extract \"{0}\" to \"{1}\"", name, op.NewName) : L.P(n, "Extract {0} item to \"{1}\"|Extract {0} items to \"{1}\"", op.NewName);
+        return to == null
+            ? one ? L.F("Extract \"{0}\"", name) : L.P(n, "Extract {0} item|Extract {0} items")
+            : one ? L.F("Extract \"{0}\" to {1}", name, to) : L.P(n, "Extract {0} item to {1}|Extract {0} items to {1}", to);
     }
 
     async Task Run()
@@ -206,8 +233,8 @@ public sealed class FileOperationQueue : IDisposable
         var op = c.Op;
         foreach (var s in op.Sources)
         {
-            if (NameRules.EndsInDotOrSpace(s)) throw new IOException($"\"{Path.GetFileName(s)}\" ends in a dot or a space, which Windows tools mishandle; rename it first.");
-            if (op.Kind is OpKind.Move or OpKind.Trash or OpKind.Delete or OpKind.Rename && NameRules.IsRoot(s)) throw new IOException("A drive root cannot be moved, renamed or deleted.");
+            if (NameRules.EndsInDotOrSpace(s)) throw new IOException(L.F("\"{0}\" ends in a dot or a space, which Windows tools mishandle; rename it first.", Path.GetFileName(s)));
+            if (op.Kind is OpKind.Move or OpKind.Trash or OpKind.Delete or OpKind.Rename && NameRules.IsRoot(s)) throw new IOException(L.T("A drive root cannot be moved, renamed or deleted."));
         }
         switch (op.Kind)
         {
@@ -308,14 +335,14 @@ public sealed class FileOperationQueue : IDisposable
     async Task Transfer(Ctx c, bool move)
     {
         var op = c.Op;
-        var target = op.TargetDir ?? throw new IOException("No destination folder.");
-        if (!Directory.Exists(target)) throw new DirectoryNotFoundException($"The destination folder \"{target}\" does not exist.");
+        var target = op.TargetDir ?? throw new IOException(L.T("No destination folder."));
+        if (!Directory.Exists(target)) throw new DirectoryNotFoundException(L.F("The destination folder \"{0}\" does not exist.", target));
         var sources = move ? NameRules.WithoutNested(op.Sources) : op.Sources.Distinct(NameRules.PathComparer).ToArray();
         foreach (var s in sources)
         {
-            if (!NameRules.Exists(s)) throw new FileNotFoundException("The item is no longer there; nothing was changed.", s);
+            if (!NameRules.Exists(s)) throw new FileNotFoundException(L.T("The item is no longer there; nothing was changed."), s);
             if (Directory.Exists(s) && NameRules.IsInside(target, s) && !(move && NameRules.PathsEqual(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(s))!, target)))
-                throw new IOException($"\"{Path.GetFileName(s)}\" cannot be put inside itself.");
+                throw new IOException(L.F("\"{0}\" cannot be put inside itself.", Path.GetFileName(s)));
         }
         MeasureAll(c, sources);
         foreach (var s in sources)
@@ -469,7 +496,7 @@ public sealed class FileOperationQueue : IDisposable
         MeasureAll(c, c.Op.Sources);
         foreach (var s in c.Op.Sources)
         {
-            if (!NameRules.Exists(s)) throw new FileNotFoundException("The item is no longer there.", s);
+            if (!NameRules.Exists(s)) throw new FileNotFoundException(L.T("The item is no longer there."), s);
             await CopyTop(c, s, NameRules.DuplicatePath(s));
         }
     }
@@ -477,13 +504,13 @@ public sealed class FileOperationQueue : IDisposable
     async Task Rename(Ctx c)
     {
         var src = c.Op.Sources[0];
-        var name = c.Op.NewName ?? throw new IOException("No new name.");
+        var name = c.Op.NewName ?? throw new IOException(L.T("No new name."));
         if (NameRules.Validate(name) is { } why) throw new IOException(why);
-        var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(src)) ?? throw new IOException("The parent folder is unavailable.");
+        var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(src)) ?? throw new IOException(L.T("The parent folder is unavailable."));
         var dst = Path.Combine(parent, name);
-        if (!NameRules.Exists(src)) throw new FileNotFoundException("The item is no longer there.", src);
+        if (!NameRules.Exists(src)) throw new FileNotFoundException(L.T("The item is no longer there."), src);
         bool caseOnly = NameRules.PathsEqual(src, dst);
-        if (!caseOnly && NameRules.Exists(dst)) throw new IOException($"\"{name}\" already exists here.");
+        if (!caseOnly && NameRules.Exists(dst)) throw new IOException(L.F("\"{0}\" already exists here.", name));
         bool dir = Directory.Exists(src);
         await Guard(c, src, () =>
         {
@@ -503,7 +530,7 @@ public sealed class FileOperationQueue : IDisposable
 
     async Task Create(Ctx c, bool folder)
     {
-        var parent = c.Op.TargetDir ?? throw new IOException("No folder to create in.");
+        var parent = c.Op.TargetDir ?? throw new IOException(L.T("No folder to create in."));
         var name = folder ? (string.IsNullOrWhiteSpace(c.Op.NewName) ? "New folder" : c.Op.NewName!.Trim()) : NameRules.NoteFileName(c.Op.NewName ?? "");
         if (NameRules.Validate(name) is { } why) throw new IOException(why);
         string path = NameRules.Unique(parent, name);
@@ -519,14 +546,14 @@ public sealed class FileOperationQueue : IDisposable
 
     async Task TrashItems(Ctx c)
     {
-        if (trash == null) throw new IOException((OperatingSystem.IsWindows() ? "There is no Recycle Bin on this system." : "There is no trash on this system."));
+        if (trash == null) throw new IOException((OperatingSystem.IsWindows() ? L.T("There is no Recycle Bin on this system.") : L.T("There is no trash on this system.")));
         var items = NameRules.WithoutNested(c.Op.Sources);
         c.Op.TotalItems = items.Length;
         foreach (var p in items)
         {
             c.Ct.ThrowIfCancellationRequested();
             if (!NameRules.Exists(p)) { c.Op.DoneItems++; continue; }
-            if (!trash.CanTrash(p)) throw new IOException($"\"{Path.GetFileName(p)}\" cannot go to the {trash.DisplayName}; delete it permanently instead.");
+            if (!trash.CanTrash(p)) throw new IOException(L.F("\"{0}\" cannot go to the {1}; delete it permanently instead.", Path.GetFileName(p), trash.DisplayName));
             c.Op.Current = p;
             TrashToken? token = null;
             if (await Guard(c, p, () => token = trash.MoveToTrash(p))) c.Op.UndoSteps.Add(new UndoTrashed(token!));
@@ -581,11 +608,11 @@ public sealed class FileOperationQueue : IDisposable
     async Task Extract(Ctx c)
     {
         var op = c.Op;
-        var archive = op.Sources.Count == 1 ? op.Sources[0] : throw new IOException("Extract takes one archive.");
-        var target = op.TargetDir ?? throw new IOException("No destination folder.");
-        if (!File.Exists(archive)) throw new FileNotFoundException("The archive is no longer there.", archive);
+        var archive = op.Sources.Count == 1 ? op.Sources[0] : throw new IOException(L.T("Extract takes one archive."));
+        var target = op.TargetDir ?? throw new IOException(L.T("No destination folder."));
+        if (!File.Exists(archive)) throw new FileNotFoundException(L.T("The archive is no longer there."), archive);
         var reader = Archives.ReaderFor(archive) ?? throw new IOException(
-            $"Explo cannot read \"{Path.GetFileName(archive)}\": install 7-Zip (7-zip.org) for this format.");
+            L.F("Explo cannot read \"{0}\": install 7-Zip (7-zip.org) for this format.", Path.GetFileName(archive)));
         Directory.CreateDirectory(target);
         var items = reader.List(archive, c.Ct);
         long total = 0;
@@ -665,11 +692,11 @@ public sealed class FileOperationQueue : IDisposable
     async Task Compress(Ctx c)
     {
         var op = c.Op;
-        var target = op.TargetDir ?? throw new IOException("No destination folder.");
-        var name = op.NewName ?? throw new IOException("No archive name.");
+        var target = op.TargetDir ?? throw new IOException(L.T("No destination folder."));
+        var name = op.NewName ?? throw new IOException(L.T("No archive name."));
         if (NameRules.Validate(name) is { } why) throw new IOException(why);
         var sources = NameRules.WithoutNested(op.Sources);
-        foreach (var s in sources) if (!NameRules.Exists(s)) throw new FileNotFoundException("The item is no longer there; nothing was changed.", s);
+        foreach (var s in sources) if (!NameRules.Exists(s)) throw new FileNotFoundException(L.T("The item is no longer there; nothing was changed."), s);
         MeasureAll(c, sources);
         var zip = NameRules.Unique(target, name);
         var partial = Path.Combine(target, $".explo-{Guid.NewGuid():N}.partial");
@@ -691,7 +718,7 @@ public sealed class FileOperationQueue : IDisposable
     {
         var op = c.Op;
         var archive = op.Sources[0];
-        var reader = Archives.ReaderFor(archive) ?? throw new IOException($"Explo cannot read \"{Path.GetFileName(archive)}\".");
+        var reader = Archives.ReaderFor(archive) ?? throw new IOException(L.F("Explo cannot read \"{0}\".", Path.GetFileName(archive)));
         op.TotalBytes = reader.List(archive, c.Ct).Sum(i => i.Size);
         op.Current = archive;
         long last = 0;
@@ -703,7 +730,7 @@ public sealed class FileOperationQueue : IDisposable
 
     async Task UndoOp(Ctx c)
     {
-        var target = c.Op.Reverses ?? throw new IOException("Nothing to undo.");
+        var target = c.Op.Reverses ?? throw new IOException(L.T("Nothing to undo."));
         var steps = target.UndoSteps.AsEnumerable().Reverse().ToArray();
         c.Op.TotalItems = steps.Length;
         foreach (var s in steps)
@@ -713,8 +740,8 @@ public sealed class FileOperationQueue : IDisposable
             {
                 case UndoMoved m:
                     c.Op.Current = m.To;
-                    if (!NameRules.Exists(m.To)) throw new IOException($"\"{Path.GetFileName(m.To)}\" is no longer where it was moved; undo stopped.");
-                    if (NameRules.Exists(m.From) && !NameRules.PathsEqual(m.From, m.To)) throw new IOException($"\"{m.From}\" is taken again; undo stopped.");
+                    if (!NameRules.Exists(m.To)) throw new IOException(L.F("\"{0}\" is no longer where it was moved; undo stopped.", Path.GetFileName(m.To)));
+                    if (NameRules.Exists(m.From) && !NameRules.PathsEqual(m.From, m.To)) throw new IOException(L.F("\"{0}\" is taken again; undo stopped.", m.From));
                     await Guard(c, m.To, () =>
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(m.From)!);
@@ -724,7 +751,7 @@ public sealed class FileOperationQueue : IDisposable
                 case UndoCreated cr:
                     c.Op.Current = cr.Path;
                     if (!NameRules.Exists(cr.Path)) break;
-                    if (trash == null || !trash.CanTrash(cr.Path)) throw new IOException($"\"{Path.GetFileName(cr.Path)}\" cannot be sent to the trash, so undo leaves it.");
+                    if (trash == null || !trash.CanTrash(cr.Path)) throw new IOException(L.F("\"{0}\" cannot be sent to the trash, so undo leaves it.", Path.GetFileName(cr.Path)));
                     await Guard(c, cr.Path, () => trash.MoveToTrash(cr.Path));
                     break;
                 case UndoTrashed t:
@@ -732,7 +759,7 @@ public sealed class FileOperationQueue : IDisposable
                     if (trash == null) break;
                     bool ok = false;
                     await Guard(c, t.Token.OriginalPath, () => ok = trash.Restore(t.Token));
-                    if (!ok) throw new IOException($"\"{Path.GetFileName(t.Token.OriginalPath)}\" could not be restored from the {trash.DisplayName} (it was removed there, or its place is taken).");
+                    if (!ok) throw new IOException(L.F("\"{0}\" could not be restored from the {1} (it was removed there, or its place is taken).", Path.GetFileName(t.Token.OriginalPath), trash.DisplayName));
                     c.Op.Results.Add(t.Token.OriginalPath);
                     break;
             }

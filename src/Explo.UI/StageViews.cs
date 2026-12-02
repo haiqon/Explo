@@ -21,6 +21,20 @@ public sealed partial class Stage
 {
     static readonly string[] ViewNames = { "Map", "Classic", "Tiles", "Bubbles", "Sunburst", "Flame graph", "Tree", "City" };
     ViewMode view => (ViewMode)Math.Clamp(cur.view, 0, ViewNames.Length - 1);
+
+    /// <summary>The name of view <paramref name="i"/> in the interface language (<see cref="ViewNames"/> stays English).</summary>
+    static string ViewTitle(int i) => i switch
+    {
+        0 => L.T("Map"),
+        1 => L.T("Classic"),
+        2 => L.T("Tiles"),
+        3 => L.T("Bubbles"),
+        4 => L.T("Sunburst"),
+        5 => L.T("Flame graph"),
+        6 => L.T("Tree"),
+        7 => L.T("City"),
+        _ => L.T(ViewNames[i]),
+    };
     /// <summary>The view on screen (tests, shots).</summary>
     public ViewMode View => view;
     /// <summary>The folder the views are on.</summary>
@@ -211,7 +225,7 @@ public sealed partial class Stage
                     {
                         if (!sel.Contains(pressedOn)) Select(pressedOn);
                         mode = Mode.None;
-                        if (InArchive) Toast("Items in an archive can't be dragged out yet: use right-click › Extract to…");
+                        if (InArchive) Toast(L.T("Items in an archive can't be dragged out yet: use right-click › Extract to…"));
                         else Host?.StartDrag(SelectedPaths());
                     }
                     else { mode = Mode.Pan; panButton = 0; rMoved = true; city.Dragging = true; }
@@ -342,7 +356,7 @@ public sealed partial class Stage
         }
         if (hot >= 0)
         {
-            string tip = $"{ViewNames[hot]}  {hot + 1}";
+            string tip = $"{ViewTitle(hot)}  {hot + 1}";
             float tw = P.Measure(tip, 11.5f) + 20;
             float cx = x0 + (hot + 0.5f) * ViewBtn;
             var tr = new SKRect(cx - tw / 2, r.Bottom + 6, cx + tw / 2, r.Bottom + 30);

@@ -17,7 +17,7 @@ public sealed partial class Stage
     bool ReadOnlyHere()
     {
         if (!InArchive) return false;
-        Toast("Archives open read-only: extract the items first (right-click › Extract to…).");
+        Toast(L.T("Archives open read-only: extract the items first (right-click › Extract to…)."));
         return true;
     }
 
@@ -33,18 +33,20 @@ public sealed partial class Stage
         if (archiveAsTab && ArchiveFormats.IsBrowsable(path) && Archives.ReaderFor(path) != null && (inside || File.Exists(path)))
         {
             if (!inside) { NewTab(path); return; }
-            WithLocal(path, "Opening", local => NewTab(local));
+            WithLocal(path, OpeningVerb, local => NewTab(local));
             return;
         }
         if (!inside) { shell.Open(path); return; }
-        WithLocal(path, "Opening", local => shell.Open(local));
+        WithLocal(path, OpeningVerb, local => shell.Open(local));
     }
+
+    const string OpeningVerb = "Opening";
 
     /// <summary>Takes an entry out of its archive off the render thread, then continues with its real path.</summary>
     void WithLocal(string path, string verb, Action<string> then)
     {
         var name = Path.GetFileName(path);
-        Toast($"{verb} \"{name}\" from the archive…");
+        Toast(verb == OpeningVerb ? L.F("Opening \"{0}\" from the archive…", name) : L.F("{0} \"{1}\" from the archive…", verb, name));
         Task.Run(() =>
         {
             try
@@ -54,7 +56,7 @@ public sealed partial class Stage
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                Later(() => Toast($"Could not take \"{name}\" out of the archive: {ex.Message}"));
+                Later(() => Toast(L.F("Could not take \"{0}\" out of the archive: {1}", name, ex.Message)));
             }
         });
     }
@@ -62,7 +64,7 @@ public sealed partial class Stage
     /// <summary>Copy inside an archive tab: the items are extracted to temporary copies, which go on the clipboard.</summary>
     void CopyFromArchive(string[] paths)
     {
-        Toast($"Extracting {Items(paths.Length)} for the clipboard…");
+        Toast(L.P(paths.Length, "Extracting {0:N0} item for the clipboard…|Extracting {0:N0} items for the clipboard…"));
         Task.Run(() =>
         {
             try
@@ -70,13 +72,13 @@ public sealed partial class Stage
                 var locals = paths.Select(p => ArchiveCache.Local(p) ?? throw new IOException("an entry could not be read")).ToArray();
                 Later(() =>
                 {
-                    if (!clipboard.SetFiles(locals, false)) { Toast("The clipboard is busy; try again."); return; }
-                    Toast($"Copied {Items(locals.Length)} from the archive");
+                    if (!clipboard.SetFiles(locals, false)) { Toast(L.T("The clipboard is busy; try again.")); return; }
+                    Toast(L.P(locals.Length, "Copied {0:N0} item from the archive|Copied {0:N0} items from the archive"));
                 });
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                Later(() => Toast("Copy failed: " + ex.Message));
+                Later(() => Toast(L.F("Copy failed: {0}", ex.Message)));
             }
         });
     }
@@ -115,7 +117,7 @@ public sealed partial class Stage
         string stem = paths.Length == 1
             ? (Directory.Exists(paths[0]) ? Path.GetFileName(Path.TrimEndingDirectorySeparator(paths[0])) : Path.GetFileNameWithoutExtension(paths[0]))
             : Path.GetFileName(Path.TrimEndingDirectorySeparator(parent)) is { Length: > 0 } n ? n : "Archive";
-        Input("Compress to zip", $"{Items(paths.Length)} into a new zip in {P.Fit(parent, 300, 12)}", stem + ".zip", selectStem: true,
+        Input(L.T("Compress to zip"), L.P(paths.Length, "{0:N0} item into a new zip in {1}|{0:N0} items into a new zip in {1}", P.Fit(parent, 300, 12)), stem + ".zip", selectStem: true,
               NameRules.Validate,
               name => Ops.Enqueue(OpKind.Compress, paths, parent, name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? name : name + ".zip"));
     }
@@ -128,22 +130,22 @@ public sealed partial class Stage
             var archive = ArchiveRoot;
             if (background)
             {
-                add("Extract all to…", "", () => ExtractTo(all: true), true);
-                add($"Extract to \"{ArchiveFormats.StemOf(archive)}\"", "", () => ExtractBeside(archive, ownFolder: true), File.Exists(archive));
-                add("Test archive", "", () => TestArchive(archive), true);
+                add(L.T("Extract all to…"), "", () => ExtractTo(all: true), true);
+                add(L.F("Extract to \"{0}\"", ArchiveFormats.StemOf(archive)), "", () => ExtractBeside(archive, ownFolder: true), File.Exists(archive));
+                add(L.T("Test archive"), "", () => TestArchive(archive), true);
             }
-            else add(items.Length == 1 ? "Extract to…" : $"Extract {items.Length} items to…", "", () => ExtractTo(all: false), items.Length > 0);
+            else add(items.Length == 1 ? L.T("Extract to…") : L.P(items.Length, "Extract {0} item to…|Extract {0} items to…"), "", () => ExtractTo(all: false), items.Length > 0);
             return;
         }
         if (items.Length == 1 && !ix!.IsDir(items[0]) && ix.PathOf(items[0]) is var path && ArchiveFormats.IsBrowsable(path))
         {
             bool readable = Archives.ReaderFor(path) != null;
-            add("Open archive", "", () => NewTab(path), readable);
-            add("Extract here", "", () => ExtractBeside(path, ownFolder: false), readable);
-            add($"Extract to \"{P.Fit(ArchiveFormats.StemOf(path), 130, 12.5f)}\"", "", () => ExtractBeside(path, ownFolder: true), readable);
-            add("Test archive", "", () => TestArchive(path), readable);
+            add(L.T("Open archive"), "", () => NewTab(path), readable);
+            add(L.T("Extract here"), "", () => ExtractBeside(path, ownFolder: false), readable);
+            add(L.F("Extract to \"{0}\"", P.Fit(ArchiveFormats.StemOf(path), 130, 12.5f)), "", () => ExtractBeside(path, ownFolder: true), readable);
+            add(L.T("Test archive"), "", () => TestArchive(path), readable);
         }
-        if (items.Length > 0) add("Compress to zip…", "", AskCompress, true);
+        if (items.Length > 0) add(L.T("Compress to zip…"), "", AskCompress, true);
     }
 
     // ---------- headless helpers (tests) ----------

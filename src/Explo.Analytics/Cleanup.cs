@@ -1,4 +1,5 @@
 // Explo, MIT License. See LICENSE.
+using Explo.Core;
 using Explo.StorageEngine;
 
 namespace Explo.Analytics;
@@ -26,6 +27,46 @@ public sealed class CleanupCategory
     public bool DefaultOn => Safety == CleanupSafety.Safe;
     public List<uint> Items { get; } = new();
     public ulong Bytes { get; set; }
+    /// <summary><see cref="Title"/> in the interface language (Title stays English).</summary>
+    public string DisplayTitle => Id switch
+    {
+        "node_modules" => L.T("node_modules folders"),
+        "dotnet-build" => L.T(".NET build output (bin, obj)"),
+        "rust-target" => L.T("Rust build output (target)"),
+        "gradle" => L.T("Gradle and Java build output"),
+        "web-build" => L.T("Web framework caches (.next, .nuxt, .parcel-cache, .turbo)"),
+        "python-cache" => L.T("Python caches (__pycache__, .pytest_cache, .mypy_cache)"),
+        "vs-cache" => L.T("Visual Studio caches (.vs)"),
+        "empty" => L.T("Empty folders"),
+        "os-junk" => L.T("Thumbnail and Finder caches"),
+        "office-locks" => L.T("Office lock files (~$…)"),
+        "temp" => L.T("Temporary files older than a week"),
+        "dumps" => L.T("Crash dumps older than a week"),
+        "logs" => L.T("Log files older than a month"),
+        "installers" => L.T("Installers in Downloads older than a month"),
+        "large-old" => L.T("Large files untouched for a year"),
+        _ => Title,
+    };
+    /// <summary><see cref="Why"/> in the interface language (Why stays English).</summary>
+    public string DisplayWhy => Id switch
+    {
+        "node_modules" => L.T("Installed JavaScript packages. Rebuilt by npm / yarn / pnpm install (downloads them again)."),
+        "dotnet-build" => L.T("Compiled output of .NET projects. Rebuilt by building the project."),
+        "rust-target" => L.T("Cargo's build folder. Rebuilt by cargo build."),
+        "gradle" => L.T("Build folders of Gradle / Maven projects. Rebuilt by building."),
+        "web-build" => L.T("Build caches of web tools. Rebuilt on the next build."),
+        "python-cache" => L.T("Compiled Python files and tool caches. Python makes them again when needed."),
+        "vs-cache" => L.T("Visual Studio's per-solution cache (IntelliSense database, open files). Made again when the solution opens."),
+        "empty" => L.T("Folders with nothing in them."),
+        "os-junk" => L.T("Thumbs.db and .DS_Store: thumbnail and view caches the system writes again."),
+        "office-locks" => L.T("Left behind when Office closed without cleaning up. Safe once the document is closed."),
+        "temp" => L.T("*.tmp, unfinished downloads and the like, untouched for 7 days."),
+        "dumps" => L.T("Memory dumps written when a program crashed. Only useful for reporting that crash."),
+        "logs" => L.T("Old logs. Usually safe, unless you keep them for records."),
+        "installers" => L.T("Setup files already run (or not). Download again if needed."),
+        "large-old" => L.F("Files over {0} MB not modified in 12 months. Only you can say if they are still wanted.", CleanupScanner.LargeFile >> 20),
+        _ => Why,
+    };
 }
 
 /// <summary>

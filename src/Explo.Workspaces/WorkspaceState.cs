@@ -23,6 +23,8 @@ public sealed class WorkspaceState
     public bool KeepTimeline { get; set; } = true;
     /// <summary>What deleting an item looks like: 0 shredder, 1 fade, 2 none.</summary>
     public int DeleteAnimation { get; set; }
+    /// <summary>Interface language (a code from L.Languages); empty follows the system.</summary>
+    public string Language { get; set; } = "";
     /// <summary>The visualization shown: 0 map, 1 classic, 2 tiles, 3 bubbles, 4 sunburst, 5 flame graph, 6 tree, 7 city.</summary>
     public int View { get; set; }
 

@@ -1,9 +1,16 @@
 // Explo, MIT License. See LICENSE.
+using Explo.Core;
 using Explo.StorageEngine;
 
 namespace Explo.Analytics;
 
-public sealed record TypeStat(string Extension, string Category, int Files, ulong Bytes);
+public sealed record TypeStat(string Extension, string Category, int Files, ulong Bytes)
+{
+    /// <summary><see cref="Category"/> in the interface language.</summary>
+    public string CategoryText => TypeStats.Display(Category);
+    /// <summary><see cref="Extension"/> for display: "(none)" translated.</summary>
+    public string ExtensionText => Extension == "(none)" ? L.T("(none)") : Extension;
+}
 
 /// <summary>Storage broken down by file extension and category.</summary>
 public static class TypeStats
@@ -29,6 +36,22 @@ public static class TypeStats
     {
         return ExtLookup.TryGetValue(Path.GetExtension(name.AsSpan()), out var c) ? c : "Other";
     }
+
+    /// <summary>A category from <see cref="CategoryOf"/> ("Images", "Other"...) in the interface language. The English
+    /// name stays the identifier (colors, type: search, automation folders); translate only where it is shown.</summary>
+    public static string Display(string category) => category switch
+    {
+        "Images" => L.T("Images"),
+        "Video" => L.T("Video"),
+        "Audio" => L.T("Audio"),
+        "Documents" => L.T("Documents"),
+        "Archives" => L.T("Archives"),
+        "Code" => L.T("Code"),
+        "Binaries" => L.T("Binaries"),
+        "3D" => L.T("3D"),
+        "Other" => L.T("Other"),
+        _ => category,
+    };
 
     public static IReadOnlyList<TypeStat> ByExtension(StorageIndex ix, uint root = 0)
     {

@@ -50,7 +50,7 @@ public sealed partial class Stage
     AutoCard? autoCard;
     bool rulesErrorShown;
 
-    string[] ActionNames => new[] { "Move to", "Copy to", "Rename", Bin };
+    string[] ActionNames => new[] { L.T("Move to"), L.T("Copy to"), L.T("Rename"), Bin };
 
     void OpenAutomation(string? newRuleFolder = null)
     {
@@ -71,7 +71,7 @@ public sealed partial class Stage
     {
         var r = new AutomationRule
         {
-            Name = "Sort " + Pane.TitleOf(folder), Folder = Path.TrimEndingDirectorySeparator(folder), Condition = "",
+            Name = L.F("Sort {0}", Pane.TitleOf(folder)), Folder = Path.TrimEndingDirectorySeparator(folder), Condition = "",
             Action = RuleAction.MoveTo, Target = Path.Combine(folder, "Sorted", "{type}"), Enabled = false,
         };
         Rules.Put(r);
@@ -116,7 +116,7 @@ public sealed partial class Stage
     int RunPlan(AutomationPlan plan, bool quiet = false)
     {
         var steps = plan.Runnable.ToList();
-        if (steps.Count == 0) { if (!quiet) Toast("Nothing to do"); return 0; }
+        if (steps.Count == 0) { if (!quiet) Toast(L.T("Nothing to do")); return 0; }
         var rule = plan.Rule;
         int queued = 0;
         switch (rule.Action)
@@ -132,7 +132,7 @@ public sealed partial class Stage
                 foreach (var g in steps.GroupBy(s => Path.GetDirectoryName(s.Destination!)!, NameRules.PathComparer))
                 {
                     try { Directory.CreateDirectory(g.Key); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast($"Could not make \"{g.Key}\": {ex.Message}"); continue; }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(L.F("Could not make \"{0}\": {1}", g.Key, ex.Message)); continue; }
                     Ops.Enqueue(rule.Action == RuleAction.CopyTo ? OpKind.Copy : OpKind.Move, g.Select(s => s.Source), g.Key);
                     queued += g.Count();
                 }
@@ -140,8 +140,14 @@ public sealed partial class Stage
         }
         var stored = Rules.Rules.FirstOrDefault(x => x.Id == rule.Id);
         if (stored != null) { var c = stored.Clone(); c.LastRunUtc = DateTime.UtcNow; c.LastCount = queued; Rules.Put(c); }
-        string verb = rule.Action switch { RuleAction.MoveTo => "moved", RuleAction.CopyTo => "copied", RuleAction.Rename => "renamed", _ => $"sent to the {Bin}" };
-        Toast($"{rule.Name}: {queued:N0} file{(queued == 1 ? "" : "s")} {verb}" + (quiet ? " (by itself)" : ""), "Undo", Undo);
+        string done = rule.Action switch
+        {
+            RuleAction.MoveTo => L.P(queued, "{1}: {0:N0} file moved|{1}: {0:N0} files moved", rule.Name),
+            RuleAction.CopyTo => L.P(queued, "{1}: {0:N0} file copied|{1}: {0:N0} files copied", rule.Name),
+            RuleAction.Rename => L.P(queued, "{1}: {0:N0} file renamed|{1}: {0:N0} files renamed", rule.Name),
+            _ => L.P(queued, "{1}: {0:N0} file sent to the {2}|{1}: {0:N0} files sent to the {2}", rule.Name, Bin),
+        };
+        Toast(quiet ? L.F("{0} (by itself)", done) : done, L.T("Undo"), Undo);
         return queued;
     }
 
@@ -150,7 +156,7 @@ public sealed partial class Stage
         if (autoCard?.Plan is not { } plan || autoCard.Planning) return;
         if (plan.Errors.Count > 0 && plan.RunnableCount == 0) return;
         if (plan.Rule.Action == RuleAction.Trash)
-            Confirm($"Send to the {Bin}?", $"{plan.RunnableCount:N0} files matched by \"{plan.Rule.Name}\" go to the {Bin}.", $"Move to {Bin}", true, () => RunPlan(plan));
+            Confirm(L.F("Send to the {0}?", Bin), L.P(plan.RunnableCount, "{0:N0} file matched by \"{1}\" goes to the {2}.|{0:N0} files matched by \"{1}\" go to the {2}.", plan.Rule.Name, Bin), L.F("Move to {0}", Bin), true, () => RunPlan(plan));
         else RunPlan(plan);
         if (autoCard != null) autoCard.PlannedVersion = -1;   // plan again: what is left
     }
@@ -189,7 +195,7 @@ public sealed partial class Stage
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or PlatformNotSupportedException)
                 {
-                    Toast($"Rule \"{r.Name}\" can't watch its folder: {ex.Message}");
+                    Toast(L.F("Rule \"{0}\" can't watch its folder: {1}", r.Name, ex.Message));
                 }
                 ruleWatches[r.Id] = rw;
             }
@@ -207,8 +213,8 @@ public sealed partial class Stage
             {
                 var plan = AutomationPlanner.Plan(copy, DateTime.Now);
                 // Only files nobody is writing: unchanged for a moment and openable on their own.
-                var ready = plan.Steps.Select(s => s.Skipped == null && !Settled(s.Source, settle) ? s with { Skipped = "still being written" } : s).ToList();
-                bool again = ready.Any(s => s.Skipped == "still being written");
+                var ready = plan.Steps.Select(s => s.Skipped == null && !Settled(s.Source, settle) ? s with { Skipped = StillWritten } : s).ToList();
+                bool again = ready.Any(s => s.Skipped == StillWritten);
                 Later(() =>
                 {
                     rw.Busy = false;
@@ -279,19 +285,19 @@ public sealed partial class Stage
 
         float x = r.Left + 22, y = r.Top + 30;
         if (ui.Button("au-close", new SKRect(r.Right - 54, r.Top + 14, r.Right - 16, r.Top + 46), "×", size: 18)) { CloseAutomation(); return; }
-        P.Text("Automation", x, y - 2, 16, Theme.Text, true);
-        P.Text("Rules that move, copy, rename or recycle the files of a folder. Every run can be undone.", x, y + 17, 11.5f, Theme.Dim);
+        P.Text(L.T("Automation"), x, y - 2, 16, Theme.Text, true);
+        P.Text(L.T("Rules that move, copy, rename or recycle the files of a folder. Every run can be undone."), x, y + 17, 11.5f, Theme.Dim);
 
         // Rules on the left.
         var left = new SKRect(r.Left + 16, r.Top + 66, r.Left + 16 + Math.Min(300, cw * 0.28f), r.Bottom - 16);
         P.Fill(left, 14, new SKColor(0, 0, 0, 70));
-        P.Text("RULES", left.Left + 14, left.Top + 20, 10.5f, Theme.Dim, true);
-        if (ui.Button("au-new", new SKRect(left.Left + 10, left.Top + 36, left.Right - 10, left.Top + 66), "New rule", enabled: ix != null && !InArchive))
+        P.Text(L.T("RULES"), left.Left + 14, left.Top + 20, 10.5f, Theme.Dim, true);
+        if (ui.Button("au-new", new SKRect(left.Left + 10, left.Top + 36, left.Right - 10, left.Top + 66), L.T("New rule"), enabled: ix != null && !InArchive))
             NewRule(ix!.RootPath);
         var list = new SKRect(left.Left + 6, left.Top + 76, left.Right - 6, left.Bottom - 6);
         const float Row = 50;
         var rules = Rules.Rules;
-        if (rules.Count == 0) P.Text("No rules yet", list.MidX, list.Top + 30, 12, Theme.Dim, false, 0);
+        if (rules.Count == 0) P.Text(L.T("No rules yet"), list.MidX, list.Top + 30, 12, Theme.Dim, false, 0);
         float maxScroll = Math.Max(0, rules.Count * Row - list.Height);
         if (list.Contains(mx, my) && ui.Wheel != 0) { t.ListScroll = Math.Clamp(t.ListScroll - ui.Wheel * 60, 0, maxScroll); ui.Wheel = 0; }
         t.ListScroll = Math.Clamp(t.ListScroll, 0, maxScroll);
@@ -308,8 +314,8 @@ public sealed partial class Stage
             var dot = !rule.Enabled ? Theme.Dim : rule.RunOnChange ? Theme.Ok : Theme.Accent;
             P.Circle(row.Left + 14, row.Top + 16, 4.5f, dot);
             P.Text(P.Fit(rule.Name, row.Width - 36, 13, true), row.Left + 26, row.Top + 16, 13, rule.Enabled ? Theme.Text : Theme.Dim, true);
-            string sub = (rule.Enabled ? rule.RunOnChange ? "runs by itself" : "run by hand" : "off") +
-                         (rule.LastRunUtc is { } lr ? $" · last {lr.ToLocalTime():MMM d, HH:mm} ({rule.LastCount})" : "");
+            string sub = (rule.Enabled ? rule.RunOnChange ? L.T("runs by itself") : L.T("run by hand") : L.T("off")) +
+                         (rule.LastRunUtc is { } lr ? " · " + L.F("last {0:MMM d, HH:mm} ({1})", lr.ToLocalTime(), rule.LastCount) : "");
             P.Text(P.Fit(sub, row.Width - 36, 11), row.Left + 26, row.Top + 34, 11, Theme.Dim);
             if (hot) { ui.Cursor = 1; if (ui.Pressed) t.Sel = i; }
         }
@@ -319,7 +325,7 @@ public sealed partial class Stage
         var ed = new SKRect(left.Right + 16, r.Top + 66, r.Right - 16, r.Bottom - 16);
         if (SelectedRule is not { } sel)
         {
-            P.Text("Make a rule to sort a folder: by type, by date, by name, or anything the search language can say.", ed.MidX, ed.MidY, 12.5f, Theme.Dim, false, 0);
+            P.Text(L.T("Make a rule to sort a folder: by type, by date, by name, or anything the search language can say."), ed.MidX, ed.MidY, 12.5f, Theme.Dim, false, 0);
             return;
         }
         float ex = ed.Left + 4, ey = ed.Top + 14, labelW = 128, vx = ex + labelW, vw = ed.Right - vx - 4;
@@ -341,65 +347,65 @@ public sealed partial class Stage
             return right - w - 6;
         }
 
-        Label("Name");
-        Value("au-name", sel.Name, "", () => EditText("Rule name", "Name", sel.Name, v => v.Trim().Length == 0 ? "Give it a name." : null, (rr, v) => rr.Name = v), vx + vw * 0.6f);
+        Label(L.T("Name"));
+        Value("au-name", sel.Name, "", () => EditText(L.T("Rule name"), L.T("Name"), sel.Name, v => v.Trim().Length == 0 ? L.T("Give it a name.") : null, (rr, v) => rr.Name = v), vx + vw * 0.6f);
         bool on = ui.Switch("au-enabled", new SKRect(ed.Right - 52, ey - 12, ed.Right - 8, ey + 12), sel.Enabled);
-        P.Text("On", ed.Right - 60, ey, 11.5f, Theme.Dim, false, 1);
+        P.Text(L.T("On"), ed.Right - 60, ey, 11.5f, Theme.Dim, false, 1);
         if (on != sel.Enabled) EditRule(rr => rr.Enabled = on);
         ey += 40;
 
-        Label("Folder");
-        float fr = Btn("au-pickf", "Pick…", ed.Right - 4, () => Host?.PickFolder(p => Later(() => EditRule(rr => rr.Folder = p))));
-        fr = Btn("au-heref", "This tab's folder", fr, () => { var p = ix!.RootPath; EditRule(rr => rr.Folder = p); }, ix != null && !InArchive);
-        Value("au-folder", sel.Folder, "a full path", () => EditText("Folder", "Full path", sel.Folder, v => Directory.Exists(v.Trim()) ? null : "There is no such folder.", (rr, v) => rr.Folder = v), fr);
+        Label(L.T("Folder"));
+        float fr = Btn("au-pickf", L.T("Pick…"), ed.Right - 4, () => Host?.PickFolder(p => Later(() => EditRule(rr => rr.Folder = p))));
+        fr = Btn("au-heref", L.T("This tab's folder"), fr, () => { var p = ix!.RootPath; EditRule(rr => rr.Folder = p); }, ix != null && !InArchive);
+        Value("au-folder", sel.Folder, L.T("a full path"), () => EditText(L.T("Folder"), L.T("Full path"), sel.Folder, v => Directory.Exists(v.Trim()) ? null : L.T("There is no such folder."), (rr, v) => rr.Folder = v), fr);
         ey += 34;
         Label("");
         bool deep = ui.Switch("au-deep", new SKRect(vx, ey - 12, vx + 44, ey + 12), sel.IncludeSubfolders);
         if (deep != sel.IncludeSubfolders) EditRule(rr => rr.IncludeSubfolders = deep);
-        P.Text("Include subfolders", vx + 54, ey, 12, Theme.Text);
+        P.Text(L.T("Include subfolders"), vx + 54, ey, 12, Theme.Text);
         ey += 40;
 
-        Label("Files that match");
-        Value("au-cond", sel.Condition, "every file (or e.g. ext:pdf;docx dm:older30days size:>10mb)", () =>
-            EditText("Condition", "Search language", sel.Condition, v => SearchQuery.Parse(v).Errors.FirstOrDefault(), (rr, v) => rr.Condition = v), ed.Right - 4);
+        Label(L.T("Files that match"));
+        Value("au-cond", sel.Condition, L.F("every file (or e.g. {0})", "ext:pdf;docx dm:older30days size:>10mb"), () =>
+            EditText(L.T("Condition"), L.T("Search language"), sel.Condition, v => SearchQuery.Parse(v).Errors.FirstOrDefault(), (rr, v) => rr.Condition = v), ed.Right - 4);
         ey += 22;
         var q = SearchQuery.Parse(sel.Condition);
-        string desc = q.Errors.Count > 0 ? string.Join("; ", q.Errors) : q.IsEmpty ? "every file" : string.Join(" · ", q.Describe());
+        string desc = q.Errors.Count > 0 ? string.Join("; ", q.Errors) : q.IsEmpty ? L.T("every file") : string.Join(" · ", q.Describe());
         P.Text(P.Fit(desc, vw, 11), vx + 4, ey, 11, q.Errors.Count > 0 ? Theme.Warn : Theme.Dim);
         ey += 30;
 
-        Label("Action");
+        Label(L.T("Action"));
         int act = ui.Segments("au-act", new SKRect(vx, ey - 15, vx + Math.Min(vw, 460), ey + 15), ActionNames, (int)sel.Action);
         if (act != (int)sel.Action) EditRule(rr => { rr.Action = (RuleAction)act; if (rr.Action == RuleAction.Trash) rr.RunOnChange = false; });
         ey += 40;
         if (sel.Action is RuleAction.MoveTo or RuleAction.CopyTo)
         {
-            Label("Destination");
-            float tr = Btn("au-pickt", "Pick…", ed.Right - 4, () => Host?.PickFolder(p => Later(() => EditRule(rr => rr.Target = p))));
-            Value("au-target", sel.Target, "a full path, tokens allowed", () =>
-                EditText("Destination", "Folder (tokens: {type} {ext} {yyyy} {MM} {dd} {date:…} {parent})", sel.Target, _ => null, (rr, v) => rr.Target = v), tr);
+            Label(L.T("Destination"));
+            float tr = Btn("au-pickt", L.T("Pick…"), ed.Right - 4, () => Host?.PickFolder(p => Later(() => EditRule(rr => rr.Target = p))));
+            Value("au-target", sel.Target, L.T("a full path, tokens allowed"), () =>
+                EditText(L.T("Destination"), L.F("Folder (tokens: {0})", "{type} {ext} {yyyy} {MM} {dd} {date:…} {parent}"), sel.Target, _ => null, (rr, v) => rr.Target = v), tr);
             ey += 22;
-            P.Text("Tokens: {type} Images, Documents… · {ext} pdf · {yyyy} {MM} {dd} of the file's date · {parent}", vx + 4, ey, 11, Theme.Dim);
+            P.Text(L.F("Tokens: {0} Images, Documents… · {1} pdf · {2} of the file's date · {3}", "{type}", "{ext}", "{yyyy} {MM} {dd}", "{parent}"), vx + 4, ey, 11, Theme.Dim);
             ey += 30;
         }
         else if (sel.Action == RuleAction.Rename)
         {
-            Label("New name");
+            Label(L.T("New name"));
             Value("au-pattern", sel.Pattern, "{name}{ext}", () =>
-                EditText("Name pattern", "Name (tokens: {name} {ext} {n} {n:000} {date:yyyy-MM-dd} {parent} {type})", sel.Pattern, _ => null, (rr, v) => rr.Pattern = v), ed.Right - 4);
+                EditText(L.T("Name pattern"), L.F("Name (tokens: {0})", "{name} {ext} {n} {n:000} {date:yyyy-MM-dd} {parent} {type}"), sel.Pattern, _ => null, (rr, v) => rr.Pattern = v), ed.Right - 4);
             ey += 22;
-            P.Text("Tokens: {name} without extension · {ext} with its dot · {n} or {n:000} counter · {date:yyyy-MM-dd} · {parent}", vx + 4, ey, 11, Theme.Dim);
+            P.Text(L.F("Tokens: {0} without extension · {1} with its dot · {2} or {3} counter · {4} · {5}", "{name}", "{ext}", "{n}", "{n:000}", "{date:yyyy-MM-dd}", "{parent}"), vx + 4, ey, 11, Theme.Dim);
             ey += 30;
         }
         else ey += 4;
 
-        Label("By itself");
+        Label(L.T("By itself"));
         bool canAuto = sel.Action != RuleAction.Trash;
         bool auto = ui.Switch("au-auto", new SKRect(vx, ey - 12, vx + 44, ey + 12), sel.RunOnChange && canAuto);
         if (canAuto && auto != sel.RunOnChange) EditRule(rr => rr.RunOnChange = auto);
-        string autoText = !canAuto ? "Rules that recycle files run only when you start them"
-               : ruleLock == null ? "Run when files arrive in the folder (another open Explo window runs these)"
-               : "Run when files arrive in the folder (while Explo is open), once they are no longer being written";
+        string autoText = !canAuto ? L.T("Rules that recycle files run only when you start them")
+               : ruleLock == null ? L.T("Run when files arrive in the folder (another open Explo window runs these)")
+               : L.T("Run when files arrive in the folder (while Explo is open), once they are no longer being written");
         P.Text(P.Fit(autoText, ed.Right - (vx + 54) - 4, 12), vx + 54, ey, 12, canAuto ? Theme.Text : Theme.Dim);
         ey += 34;
 
@@ -407,10 +413,10 @@ public sealed partial class Stage
         var pv = new SKRect(ed.Left, ey, ed.Right, ed.Bottom - 50);
         P.Fill(pv, 12, new SKColor(0, 0, 0, 70));
         var plan = t.Plan;
-        string head = t.Planning ? "Looking at the folder…"
+        string head = t.Planning ? L.T("Looking at the folder…")
             : plan == null ? ""
             : plan.Errors.Count > 0 && plan.Steps.Count == 0 ? plan.Errors[0]
-            : $"{plan.RunnableCount:N0} of {plan.Steps.Count:N0} matching files would be {Verb(sel.Action)}" + (plan.Steps.Count > plan.RunnableCount ? $" ({plan.Steps.Count - plan.RunnableCount:N0} left alone)" : "")
+            : Verb(sel.Action, plan.RunnableCount, plan.Steps.Count) + (plan.Steps.Count > plan.RunnableCount ? " " + L.P(plan.Steps.Count - plan.RunnableCount, "({0:N0} left alone)|({0:N0} left alone)") : "")
               + (plan.Errors.Count > 0 ? " · " + plan.Errors[0] : "");
         P.Text(P.Fit(head, pv.Width - 28, 12), pv.Left + 14, pv.Top + 18, 12, plan?.Errors.Count > 0 && plan.Steps.Count == 0 ? Theme.Warn : Theme.Text, true);
         var pl = new SKRect(pv.Left + 6, pv.Top + 34, pv.Right - 6, pv.Bottom - 6);
@@ -432,7 +438,7 @@ public sealed partial class Stage
                 var rel = Path.GetRelativePath(sel.Folder, st.Source);
                 P.Text(P.Fit(rel, half - 20, 12), pl.Left + 10, ry, 12, skip ? Theme.Dim : Theme.Text);
                 P.Text("→", pl.Left + half, ry, 12, Theme.Dim, false, 0);
-                string to = skip ? $"left alone: {st.Skipped}" : st.Destination == null ? Bin :
+                string to = skip ? L.F("left alone: {0}", st.SkippedText) : st.Destination == null ? Bin :
                             sel.Action == RuleAction.Rename ? Path.GetFileName(st.Destination) : Path.GetDirectoryName(st.Destination)!;
                 P.Text(P.Fit(to, pl.Width - half - 30, 12), pl.Left + half + 16, ry, 12, skip ? Theme.Dim : sel.Action == RuleAction.Trash ? Theme.Warn : Theme.Ok);
             }
@@ -442,22 +448,32 @@ public sealed partial class Stage
         // Buttons.
         float by = ed.Bottom - 38;
         int n = plan?.RunnableCount ?? 0;
-        if (ui.Button("au-run", new SKRect(ed.Right - 170, by, ed.Right, by + 34), n > 0 ? $"Run now ({n:N0})" : "Run now", primary: true, enabled: n > 0 && !t.Planning))
+        if (ui.Button("au-run", new SKRect(ed.Right - 170, by, ed.Right, by + 34), n > 0 ? L.P(n, "Run now ({0:N0})|Run now ({0:N0})") : L.T("Run now"), primary: true, enabled: n > 0 && !t.Planning))
             RunSelectedRule();
-        if (ui.Button("au-del", new SKRect(ed.Left, by, ed.Left + 120, by + 34), "Delete rule"))
+        if (ui.Button("au-del", new SKRect(ed.Left, by, ed.Left + 120, by + 34), L.T("Delete rule")))
         {
             var id = sel.Id; var name = sel.Name;
-            Confirm("Delete this rule?", $"\"{name}\" is removed. Files it moved stay where they are.", "Delete", true, () => Rules.Remove(id));
+            Confirm(L.T("Delete this rule?"), L.F("\"{0}\" is removed. Files it moved stay where they are.", name), L.T("Delete"), true, () => Rules.Remove(id));
         }
-        if (ui.Button("au-dup", new SKRect(ed.Left + 128, by, ed.Left + 248, by + 34), "Duplicate"))
+        if (ui.Button("au-dup", new SKRect(ed.Left + 128, by, ed.Left + 248, by + 34), L.T("Duplicate")))
         {
-            var c = sel.Clone(); c.Id = Guid.NewGuid().ToString("N")[..12]; c.Name = sel.Name + " (copy)"; c.Enabled = false; c.LastRunUtc = null; c.LastCount = 0;
+            var c = sel.Clone(); c.Id = Guid.NewGuid().ToString("N")[..12]; c.Name = L.F("{0} (copy)", sel.Name); c.Enabled = false; c.LastRunUtc = null; c.LastCount = 0;
             Rules.Put(c);
             t.Sel = Rules.Rules.Count - 1;
         }
     }
 
-    string Verb(RuleAction a) => a switch { RuleAction.MoveTo => "moved", RuleAction.CopyTo => "copied", RuleAction.Rename => "renamed", _ => $"sent to the {Bin}" };
+    /// <summary>The preview's head line: how many of the matching files the rule would move, copy, rename or recycle.</summary>
+    string Verb(RuleAction a, int runnable, int total) => a switch
+    {
+        RuleAction.MoveTo => L.P(total, "{1:N0} of {0:N0} matching file would be moved|{1:N0} of {0:N0} matching files would be moved", runnable),
+        RuleAction.CopyTo => L.P(total, "{1:N0} of {0:N0} matching file would be copied|{1:N0} of {0:N0} matching files would be copied", runnable),
+        RuleAction.Rename => L.P(total, "{1:N0} of {0:N0} matching file would be renamed|{1:N0} of {0:N0} matching files would be renamed", runnable),
+        _ => L.P(total, "{1:N0} of {0:N0} matching file would be sent to the {2}|{1:N0} of {0:N0} matching files would be sent to the {2}", runnable, Bin),
+    };
+
+    /// <summary>Why a file a rule would take was left alone: it is still being written (English; translated where shown).</summary>
+    const string StillWritten = "still being written";
 
     // ---------- headless helpers (tests, screenshots) ----------
 

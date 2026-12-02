@@ -46,7 +46,7 @@ public sealed partial class Stage
     void OpenTimeline()
     {
         if (ix == null || scanRoot == null) return;
-        if (InArchive) { Toast("The timeline follows folders on disk, not archives."); return; }
+        if (InArchive) { Toast(L.T("The timeline follows folders on disk, not archives.")); return; }
         var t = timeline = new TimelineState { Pane = cur, Root = ix.RootPath };
         LoadTimeline(t);
     }
@@ -87,8 +87,8 @@ public sealed partial class Stage
         var index = t.Pane.ix;
         if (index == null) return;
         var s = TimelineStore.Capture(index, DateTime.UtcNow, manual: true);
-        try { Timeline.Save(s); Toast("Snapshot saved"); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast("Could not save the snapshot: " + ex.Message); return; }
+        try { Timeline.Save(s); Toast(L.T("Snapshot saved")); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(L.F("Could not save the snapshot: {0}", ex.Message)); return; }
         LoadTimeline(t);
     }
 
@@ -129,17 +129,17 @@ public sealed partial class Stage
         float x = r.Left + 22, y = r.Top + 30, bx = r.Right - 16;
         SKRect Btn(float w) { var b = new SKRect(bx - w, r.Top + 14, bx, r.Top + 46); bx -= w + 8; return b; }
         if (ui.Button("tl-close", Btn(38), "×", size: 18)) { CloseTimeline(); return; }
-        if (ui.Button("tl-snap", Btn(150), "Take snapshot now", enabled: !t.Busy)) SnapshotNow(t);
-        P.Text("Disk timeline", x, y - 2, 16, Theme.Text, true);
+        if (ui.Button("tl-snap", Btn(150), L.T("Take snapshot now"), enabled: !t.Busy)) SnapshotNow(t);
+        P.Text(L.T("Disk timeline"), x, y - 2, 16, Theme.Text, true);
         P.Text(P.Fit(t.Root, bx - x - 10, 11.5f), x, y + 17, 11.5f, Theme.Dim);
-        if (t.Busy) { P.Text("Reading the history…", r.MidX, r.MidY, 14, Theme.Dim, false, 0); return; }
+        if (t.Busy) { P.Text(L.T("Reading the history…"), r.MidX, r.MidY, 14, Theme.Dim, false, 0); return; }
 
         // The chart: total size at each snapshot.
         var chart = new SKRect(r.Left + 24, r.Top + 70, r.Right - 24, r.Top + 70 + Math.Min(220, r.Height * 0.32f));
         P.Fill(chart, 12, new SKColor(0, 0, 0, 80));
         var pts = t.Points;
         if (pts.Count == 1)
-            P.Text("One point so far: Explo keeps a snapshot after each scan (at most hourly), or take one now. Changes show from the second.",
+            P.Text(L.T("One point so far: Explo keeps a snapshot after each scan (at most hourly), or take one now. Changes show from the second."),
                    chart.MidX, chart.MidY, 12, Theme.Dim, false, 0);
         var plot = new SKRect(chart.Left + 64, chart.Top + 16, chart.Right - 16, chart.Bottom - 26);
         ulong lo = pts.Min(p => p.Total), hi = pts.Max(p => p.Total);
@@ -173,7 +173,7 @@ public sealed partial class Stage
             if (hot)
             {
                 ui.Cursor = 1;
-                var tip = $"{pts[i].TakenUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {Theme.Bytes(pts[i].Total)} · {pts[i].Files:N0} files";
+                var tip = L.P(pts[i].Files, "{1:yyyy-MM-dd HH:mm} · {2} · {0:N0} file|{1:yyyy-MM-dd HH:mm} · {2} · {0:N0} files", pts[i].TakenUtc.ToLocalTime(), Theme.Bytes(pts[i].Total));
                 float tw = P.Measure(tip, 11) + 20;
                 var tr = new SKRect(Math.Clamp(px - tw / 2, chart.Left, chart.Right - tw), plot.Top - 2, 0, plot.Top + 20);
                 tr.Right = tr.Left + tw;
@@ -191,13 +191,14 @@ public sealed partial class Stage
             var pa = pts[Math.Min(t.A, t.B)]; var pb = pts[Math.Max(t.A, t.B)];
             long delta = (long)pb.Total - (long)pa.Total;
             string head = $"{pa.TakenUtc.ToLocalTime():yyyy-MM-dd HH:mm}  →  {pb.TakenUtc.ToLocalTime():yyyy-MM-dd HH:mm}   ·   " +
-                          $"{(delta >= 0 ? "+" : "−")}{Theme.Bytes((ulong)Math.Abs(delta))}   ·   {(pb.Files - pa.Files >= 0 ? "+" : "−")}{Math.Abs(pb.Files - pa.Files):N0} files";
+                          $"{(delta >= 0 ? "+" : "−")}{Theme.Bytes((ulong)Math.Abs(delta))}   ·   " +
+                          L.P(Math.Abs(pb.Files - pa.Files), "{1}{0:N0} file|{1}{0:N0} files", pb.Files - pa.Files >= 0 ? "+" : "−");
             P.Text(head, r.Left + 24, ly, 12.5f, Theme.Text, true);
-            P.Text("click a point or ← → for the earlier moment", r.Right - 24, ly, 11, Theme.Dim, false, 1);
+            P.Text(L.T("click a point or ← → for the earlier moment"), r.Right - 24, ly, 11, Theme.Dim, false, 1);
         }
         var list = new SKRect(r.Left + 16, ly + 16, r.Right - 16, r.Bottom - 16);
         P.Fill(list, 12, new SKColor(0, 0, 0, 70));
-        if (pts.Count > 1 && t.Changes.Count == 0) P.Text("No folder changed size between these two moments", list.MidX, list.MidY, 12.5f, Theme.Dim, false, 0);
+        if (pts.Count > 1 && t.Changes.Count == 0) P.Text(L.T("No folder changed size between these two moments"), list.MidX, list.MidY, 12.5f, Theme.Dim, false, 0);
         long maxAbs = t.Changes.Count == 0 ? 1 : t.Changes.Max(c => Math.Abs(c.Delta));
         const float Row = 28;
         float maxScroll = Math.Max(0, t.Changes.Count * Row - list.Height + 8);
@@ -220,7 +221,7 @@ public sealed partial class Stage
             float mid = row.Left + 8 + barMax;
             P.Fill(grew ? new SKRect(mid, row.MidY - 5, mid + bw * 0.5f, row.MidY + 5) : new SKRect(mid - bw * 0.5f, row.MidY - 5, mid, row.MidY + 5), 3, col.A(0.8f));
             bool known = c.Path.Count(ch => ch == '/') + 1 <= TimelineStore.AlwaysDepth;   // always recorded at this depth
-            string label = c.Appeared ? (known ? "  (new)" : "  (new, or newly large)") : c.Vanished ? (known ? "  (gone)" : "  (gone, or now small)") : "";
+            string label = c.Appeared ? "  " + (known ? L.T("(new)") : L.T("(new, or newly large)")) : c.Vanished ? "  " + (known ? L.T("(gone)") : L.T("(gone, or now small)")) : "";
             P.Text(P.Fit(c.Path.Replace('/', Path.DirectorySeparatorChar) + label, row.Width - barMax * 1.5f - 200, 12), mid + barMax * 0.6f, row.MidY, 12, Theme.Text);
             P.Text($"{(grew ? "+" : "−")}{Theme.Bytes((ulong)Math.Abs(c.Delta))}", row.Right - 110, row.MidY, 12, col, true, 1);
             P.Text(Theme.Bytes(c.After), row.Right - 10, row.MidY, 11, Theme.Dim, false, 1);

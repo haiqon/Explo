@@ -39,8 +39,8 @@ public sealed partial class Stage
 
     static string GitWord(GitChange c) => c switch
     {
-        GitChange.Conflicted => "conflicted", GitChange.Deleted => "deleted", GitChange.Modified => "modified",
-        GitChange.Renamed => "renamed", GitChange.Added => "added", _ => "new, not tracked",
+        GitChange.Conflicted => L.T("conflicted"), GitChange.Deleted => L.T("deleted"), GitChange.Modified => L.T("modified"),
+        GitChange.Renamed => L.T("renamed"), GitChange.Added => L.T("added"), _ => L.T("new, not tracked"),
     };
 
     /// <summary>Finds the repositories of a fresh index and reads them (after a scan).</summary>
@@ -186,19 +186,19 @@ public sealed partial class Stage
         if (RepoOf(path) is not { } repo) return;
         var st = repo.Status;
         if (st.Error != null) { P.Text(P.Fit("git: " + st.Error, w, 11.5f), x, y, 11.5f, Theme.Dim); y += 18; return; }
-        string ab = st.Upstream == null ? "no upstream" : st.Ahead == 0 && st.Behind == 0 ? "up to date" : $"↑{st.Ahead} ↓{st.Behind}";
-        P.Text(P.Fit($"branch {st.Branch ?? "?"} · {ab}", w, 11.5f), x, y, 11.5f, GitBlue);
+        string ab = st.Upstream == null ? L.T("no upstream") : st.Ahead == 0 && st.Behind == 0 ? L.T("up to date") : $"↑{st.Ahead} ↓{st.Behind}";
+        P.Text(P.Fit(L.F("branch {0} · {1}", st.Branch ?? "?", ab), w, 11.5f), x, y, 11.5f, GitBlue);
         y += 18;
         if (GitFor(id) is { } g)
         {
-            string what = g.inside ? $"changes inside ({ChangesUnder(repo, path)})" : GitWord(g.kind);
+            string what = g.inside ? L.P(ChangesUnder(repo, path), "changes inside ({0})|changes inside ({0})") : GitWord(g.kind);
             P.Circle(x + 5, y, 4, GitColor(g.kind));
             P.Text(P.Fit(what, w - 16, 11.5f), x + 16, y, 11.5f, Theme.Text.A(0.9f));
             y += 18;
         }
         else if (st.Changes.Count == 0 && NameRules.PathsEqual(Path.TrimEndingDirectorySeparator(path), repo.Root))
         {
-            P.Text("working tree clean", x, y, 11.5f, Theme.Dim); y += 18;
+            P.Text(L.T("working tree clean"), x, y, 11.5f, Theme.Dim); y += 18;
         }
     }
 
@@ -212,11 +212,11 @@ public sealed partial class Stage
     static string Summary(RepoStatus st)
     {
         if (st.Error != null) return st.Error;
-        if (st.Changes.Count == 0) return "clean";
+        if (st.Changes.Count == 0) return L.T("clean");
         var parts = new List<string>();
-        void P(GitChange k, string word) { int n = st.Count(k); if (n > 0) parts.Add($"{n} {word}"); }
-        P(GitChange.Conflicted, "conflicted"); P(GitChange.Modified, "modified"); P(GitChange.Added, "added");
-        P(GitChange.Renamed, "renamed"); P(GitChange.Deleted, "deleted"); P(GitChange.Untracked, "untracked");
+        void P(GitChange k, Func<int, string> words) { int n = st.Count(k); if (n > 0) parts.Add(words(n)); }
+        P(GitChange.Conflicted, n => L.P(n, "{0} conflicted|{0} conflicted")); P(GitChange.Modified, n => L.P(n, "{0} modified|{0} modified")); P(GitChange.Added, n => L.P(n, "{0} added|{0} added"));
+        P(GitChange.Renamed, n => L.P(n, "{0} renamed|{0} renamed")); P(GitChange.Deleted, n => L.P(n, "{0} deleted|{0} deleted")); P(GitChange.Untracked, n => L.P(n, "{0} untracked|{0} untracked"));
         return string.Join(", ", parts);
     }
 
@@ -231,12 +231,12 @@ public sealed partial class Stage
 
     void OpenTerminalIn(string folder)
     {
-        if (!DevTools.OpenTerminal(folder)) Toast("No terminal could be started here.");
+        if (!DevTools.OpenTerminal(folder)) Toast(L.T("No terminal could be started here."));
     }
 
     void OpenInCode(string path)
     {
-        if (!DevTools.OpenInVsCode(path)) Toast("VS Code could not be started.");
+        if (!DevTools.OpenInVsCode(path)) Toast(L.T("VS Code could not be started."));
     }
 
     // ---------- the Repositories card ----------
@@ -247,7 +247,7 @@ public sealed partial class Stage
     void OpenRepos()
     {
         if (ix == null || InArchive) return;
-        if (cur.repos.Count == 0 && !cur.gitBusy) { Toast(Git.Exe == null ? "git is not installed, so repositories can't be read." : "No git repositories in this folder."); return; }
+        if (cur.repos.Count == 0 && !cur.gitBusy) { Toast(Git.Exe == null ? L.T("git is not installed, so repositories can't be read.") : L.T("No git repositories in this folder.")); return; }
         reposCard = new ReposCard { Pane = cur };
         RefreshGit(cur);
     }
@@ -284,15 +284,15 @@ public sealed partial class Stage
         float x = r.Left + 22, y = r.Top + 30, bx = r.Right - 16;
         SKRect Btn(float w) { var b = new SKRect(bx - w, r.Top + 14, bx, r.Top + 46); bx -= w + 8; return b; }
         if (ui.Button("rp-close", Btn(38), "×", size: 18)) { CloseRepos(); return; }
-        if (ui.Button("rp-refresh", Btn(100), t.Pane.gitBusy ? "Reading…" : "Refresh", enabled: !t.Pane.gitBusy)) RefreshGit(t.Pane);
+        if (ui.Button("rp-refresh", Btn(100), t.Pane.gitBusy ? L.T("Reading…") : L.T("Refresh"), enabled: !t.Pane.gitBusy)) RefreshGit(t.Pane);
         var repos = t.Pane.repos;
-        P.Text("Repositories", x, y - 2, 16, Theme.Text, true);
-        string sub = $"{repos.Count} under {t.Pane.ix?.RootPath}" + (t.Pane.repoRoots.Count >= MaxRepos ? $" (the first {MaxRepos})" : "");
+        P.Text(L.T("Repositories"), x, y - 2, 16, Theme.Text, true);
+        string sub = L.P(repos.Count, "{0} under {1}|{0} under {1}", t.Pane.ix?.RootPath) + (t.Pane.repoRoots.Count >= MaxRepos ? " " + L.F("(the first {0})", MaxRepos) : "");
         P.Text(P.Fit(sub, bx - x - 10, 11.5f), x, y + 17, 11.5f, Theme.Dim);
 
         var list = new SKRect(r.Left + 16, r.Top + 64, r.Right - 16, r.Bottom - 16);
         P.Fill(list, 12, new SKColor(0, 0, 0, 70));
-        if (repos.Count == 0) { P.Text(t.Pane.gitBusy ? "Asking git…" : "No repositories", list.MidX, list.MidY, 12.5f, Theme.Dim, false, 0); return; }
+        if (repos.Count == 0) { P.Text(t.Pane.gitBusy ? L.T("Asking git…") : L.T("No repositories"), list.MidX, list.MidY, 12.5f, Theme.Dim, false, 0); return; }
         const float Row = 64;
         float maxScroll = Math.Max(0, repos.Count * Row - list.Height + 8);
         if (list.Contains(mx, my) && ui.Wheel != 0) { t.Scroll = Math.Clamp(t.Scroll - ui.Wheel * 60, 0, maxScroll); ui.Wheel = 0; }
@@ -313,8 +313,8 @@ public sealed partial class Stage
             SKRect RowBtn(float w) { var b = new SKRect(rb - w, row.MidY - 15, rb, row.MidY + 15); rb -= w + 6; return b; }
             bool usable = list.Contains(mx, my);
             if (code && ui.Button("rp-code" + i, RowBtn(76), "VS Code", enabled: true) && usable) OpenInCode(repo.Root);
-            if (ui.Button("rp-term" + i, RowBtn(84), "Terminal", enabled: true) && usable) OpenTerminalIn(repo.Root);
-            if (ui.Button("rp-go" + i, RowBtn(52), "Go", primary: true) && usable)
+            if (ui.Button("rp-term" + i, RowBtn(84), L.T("Terminal"), enabled: true) && usable) OpenTerminalIn(repo.Root);
+            if (ui.Button("rp-go" + i, RowBtn(52), L.T("Go"), primary: true) && usable)
             {
                 var root = repo.Root;
                 CloseRepos();
@@ -326,7 +326,7 @@ public sealed partial class Stage
             var dot = st.Error != null ? Theme.Dim : st.Count(GitChange.Conflicted) > 0 ? GitRed : st.Changes.Count > 0 ? Theme.Warn : Theme.Ok;
             P.Circle(tx + 4, row.Top + 18, 4.5f, dot);
             float nw = P.Text(P.Fit(Pane.TitleOf(repo.Root), tw * 0.5f, 13.5f, true), tx + 16, row.Top + 18, 13.5f, Theme.Text, true);
-            string br = st.Error != null ? "" : $"{st.Branch ?? "?"}" + (st.Upstream == null ? "" : st.Ahead == 0 && st.Behind == 0 ? " · up to date" : $" · ↑{st.Ahead} ↓{st.Behind}");
+            string br = st.Error != null ? "" : $"{st.Branch ?? "?"}" + (st.Upstream == null ? "" : st.Ahead == 0 && st.Behind == 0 ? " · " + L.T("up to date") : $" · ↑{st.Ahead} ↓{st.Behind}");
             P.Text(P.Fit(br, tw - nw - 30, 11.5f), tx + 16 + nw + 12, row.Top + 18, 11.5f, GitBlue);
             string kinds = repo.Kinds.Count == 0 ? "" : "   ·   " + string.Join(", ", repo.Kinds);
             P.Text(P.Fit(Summary(st) + kinds, tw - 16, 11.5f), tx + 16, row.Top + 38, 11.5f, Theme.Dim);

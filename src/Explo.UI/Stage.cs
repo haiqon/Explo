@@ -52,6 +52,7 @@ public sealed partial class Stage : IDisposable
                  IChangeWatcherFactory? watchers = null)
     {
         this.indexer = indexer; this.shell = shell; State = state;
+        L.Use(state.Language);
         this.watchers = watchers ?? new DefaultChangeWatcherFactory();
         this.clipboard = clipboard ?? new InProcessClipboard();
         InitPanes();
@@ -137,7 +138,7 @@ public sealed partial class Stage : IDisposable
                     if (cur.selectOnLoad is { } want && index.Find(want) is uint wid) { sel.Clear(); sel.Add(wid); selected = wid; firstFit = false; viewFresh = true; MapFitTo(index.IsDir(wid) ? wid : index.Parent[wid], animate: false); }
                     cur.selectOnLoad = null;
                     if (cur.cameraOnLoad is { } cam) { camX = cam.x; camY = cam.y; z = tgtZ = cam.z; fly = false; firstFit = false; cur.cameraOnLoad = null; }
-                    Toast($"{index.Count:N0} items in {index.Elapsed.TotalSeconds:0.00} s ({MethodName(index.Method)})");
+                    Toast(L.P(index.Count, "{0:N0} item in {1:0.00} s ({2})|{0:N0} items in {1:0.00} s ({2})", index.Elapsed.TotalSeconds, MethodName(index.Method)));
                 });
             }
             catch (OperationCanceledException) { }
@@ -151,10 +152,10 @@ public sealed partial class Stage : IDisposable
     static string MethodName(ScanMethod m) => m switch
     {
         ScanMethod.Mft => "NTFS MFT",
-        ScanMethod.Walk => "native walk",
-        ScanMethod.ManagedWalk => "managed walk",
-        ScanMethod.Archive => "archive listing",
-        _ => "unknown",
+        ScanMethod.Walk => L.T("native walk"),
+        ScanMethod.ManagedWalk => L.T("managed walk"),
+        ScanMethod.Archive => L.T("archive listing"),
+        _ => L.T("unknown"),
     };
 
     // ---------- frame ----------

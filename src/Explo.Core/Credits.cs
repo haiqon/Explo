@@ -11,13 +11,42 @@ public static class Credits
     public sealed record Contributor(string Login, int Commits, string Note)
     {
         public string Profile => $"https://github.com/{Login}";
+        /// <summary><see cref="Note"/> in the interface language.</summary>
+        public string NoteText => Note switch
+        {
+            "author" => L.T("author"),
+            "owner, main author" => L.T("owner, main author"),
+            "contributor" => L.T("contributor"),
+            "credited by GitHub" => L.T("credited by GitHub"),
+            _ => Note,
+        };
     }
 
     public sealed record UpstreamProject(
         string Name, string Version, string Owner, string Repository, string License, string Copyright,
-        string Used, IReadOnlyList<Contributor> Contributors);
+        string Used, IReadOnlyList<Contributor> Contributors)
+    {
+        /// <summary><see cref="Used"/> (what Explo took from the project) in the interface language.</summary>
+        public string UsedText => Name switch
+        {
+            "Chop" => L.T("Rendering architecture, spring animations, canvas mechanics, glass components and interaction design."),
+            "WarpTree" => L.T("NTFS MFT scanner, flat storage index, name search and disk visualizations."),
+            "UltraExplorer" => L.T("Spatial file manager, nested canvas navigation, Windows integration, file operations and previews."),
+            _ => Used,
+        };
+    }
 
-    public sealed record Library(string Name, string Version, string License, string Use);
+    public sealed record Library(string Name, string Version, string License, string Use)
+    {
+        /// <summary><see cref="Use"/> in the interface language.</summary>
+        public string UseText => Name switch
+        {
+            "Avalonia" => L.T("Cross-platform window and input host"),
+            "SkiaSharp / Skia" => L.T("2D rendering"),
+            ".NET" => L.T("Runtime"),
+            _ => Use,
+        };
+    }
 
     /// <summary>Explo's own contributors. Empty until the first contribution is recorded.</summary>
     public static readonly IReadOnlyList<Contributor> ExploTeam = Array.Empty<Contributor>();

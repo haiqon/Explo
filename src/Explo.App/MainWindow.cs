@@ -190,7 +190,7 @@ sealed class Surface : Control, IHost
 
     public void PickFolder(Action<string> done) => Ui(async () =>
     {
-        var res = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Open a folder or drive in Explo", AllowMultiple = false });
+        var res = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Explo.Core.L.T("Open a folder or drive in Explo"), AllowMultiple = false });
         var path = res.FirstOrDefault()?.TryGetLocalPath();
         if (path != null) done(path);
     });

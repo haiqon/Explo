@@ -1,4 +1,5 @@
 // Explo, MIT License. See LICENSE.
+using Explo.Core;
 using System.Diagnostics;
 using System.Text;
 
@@ -73,7 +74,7 @@ public static class Git
 
     public static RepoStatus Status(string root, CancellationToken ct = default)
     {
-        if (Exe is not { } git) return new RepoStatus { Root = root, Error = "git is not installed" };
+        if (Exe is not { } git) return new RepoStatus { Root = root, Error = L.T("git is not installed") };
         var psi = new ProcessStartInfo(git)
         {
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
@@ -89,11 +90,11 @@ public static class Git
             var err = p.StandardError.ReadToEndAsync(ct);
             var outTask = p.StandardOutput.ReadToEndAsync(ct);
             using var reg = ct.Register(() => { try { p.Kill(true); } catch (InvalidOperationException) { } });
-            if (!p.WaitForExit(20_000)) { try { p.Kill(true); } catch (InvalidOperationException) { } return new RepoStatus { Root = root, Error = "git status took too long" }; }
+            if (!p.WaitForExit(20_000)) { try { p.Kill(true); } catch (InvalidOperationException) { } return new RepoStatus { Root = root, Error = L.T("git status took too long") }; }
             ct.ThrowIfCancellationRequested();
             var output = outTask.Result;
             if (p.ExitCode != 0)
-                return new RepoStatus { Root = root, Error = err.Result.Split('\n').FirstOrDefault(l => l.Trim().Length > 0)?.Trim() ?? $"git exited with {p.ExitCode}" };
+                return new RepoStatus { Root = root, Error = err.Result.Split('\n').FirstOrDefault(l => l.Trim().Length > 0)?.Trim() ?? L.F("git exited with {0}", p.ExitCode) };
             return Parse(root, output);
         }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)

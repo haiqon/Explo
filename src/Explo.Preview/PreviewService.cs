@@ -27,6 +27,25 @@ public sealed class PreviewResult : IDisposable
     public IReadOnlyList<(string Key, string Value)> Details { get; init; } = Array.Empty<(string, string)>();
     /// <summary>Only the beginning of the file is shown.</summary>
     public bool Truncated { get; init; }
+    /// <summary>A <see cref="Details"/> key in the interface language. Keys stay English (tests match them); this
+    /// lists every key as a literal, so the catalogs have them for <c>L.T(key)</c> where the details are drawn.</summary>
+    public static string Label(string key) => key switch
+    {
+        "Dimensions" => L.T("Dimensions"),
+        "Format" => L.T("Format"),
+        "Frames" => L.T("Frames"),
+        "Lines" => L.T("Lines"),
+        "Lines shown" => L.T("Lines shown"),
+        "Encoding" => L.T("Encoding"),
+        "Entries" => L.T("Entries"),
+        "Unpacked" => L.T("Unpacked"),
+        "Ratio" => L.T("Ratio"),
+        "Read by" => L.T("Read by"),
+        "Signature" => L.T("Signature"),
+        "Picture" => L.T("Picture"),
+        "Size" => L.T("Size"),
+        _ => L.T(key),
+    };
     public void Dispose() => Image?.Dispose();
 }
 
@@ -158,7 +177,7 @@ sealed class ZipPreview : IPreviewProvider
         return new PreviewResult { Entries = list, Kind = "archive", Truncated = z.Entries.Count > limit, Details = details };
     }
 
-    internal static string Bytes(long b) => b < 1024 ? $"{b} B" : b < 1 << 20 ? $"{b / 1024.0:0.#} KB" : b < 1L << 30 ? $"{b / 1048576.0:0.#} MB" : $"{b / 1073741824.0:0.##} GB";
+    internal static string Bytes(long b) => b < 1024 ? L.F("{0} B", b) : b < 1 << 20 ? L.F("{0:0.#} KB", b / 1024.0) : b < 1L << 30 ? L.F("{0:0.#} MB", b / 1048576.0) : L.F("{0:0.##} GB", b / 1073741824.0);
 }
 
 /// <summary>Every other archive Explo can open (7z, rar, tar, iso…), listed through its archive reader.</summary>
@@ -203,24 +222,24 @@ sealed class HexPreview : IPreviewProvider
     internal static string Signature(byte[] b)
     {
         bool Starts(params byte[] s) => b.Length >= s.Length && b.AsSpan(0, s.Length).SequenceEqual(s);
-        if (Starts(0x4D, 0x5A)) return "Windows executable (MZ)";
-        if (Starts(0x7F, 0x45, 0x4C, 0x46)) return "ELF executable";
-        if (Starts(0x25, 0x50, 0x44, 0x46)) return "PDF document";
-        if (Starts(0x50, 0x4B, 0x03, 0x04)) return "Zip container";
-        if (Starts(0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C)) return "7-Zip archive";
-        if (Starts(0x52, 0x61, 0x72, 0x21)) return "RAR archive";
-        if (Starts(0x1F, 0x8B)) return "gzip stream";
-        if (Starts(0x89, 0x50, 0x4E, 0x47)) return "PNG image";
-        if (Starts(0xFF, 0xD8, 0xFF)) return "JPEG image";
-        if (Starts(0x49, 0x44, 0x33) || Starts(0xFF, 0xFB)) return "MP3 audio";
-        if (Starts(0x4F, 0x67, 0x67, 0x53)) return "Ogg stream";
-        if (Starts(0x66, 0x4C, 0x61, 0x43)) return "FLAC audio";
+        if (Starts(0x4D, 0x5A)) return L.T("Windows executable (MZ)");
+        if (Starts(0x7F, 0x45, 0x4C, 0x46)) return L.T("ELF executable");
+        if (Starts(0x25, 0x50, 0x44, 0x46)) return L.T("PDF document");
+        if (Starts(0x50, 0x4B, 0x03, 0x04)) return L.T("Zip container");
+        if (Starts(0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C)) return L.T("7-Zip archive");
+        if (Starts(0x52, 0x61, 0x72, 0x21)) return L.T("RAR archive");
+        if (Starts(0x1F, 0x8B)) return L.T("gzip stream");
+        if (Starts(0x89, 0x50, 0x4E, 0x47)) return L.T("PNG image");
+        if (Starts(0xFF, 0xD8, 0xFF)) return L.T("JPEG image");
+        if (Starts(0x49, 0x44, 0x33) || Starts(0xFF, 0xFB)) return L.T("MP3 audio");
+        if (Starts(0x4F, 0x67, 0x67, 0x53)) return L.T("Ogg stream");
+        if (Starts(0x66, 0x4C, 0x61, 0x43)) return L.T("FLAC audio");
         if (Starts(0x1A, 0x45, 0xDF, 0xA3)) return "Matroska / WebM";
         if (b.Length >= 8 && b[4] == 0x66 && b[5] == 0x74 && b[6] == 0x79 && b[7] == 0x70) return "MP4 / QuickTime";
         if (Starts(0x52, 0x49, 0x46, 0x46)) return "RIFF (WAV, AVI, WebP)";
-        if (Starts(0xD0, 0xCF, 0x11, 0xE0)) return "OLE compound file (old Office)";
-        if (Starts(0x53, 0x51, 0x4C, 0x69, 0x74, 0x65)) return "SQLite database";
-        if (b.Length == 0) return "empty file";
-        return "unknown";
+        if (Starts(0xD0, 0xCF, 0x11, 0xE0)) return L.T("OLE compound file (old Office)");
+        if (Starts(0x53, 0x51, 0x4C, 0x69, 0x74, 0x65)) return L.T("SQLite database");
+        if (b.Length == 0) return L.T("empty file");
+        return L.T("unknown");
     }
 }

@@ -3,6 +3,8 @@
 //   first: 150 / 500 ms for a local volume) and "an overflow means re-read, never guess" follow UltraExplorer
 //   (https://github.com/So2K/UltraExplorer), src/UltraExplorer/Services/Watch/ChangeHub.cs.
 //   Copyright (c) 2026 UltraExplorer contributors, MIT License.
+using Explo.Core;
+
 namespace Explo.FileSystem;
 
 public enum ChangeKind
@@ -146,7 +148,7 @@ public sealed class FileSystemChangeWatcher : IChangeWatcher
     readonly ChangeBatcher batcher;
 
     public string Root { get; }
-    public string Method => "file system events";
+    public string Method => L.T("file system events");
     public event Action<IReadOnlyList<FsChange>>? Changes;
 
     public FileSystemChangeWatcher(string root)

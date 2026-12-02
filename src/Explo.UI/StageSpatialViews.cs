@@ -259,7 +259,7 @@ public sealed partial class Stage
             if (bi >= 0) { hoverDraw = boxes[bi].Node; hoverDirDraw = ix.IsDir(hoverDraw) ? hoverDraw : ix.Parent[hoverDraw]; }
         }
         else if (mode == Mode.Pan || mode == Mode.Press) hoverDraw = hover;
-        P.Text($"{city.Boxes.Count:N0} boxes · {visCount:N0} drawn · left-drag orbits, right-drag pans, wheel zooms",
+        P.Text(L.P(city.Boxes.Count, "{0:N0} box · {1:N0} drawn · left-drag orbits, right-drag pans, wheel zooms|{0:N0} boxes · {1:N0} drawn · left-drag orbits, right-drag pans, wheel zooms", visCount),
                v.Left + 8, v.Bottom - 12, 11, Theme.Dim.A(0.8f));
     }
 

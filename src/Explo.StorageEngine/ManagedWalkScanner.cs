@@ -1,4 +1,5 @@
 // Explo, MIT License. See LICENSE.
+using Explo.Core;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Explo.FileSystem;
@@ -11,7 +12,7 @@ namespace Explo.StorageEngine;
 /// </summary>
 public sealed class ManagedWalkScanner : IScanBackend
 {
-    public string Name => "Managed walk";
+    public string Name => L.T("Managed walk");
     public bool CanScan(string root) => Directory.Exists(root);
 
     sealed class Tmp

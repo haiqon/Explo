@@ -143,7 +143,7 @@ public sealed partial class Stage
                 if (q.Pane.ix != null && q.Pane.ix.IsDir(q.Id)) { var id = q.Id; CloseQuickLook(); On(q.Pane, () => { Select(id); FitTo(id, true); }); }
                 else { var path = q.Path; var pane = q.Pane; CloseQuickLook(); On(pane, () => OpenFile(path)); }
                 return true;
-            case Keys.C when ctrl: Host?.CopyText(q.Path); Toast("Path copied"); return true;
+            case Keys.C when ctrl: Host?.CopyText(q.Path); Toast(L.T("Path copied")); return true;
         }
         return true;   // Quick Look is modal for the keyboard
     }
@@ -184,9 +184,9 @@ public sealed partial class Stage
         float bx = r.Right - 16;
         SKRect Btn(float w) { var b = new SKRect(bx - w, r.Top + 14, bx, r.Top + 46); bx -= w + 8; return b; }
         if (ui.Button("ql-close", Btn(38), "×", size: 18)) { CloseQuickLook(); return; }
-        if (ui.Button("ql-reveal", Btn(116), "Show in folder")) shell.Reveal(q.Pane.isArchive ? q.Pane.scanRoot! : q.Path);
-        if (!dir && shell.CanOpenWith && ui.Button("ql-openwith", Btn(100), "Open with…")) { var path = q.Path; if (ArchiveCache.IsInside(path)) WithLocal(path, "Opening", local => Host?.OpenWith(local)); else Host?.OpenWith(path); }
-        if (ui.Button("ql-open", Btn(dir ? 92 : 70), dir ? "Go there" : "Open", primary: true)) { QuickLookKey(Keys.Enter); if (ql == null || ql.Closing) return; }
+        if (ui.Button("ql-reveal", Btn(116), L.T("Show in folder"))) shell.Reveal(q.Pane.isArchive ? q.Pane.scanRoot! : q.Path);
+        if (!dir && shell.CanOpenWith && ui.Button("ql-openwith", Btn(100), L.T("Open with…"))) { var path = q.Path; if (ArchiveCache.IsInside(path)) WithLocal(path, "Opening", local => Host?.OpenWith(local)); else Host?.OpenWith(path); }
+        if (ui.Button("ql-open", Btn(dir ? 92 : 70), dir ? L.T("Go there") : L.T("Open"), primary: true)) { QuickLookKey(Keys.Enter); if (ql == null || ql.Closing) return; }
         var seq = QuickLookSequence(q);
         int at = IndexOf(seq, q.Id);
         if (seq.Count > 1)
@@ -196,8 +196,8 @@ public sealed partial class Stage
         }
         float nameW = bx - x - 30;
         P.Text(P.Fit(name, nameW, 16, true), x + 18, y - 2, 16, Theme.Text.A(ca), true);
-        string sub = $"{Theme.Bytes(index.Size[q.Id])}  ·  {(dir ? "Folder" : TypeStats.CategoryOf(name))}" +
-                     (q.Modified is { } m ? $"  ·  modified {m:yyyy-MM-dd HH:mm}" : "") + (seq.Count > 1 && at >= 0 ? $"  ·  {at + 1} of {seq.Count:N0}" : "");
+        string sub = $"{Theme.Bytes(index.Size[q.Id])}  ·  {(dir ? L.T("Folder") : TypeStats.Display(TypeStats.CategoryOf(name)))}" +
+                     (q.Modified is { } m ? "  ·  " + L.F("modified {0:yyyy-MM-dd HH:mm}", m) : "") + (seq.Count > 1 && at >= 0 ? "  ·  " + L.F("{0} of {1:N0}", at + 1, seq.Count) : "");
         P.Text(P.Fit(sub, nameW, 11.5f), x + 18, y + 17, 11.5f, Theme.Dim.A(ca));
 
         var body = new SKRect(r.Left + 16, r.Top + 66, r.Right - 16, r.Bottom - 44);
@@ -210,7 +210,7 @@ public sealed partial class Stage
         else if (q.Result?.Text is { } text) DrawQuickLookLines(q, body, overBody, TextLines(q, text), mono: true, numbers: true);
         else if (q.Result?.Entries is { } entries) DrawQuickLookArchive(q, entries, body, overBody);
         else if (q.Result?.Bytes is { } bytes) DrawQuickLookLines(q, body, overBody, HexLines(q, bytes), mono: true, numbers: false);
-        else P.Text(q.Busy ? "Loading…" : "No preview for this file", body.MidX, body.MidY, 13, Theme.Dim, false, 0);
+        else P.Text(q.Busy ? L.T("Loading…") : L.T("No preview for this file"), body.MidX, body.MidY, 13, Theme.Dim, false, 0);
         P.C.Restore();
 
         // Footer: facts about the file, and the keys.
@@ -218,11 +218,11 @@ public sealed partial class Stage
         if (q.Result != null)
             foreach (var (k, v) in q.Result.Details)
             {
-                fx += P.Text(k, fx, fy, 11, Theme.Dim) + 6;
+                fx += P.Text(L.T(k), fx, fy, 11, Theme.Dim) + 6;
                 fx += P.Text(v, fx, fy, 11, Theme.Text, true) + 18;
             }
-        if (q.Result?.Truncated == true) fx += P.Text("beginning of the file", fx, fy, 11, Theme.Warn) + 18;
-        P.Text("Space / Esc close  ·  ← → previous / next  ·  Enter open", r.Right - 22, fy, 11, Theme.Dim.A(0.8f), false, 1);
+        if (q.Result?.Truncated == true) fx += P.Text(L.T("beginning of the file"), fx, fy, 11, Theme.Warn) + 18;
+        P.Text(L.T("Space / Esc close  ·  ← → previous / next  ·  Enter open"), r.Right - 22, fy, 11, Theme.Dim.A(0.8f), false, 1);
 
         // A click outside the card closes it.
         if (ui.Pressed && !r.Contains(mx, my)) CloseQuickLook();
@@ -336,9 +336,9 @@ public sealed partial class Stage
         ScrollQuickLook(q, body, over, (entries.Count + 1) * RowH + 16);
         float colSize = body.Right - 200, colPacked = body.Right - 90;
         float hy = body.Top + 18 - q.ScrollShown;
-        P.Text("NAME", body.Left + 16, hy, 10.5f, Theme.Dim, true);
-        P.Text("SIZE", colSize + 70, hy, 10.5f, Theme.Dim, true, 1);
-        P.Text("PACKED", colPacked + 70, hy, 10.5f, Theme.Dim, true, 1);
+        P.Text(L.T("NAME"), body.Left + 16, hy, 10.5f, Theme.Dim, true);
+        P.Text(L.T("SIZE"), colSize + 70, hy, 10.5f, Theme.Dim, true, 1);
+        P.Text(L.T("PACKED"), colPacked + 70, hy, 10.5f, Theme.Dim, true, 1);
         int first = Math.Max(0, (int)(q.ScrollShown / RowH) - 1);
         for (int i = first; i < entries.Count; i++)
         {
@@ -376,13 +376,13 @@ public sealed partial class Stage
         P.Text(Theme.Bytes(index.Size[id]), x, y, 30, Theme.Text, true);
         y += 30;
         int count = index.ChildCount(id);
-        P.Text(count == 1 ? "1 item directly inside" : $"{count:N0} items directly inside", x, y, 12, Theme.Dim);
+        P.Text(L.P(count, "{0:N0} item directly inside|{0:N0} items directly inside"), x, y, 12, Theme.Dim);
         y += 30;
         On(q.Pane, () => DrawCategories(id, x, ref y, w, body.Bottom - 20));
 
         float lx = x + w + 40, lw = body.Right - 24 - lx, ly = body.Top + 26;
         if (lw < 160) return;
-        P.Text("LARGEST INSIDE", lx, ly, 10.5f, Theme.Dim, true);
+        P.Text(L.T("LARGEST INSIDE"), lx, ly, 10.5f, Theme.Dim, true);
         ly += 20;
         ulong top = Math.Max(1UL, index.Size[id]);
         foreach (var c in index.ChildIds(id))

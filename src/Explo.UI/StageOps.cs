@@ -60,7 +60,7 @@ public sealed partial class Stage
         var paths = SelectedPaths();
         if (paths.Length == 0 && ix != null) paths = new[] { ix.PathOf(selected) };
         Host?.CopyText(string.Join(Environment.NewLine, paths));
-        Toast(paths.Length == 1 ? "Path copied" : $"{paths.Length} paths copied");
+        Toast(L.P(paths.Length, "Path copied|{0} paths copied"));
     }
 
     void ToClipboard(bool cut)
@@ -69,11 +69,11 @@ public sealed partial class Stage
         if (items.Length == 0) return;
         var paths = items.Select(i => ix!.PathOf(i)).ToArray();
         if (InArchive) { if (cut) ReadOnlyHere(); else CopyFromArchive(paths); return; }
-        if (!clipboard.SetFiles(paths, cut)) { Toast("The clipboard is busy; try again."); return; }
+        if (!clipboard.SetFiles(paths, cut)) { Toast(L.T("The clipboard is busy; try again.")); return; }
         cutIds.Clear();
         if (cut) foreach (var i in items) cutIds.Add(i);
         cutSequence = clipboard.Sequence;
-        Toast($"{(cut ? "Cut" : "Copied")} {Items(items.Length)}");
+        Toast(cut ? L.P(items.Length, "Cut {0:N0} item|Cut {0:N0} items") : L.P(items.Length, "Copied {0:N0} item|Copied {0:N0} items"));
     }
 
     bool CanPaste => ix != null && clipboard.GetFiles() is { Paths.Count: > 0 };
@@ -81,7 +81,7 @@ public sealed partial class Stage
     void Paste()
     {
         if (ix == null || ReadOnlyHere()) return;
-        if (clipboard.GetFiles() is not { } data || data.Paths.Count == 0) { Toast("Nothing to paste"); return; }
+        if (clipboard.GetFiles() is not { } data || data.Paths.Count == 0) { Toast(L.T("Nothing to paste")); return; }
         var target = ix.PathOf(TargetFolder());
         Ops.Enqueue(data.Cut ? OpKind.Move : OpKind.Copy, data.Paths, target);
         if (data.Cut) { cutIds.Clear(); clipboard.SetFiles(Array.Empty<string>(), false); }
@@ -97,12 +97,12 @@ public sealed partial class Stage
     void Undo()
     {
         var last = Ops.LastUndoable;
-        if (last == null) { Toast("Nothing to undo"); return; }
+        if (last == null) { Toast(L.T("Nothing to undo")); return; }
         Ops.UndoLast();
     }
 
     /// <summary>What the platform calls its trash: Recycle Bin on Windows, Trash elsewhere.</summary>
-    string Bin => Ops.Trash?.DisplayName ?? (OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash");
+    string Bin => Ops.Trash?.DisplayName ?? (OperatingSystem.IsWindows() ? L.T("Recycle Bin") : L.T("Trash"));
 
     void TrashSelection()
     {
@@ -118,22 +118,24 @@ public sealed partial class Stage
         if (ReadOnlyHere()) return;
         var paths = SelectedPaths();
         if (paths.Length == 0) return;
-        string what = paths.Length == 1 ? $"\"{Path.GetFileName(paths[0])}\"" : Items(paths.Length);
-        Confirm(noTrash ? $"This can't go to the {Bin}" : "Delete permanently?",
-                $"{what} will be deleted permanently. This cannot be undone.",
-                "Delete", danger: true, () => DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Delete, ps)));
+        string body = paths.Length == 1
+            ? L.F("\"{0}\" will be deleted permanently. This cannot be undone.", Path.GetFileName(paths[0]))
+            : L.P(paths.Length, "{0:N0} item will be deleted permanently. This cannot be undone.|{0:N0} items will be deleted permanently. This cannot be undone.");
+        Confirm(noTrash ? L.F("This can't go to the {0}", Bin) : L.T("Delete permanently?"),
+                body,
+                L.T("Delete"), danger: true, () => DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Delete, ps)));
     }
 
     void BeginRename()
     {
         if (ReadOnlyHere()) return;
         var items = SelectedItems();
-        if (items.Length != 1) { if (items.Length > 1) Toast("Select one item to rename"); return; }
+        if (items.Length != 1) { if (items.Length > 1) Toast(L.T("Select one item to rename")); return; }
         var id = items[0];
         var path = ix!.PathOf(id);
         var name = ix.Name[id];
         bool dir = ix.IsDir(id);
-        Input("Rename", dir ? "Folder name" : "File name", name, selectStem: !dir,
+        Input(L.T("Rename"), dir ? L.T("Folder name") : L.T("File name"), name, selectStem: !dir,
               n => n == name ? null : NameRules.Validate(n),
               n => { if (n != name) Ops.Enqueue(OpKind.Rename, new[] { path }, newName: n); });
     }
@@ -144,8 +146,8 @@ public sealed partial class Stage
         var target = ix.PathOf(TargetFolder());
         string where = Path.GetFileName(Path.TrimEndingDirectorySeparator(target));
         if (where.Length == 0) where = target;
-        Input(folder ? "New folder" : "New text file", "In " + where,
-              folder ? "New folder" : "New text file.txt", selectStem: !folder,
+        Input(folder ? L.T("New folder") : L.T("New text file"), L.F("In {0}", where),
+              folder ? L.T("New folder") : L.T("New text file.txt"), selectStem: !folder,
               n => NameRules.Validate(folder ? n.Trim() : NameRules.NoteFileName(n)),
               n => Ops.Enqueue(folder ? OpKind.NewFolder : OpKind.NewFile, Array.Empty<string>(), target, n));
     }
@@ -159,7 +161,7 @@ public sealed partial class Stage
         else Host?.OpenWith(path);
     }
 
-    static string Items(int n) => n == 1 ? "1 item" : $"{n:N0} items";
+    static string Items(int n) => L.P(n, "{0:N0} item|{0:N0} items");
 
     // ---------- operation results ----------
 
@@ -172,17 +174,17 @@ public sealed partial class Stage
         switch (op.State)
         {
             case OpState.Done:
-                string msg = op.Title + (op.Skipped > 0 ? $" ({op.Skipped} skipped)" : "");
-                if (op.Kind == OpKind.TestArchive) Toast($"{op.Title}: no errors found");
-                else if (op.Kind == OpKind.Undo) Toast("Undone: " + op.Reverses?.Title);
-                else if (op.CanUndo) Toast(msg, "Undo", () => { if (op.CanUndo && Ops.LastUndoable == op) Ops.UndoLast(); else Toast("Only the most recent operation can be undone"); });
+                string msg = op.Skipped > 0 ? L.P(op.Skipped, "{1} ({0} skipped)|{1} ({0} skipped)", op.Title) : op.Title;
+                if (op.Kind == OpKind.TestArchive) Toast(L.F("{0}: no errors found", op.Title));
+                else if (op.Kind == OpKind.Undo) Toast(L.F("Undone: {0}", op.Reverses?.Title));
+                else if (op.CanUndo) Toast(msg, L.T("Undo"), () => { if (op.CanUndo && Ops.LastUndoable == op) Ops.UndoLast(); else Toast(L.T("Only the most recent operation can be undone")); });
                 else Toast(msg);
-                if (op.Irreversible) Toast($"A replaced item could not go to the {Bin} and was deleted.");
+                if (op.Irreversible) Toast(L.F("A replaced item could not go to the {0} and was deleted.", Bin));
                 break;
-            case OpState.Failed: Toast($"{op.Title} failed: {op.Error}"); break;
+            case OpState.Failed: Toast(L.F("{0} failed: {1}", op.Title, op.Error)); break;
             case OpState.Cancelled:
-                if (op.CanUndo) Toast(op.Title + " cancelled", "Undo part done", () => { if (Ops.LastUndoable == op) Ops.UndoLast(); });
-                else Toast(op.Title + " cancelled");
+                if (op.CanUndo) Toast(L.F("{0} cancelled", op.Title), L.T("Undo part done"), () => { if (Ops.LastUndoable == op) Ops.UndoLast(); });
+                else Toast(L.F("{0} cancelled", op.Title));
                 break;
         }
     }
@@ -306,10 +308,10 @@ public sealed partial class Stage
             var row = new SKRect(r.Left + 14, y, r.Right - 14, y + rowH);
             string state = op.State switch
             {
-                OpState.Queued => "Waiting",
-                OpState.Done => "Done",
-                OpState.Failed => "Failed",
-                OpState.Cancelled => "Cancelled",
+                OpState.Queued => L.T("Waiting"),
+                OpState.Done => L.T("Done"),
+                OpState.Failed => L.T("Failed"),
+                OpState.Cancelled => L.T("Cancelled"),
                 _ => "",
             };
             P.Text(P.Fit(op.Title, row.Width - 40, 12.5f, true), row.Left, row.Top + 14, 12.5f, Theme.Text.A(a), true);
@@ -338,9 +340,11 @@ public sealed partial class Stage
                 double secs = Math.Max(0.05, op.Clock.Elapsed.TotalSeconds);
                 double speed = op.DoneBytes / secs;
                 double left = speed > 0 ? (op.TotalBytes - op.DoneBytes) / speed : 0;
-                detail = $"{Theme.Bytes((ulong)Math.Max(0, op.DoneBytes))} of {Theme.Bytes((ulong)op.TotalBytes)} · {Theme.Bytes((ulong)speed)}/s" + (left >= 1 ? $" · {left:0} s left" : "");
+                detail = left >= 1
+                    ? L.F("{0} of {1} · {2}/s · {3:0} s left", Theme.Bytes((ulong)Math.Max(0, op.DoneBytes)), Theme.Bytes((ulong)op.TotalBytes), Theme.Bytes((ulong)speed), left)
+                    : L.F("{0} of {1} · {2}/s", Theme.Bytes((ulong)Math.Max(0, op.DoneBytes)), Theme.Bytes((ulong)op.TotalBytes), Theme.Bytes((ulong)speed));
             }
-            else detail = op.TotalItems > 0 ? $"{op.DoneItems:N0} of {op.TotalItems:N0} items" : "Working…";
+            else detail = op.TotalItems > 0 ? L.P(op.TotalItems, "{1:N0} of {0:N0} item|{1:N0} of {0:N0} items", op.DoneItems) : L.T("Working…");
             if (op.Current != null && op.State == OpState.Running) detail = P.Fit(detail + "  " + Path.GetFileName(op.Current), row.Width, 11);
             P.Text(P.Fit(detail, row.Width, 11), row.Left, row.Top + 47, 11, (op.State == OpState.Failed ? Theme.Warn : Theme.Dim).A(a));
             y += rowH;

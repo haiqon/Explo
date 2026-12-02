@@ -36,7 +36,7 @@ public sealed class IndexService
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex) { last = ex; }   // fall through to the next backend
             }
-            throw new IOException($"No backend could scan {root}", last);
+            throw new IOException(L.F("No backend could scan {0}", root), last);
         }, ct);
     }
 

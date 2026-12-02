@@ -1,4 +1,5 @@
 // Explo, MIT License. See LICENSE.
+using Explo.Core;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Principal;
@@ -15,7 +16,7 @@ namespace Explo.Platform.Windows;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsTrash : ITrash
 {
-    public string DisplayName => "Recycle Bin";
+    public string DisplayName => L.T("Recycle Bin");
     static readonly string Sid = WindowsIdentity.GetCurrent().User?.Value ?? "";
 
     public bool CanTrash(string path)
@@ -46,10 +47,10 @@ public sealed class WindowsTrash : ITrash
             fFlags = FofAllowUndo | FofNoConfirmation | FofNoErrorUi | FofSilent | FofWantNukeWarning,
         };
         int rc = SHFileOperationW(ref op);
-        if (rc != 0 || op.fAnyOperationsAborted) throw new IOException($"Windows could not move \"{Path.GetFileName(full)}\" to the Recycle Bin (code 0x{rc:X}).");
-        if (NameRules.Exists(full)) throw new IOException($"\"{Path.GetFileName(full)}\" is still there; the Recycle Bin did not take it.");
+        if (rc != 0 || op.fAnyOperationsAborted) throw new IOException(L.F("Windows could not move \"{0}\" to the Recycle Bin (code 0x{1:X}).", Path.GetFileName(full), rc));
+        if (NameRules.Exists(full)) throw new IOException(L.F("\"{0}\" is still there; the Recycle Bin did not take it.", Path.GetFileName(full)));
         var token = FindRecord(full, before, dir);
-        return token ?? throw new IOException($"\"{Path.GetFileName(full)}\" was deleted permanently (it did not fit in the Recycle Bin), so it cannot be restored.");
+        return token ?? throw new IOException(L.F("\"{0}\" was deleted permanently (it did not fit in the Recycle Bin), so it cannot be restored.", Path.GetFileName(full)));
     }
 
     /// <summary>The newest $I record (since <paramref name="since"/>) whose original path is <paramref name="original"/>.</summary>

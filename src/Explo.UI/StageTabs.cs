@@ -201,7 +201,7 @@ public sealed partial class Stage
         switch (k)
         {
             case Keys.T: if (active.scanRoot != null) NewTab(active.scanRoot, select: SelectedPathOf(active)); return true;
-            case Keys.W: if (tabs.Count > 1) CloseTab(active); else Toast("This is the last tab"); return true;
+            case Keys.W: if (tabs.Count > 1) CloseTab(active); else Toast(L.T("This is the last tab")); return true;
             case Keys.Tab: CycleTab(shift ? -1 : 1); return true;
             case Keys.Backslash: ToggleSplit(); return true;
         }
@@ -317,8 +317,8 @@ public sealed partial class Stage
         var ic = IsSplit ? Theme.OnAccent : ui.Hot(sb) ? Theme.Text : Theme.Dim;
         P.Stroke(new SKRect(sb.MidX - 7, sb.MidY - 6, sb.MidX + 7, sb.MidY + 6), 2, ic, 1.4f);
         P.Line(sb.MidX, sb.MidY - 6, sb.MidX, sb.MidY + 6, ic, 1.4f);
-        if (ui.Hot(sb)) Tip(sb, IsSplit ? "Close split view  Ctrl+\\" : "Split view  Ctrl+\\");
-        else if (ui.Hot(nb)) Tip(nb, "New tab  (Ctrl+T duplicates)");
+        if (ui.Hot(sb)) Tip(sb, IsSplit ? L.T("Close split view  Ctrl+\\") : L.T("Split view  Ctrl+\\"));
+        else if (ui.Hot(nb)) Tip(nb, L.T("New tab  (Ctrl+T duplicates)"));
     }
 
     float TabSlotX(Pane p)

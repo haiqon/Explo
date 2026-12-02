@@ -1,4 +1,5 @@
 // Explo, MIT License. See LICENSE.
+using Explo.Core;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -21,7 +22,7 @@ public sealed unsafe class NativeScanBackend : IScanBackend
     });
 
     public static bool Available => available.Value;
-    public string Name => "Native engine";
+    public string Name => L.T("Native engine");
     public bool CanScan(string root) => Available && Directory.Exists(root);
 
     public StorageIndex Scan(string root, IProgress<long>? progress, CancellationToken ct)

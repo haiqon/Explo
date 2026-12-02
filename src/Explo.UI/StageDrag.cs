@@ -76,9 +76,9 @@ public sealed partial class Stage
         string what = dragFiles.Length == 1 ? Path.GetFileName(Path.TrimEndingDirectorySeparator(dragFiles[0])) : Items(dragFiles.Length);
         string label = effect switch
         {
-            1 => $"Copy {what} to {name}",
-            2 => $"Move {what} to {name}",
-            _ => target == null ? "Drop onto a folder" : $"Can't drop {what} here",
+            1 => L.F("Copy {0} to {1}", what, name),
+            2 => L.F("Move {0} to {1}", what, name),
+            _ => target == null ? L.T("Drop onto a folder") : L.F("Can't drop {0} here", what),
         };
         label = P.Fit(label, 380, 12);
         float tw = P.Measure(label, 12) + 28;

@@ -121,6 +121,7 @@ static class Shot
             foreach (var t in tabList.Split(';', StringSplitOptions.RemoveEmptyEntries)) stage.OpenTab(t);
             stage.ShowTabAt(0);
         }
+        if (Arg("--lang", "") is { Length: > 0 } lang) { stage.State.Language = lang; Explo.Core.L.Use(lang); }
         if (args.Contains("--split")) stage.ToggleSplitView();
         Draw();
         while (!stage.AllReady && DateTime.UtcNow < deadline) { Draw(); Thread.Sleep(10); }
