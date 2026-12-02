@@ -151,6 +151,8 @@ static class Shot
 
         var stage = Bootstrap.CreateStage(new WorkspaceState()) ;
         stage.FixedDt = 1 / 60f;
+        // The language first, so the scan's own notice is in it too.
+        if (Arg("--lang", "") is { Length: > 0 } lang) { stage.State.Language = lang; Explo.Core.L.Use(lang); }
         using var surface = SKSurface.Create(new SKImageInfo((int)(w * scale), (int)(h * scale), SKColorType.Bgra8888, SKAlphaType.Premul));
         void Draw() { surface.Canvas.ResetMatrix(); surface.Canvas.Scale(scale); stage.Frame(surface.Canvas, w, h, surface); }
         stage.Scan(root);
@@ -164,7 +166,6 @@ static class Shot
             foreach (var t in tabList.Split(';', StringSplitOptions.RemoveEmptyEntries)) stage.OpenTab(t);
             stage.ShowTabAt(0);
         }
-        if (Arg("--lang", "") is { Length: > 0 } lang) { stage.State.Language = lang; Explo.Core.L.Use(lang); }
         if (args.Contains("--split")) stage.ToggleSplitView();
         Draw();
         while (!stage.AllReady && DateTime.UtcNow < deadline) { Draw(); Thread.Sleep(10); }
