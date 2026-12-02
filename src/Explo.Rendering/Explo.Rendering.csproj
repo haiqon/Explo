@@ -6,6 +6,10 @@
     <ProjectReference Include="..\Explo.Animation\Explo.Animation.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The app icon artwork (icons/), drawn wherever the logo appears in the UI. -->
+    <EmbeddedResource Include="..\..\icons\icon_512x512.png" LogicalName="explo-logo.png" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="2.88.9" />
   </ItemGroup>
 </Project>

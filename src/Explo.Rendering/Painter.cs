@@ -120,7 +120,48 @@ public sealed class Painter
     {
         var r = new SKRect(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
         float rad = size * 0.26f;
-        if (glow) Glow(r, rad, size * 0.4f, size * 0.08f, Theme.Accent.A(0.45f));
+        if (glow) Halo(cx, cy, size * 0.95f, Theme.Mix(Theme.Accent, Theme.AccentTo, 0.45f), 0.38f);
+        if (LogoImage is { } art)
+        {
+            // The artwork's rounded square fills 77 % of the image (the rest is margin), so the image is drawn
+            // larger to give the mark the size asked for.
+            float s = size / LogoFill;
+            using var paint = new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.High };
+            C.DrawImage(art, new SKRect(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2), paint);
+            return;
+        }
+        DrawnLogo(r, size, rad);
+    }
+
+    /// <summary>
+    /// A round, centred glow that fades smoothly to nothing at <paramref name="radius"/>: for marks that are not
+    /// rectangles (the logo), where the rectangular <see cref="Glow"/> showed as a square haze.
+    /// </summary>
+    public void Halo(float cx, float cy, float radius, SKColor c, float alpha)
+    {
+        using var sh = SKShader.CreateRadialGradient(new SKPoint(cx, cy), radius,
+            new[] { c.A(alpha), c.A(alpha * 0.45f), c.A(0) }, new[] { 0.35f, 0.62f, 1f }, SKShaderTileMode.Clamp);
+        p.Style = SKPaintStyle.Fill; p.Color = SKColors.White; p.Shader = sh; p.MaskFilter = null;
+        C.DrawCircle(cx, cy, radius, p);
+        p.Shader = null;
+    }
+
+    /// <summary>The share of the icon image taken by the rounded square (measured on icons/icon_512x512.png).</summary>
+    public const float LogoFill = 0.77f;
+
+    /// <summary>The app icon artwork, decoded once; null if the resource is missing (the logo is then drawn).</summary>
+    public static SKImage? LogoImage => logoImage.Value;
+    static readonly Lazy<SKImage?> logoImage = new(() =>
+    {
+        using var s = typeof(Painter).Assembly.GetManifestResourceStream("explo-logo.png");
+        if (s == null) return null;
+        using var data = SKData.Create(s);
+        return SKImage.FromEncodedData(data)?.ToRasterImage(true);
+    });
+
+    /// <summary>The mark drawn with shapes, used when the artwork is not available.</summary>
+    void DrawnLogo(SKRect r, float size, float rad)
+    {
         using (var sh = SKShader.CreateLinearGradient(new SKPoint(r.Left, r.Top), new SKPoint(r.Right, r.Bottom),
                    new[] { new SKColor(255, 110, 160), new SKColor(150, 90, 255) }, SKShaderTileMode.Clamp))
         using (var paint = new SKPaint { IsAntialias = true, Shader = sh })

@@ -25,7 +25,14 @@ Explo itself is one executable. These files sit beside it:
 - the native libraries: Skia, HarfBuzz, ANGLE on Windows, and Explo's storage engine on Windows;
 - `LICENSE.txt`, `THIRD-PARTY-NOTICES.md` and `licenses\`.
 
-The icon is drawn by Explo itself. `Explo --icon assets\explo.ico` writes it again, and `--icon x.png` writes a 256 px PNG.
+The icon artwork is in `icons/` (`icon_16x16.png` to `icon_512x512@2x.png`). `assets\explo.ico` is built
+from it with `Explo --icon assets\explo.ico icons`:
+- sizes the folder has are used as they are; 20, 24, 40 and 48 px are resampled from the next larger image;
+- 256 px is stored as PNG, the smaller sizes as 32-bit bitmaps, because GDI+ and some older Windows code
+  read a PNG entry below 256 px as noise.
+
+The exe, the window, the setup and its shortcuts use that `.ico`. The logo inside Explo (header, About)
+is drawn from `icon_512x512.png`.
 
 ## Windows setup
 

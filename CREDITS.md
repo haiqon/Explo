@@ -7,6 +7,12 @@ are not part of Explo's development and have not endorsed it.
 
 Status: **ported** = code is in Explo now; **planned** = mapped, not yet moved.
 
+## Explo's own artwork
+
+| File | Use |
+|---|---|
+| `icons/icon_*.png` | the app icon (`assets/explo.ico`) and the logo drawn in the header and About |
+
 ## From Chop (whostea), https://github.com/whostea/chop
 
 | Upstream | Explo file | Status |

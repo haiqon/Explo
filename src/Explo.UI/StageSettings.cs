@@ -54,7 +54,9 @@ public sealed partial class Stage
 
         var content = new SKRect(r.Left + 216, r.Top + 18, r.Right - 22, r.Bottom - 18);
         P.C.Save();
-        P.C.ClipRect(content);
+        // Clip at the divider and the card's inner edge, not at the content's own edge: the logo's glow at the
+        // top left of About was cut off in straight lines there.
+        P.C.ClipRect(new SKRect(r.Left + 198, r.Top + 4, r.Right - 4, r.Bottom - 4));
         if (settingsTab == 0) DrawGeneral(content); else DrawAbout(content);
         P.C.Restore();
         P.C.Restore();

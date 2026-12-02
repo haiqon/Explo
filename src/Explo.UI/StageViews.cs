@@ -325,8 +325,10 @@ public sealed partial class Stage
         float px = x0 + pill.Step(dt) * ViewBtn;
         if (Math.Abs(pill.X - pill.T) > 0.001f) Anim.Busy = true;
         var pr = new SKRect(px + 2, r.Top + 6, px + ViewBtn - 2, r.Bottom - 6);
-        P.Glow(pr, 10, 12, 2, Theme.Accent.A(0.35f));
-        P.Fill(pr, 10, Theme.Accent);
+        // Same look as the active buttons: the accent gradient, a lit rim and a soft glow around it.
+        P.Glow(pr, 10, 12, 0, Theme.Mix(Theme.Accent, Theme.AccentTo, 0.5f).A(0.28f));
+        P.FillGradient(pr, 10, Theme.Accent, Theme.AccentTo, horizontal: true);
+        P.Bevel(pr, 10, 1.2f);
         int hot = -1;
         for (int i = 0; i < ViewNames.Length; i++)
         {

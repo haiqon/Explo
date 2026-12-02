@@ -3,6 +3,9 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- The app icon from `icons/` everywhere: the executable, the window, the setup and its shortcuts, and
+  the logo in the header and in About (it replaces the logo drawn with shapes). The logo's glow is round
+  and soft and no longer cut off in About; the view switcher's active pill matches the buttons.
 - Buttons in the glass style of the panels: raised with a lit top rim, a hairline edge and a soft
   shadow; hover lifts them and gives them an accent edge, press sinks and darkens them. Primary buttons
   and active toggles use the logo's pink-to-violet gradient with a glow, destructive ones the same in

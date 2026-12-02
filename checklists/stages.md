@@ -212,7 +212,8 @@ what changed. Destructive tests run only in temporary folders.
 
 ## 19 Installer and portable builds: done
 
-- [x] Icon rendered from the logo (`Explo --icon`), on the exe, the window and the setup
+- [x] App icon from `icons/` (`Explo --icon assets\explo.ico icons`), on the exe, the window, the setup,
+      the header and About
 - [x] `scripts/package.ps1`: single-file publish, setup, portable zip, Linux tar.gz
 - [x] Setup ported from Chop (`installer/Explo.Setup`): per-user, shortcuts, uninstall entry, silent mode
 - [x] Install manifest; upgrade removes dropped files and renames files in use; zip-slip refused

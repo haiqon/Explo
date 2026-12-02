@@ -36,9 +36,9 @@ static class Program
             if (OperatingSystem.IsWindows()) Explo.Platform.Windows.Installation.Uninstall(AppContext.BaseDirectory);
             return 0;
         }
-        // The application icon, rendered from the logo: Explo --icon out.ico (or out.png, 256 px)
-        if (args.Length >= 2 && args[0] == "--icon")
-            return IconWriter.Write(args[1]);
+        // The Windows icon from the artwork in icons/: Explo --icon assets\explo.ico icons
+        if (args.Length >= 3 && args[0] == "--icon")
+            return IconWriter.Write(args[1], args[2]);
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
         // Measurements (docs/PERFORMANCE.md): Explo --bench report.txt --root <folder> [--frames 120] [--nodraw]
