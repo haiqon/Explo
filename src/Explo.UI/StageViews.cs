@@ -231,7 +231,12 @@ public sealed partial class Stage
                         if (InArchive) Toast(L.T("Items in an archive can't be dragged out yet: use right-click › Extract to…"));
                         else Host?.StartDrag(SelectedPaths());
                     }
-                    else { mode = Mode.Pan; panButton = 0; rMoved = true; city.Dragging = true; }
+                    else
+                    {
+                        mode = Mode.Pan; panButton = 0; rMoved = true;
+                        // The city turns round the point that was grabbed, not round the middle of the ground.
+                        if (view == ViewMode.City) { city.Dragging = true; city.VelYaw = city.VelPitch = 0; city.SetPivot(downX, downY); }
+                    }
                 }
                 else if (ui.Released)
                 {
@@ -256,7 +261,7 @@ public sealed partial class Stage
                     bool up = panButton == 0 ? !lmb : panButton == 1 ? rReleased : mReleased;
                     if (up)
                     {
-                        mode = Mode.None; city.Dragging = false;
+                        mode = Mode.None; if (city.Dragging) city.Release();
                         if (panButton == 1 && !rMoved) OpenMenuAt(mx, my, pressedOn);
                     }
                     else if (rMoved) ui.Cursor = 3;

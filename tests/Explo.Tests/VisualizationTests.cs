@@ -170,6 +170,38 @@ public sealed class VisualizationTests : IDisposable
         Assert.InRange(px, sx - 1, sx + 1); Assert.InRange(py, sy - 1, sy + 1);
     }
 
+    [Fact]
+    public void City_fits_whole_and_stops_when_let_go_at_rest()
+    {
+        var ix = Index();
+        var c = new CityLayout();
+        c.Build(ix, 0, _ => 0x808080);
+        foreach (var (w, h) in new[] { (1000f, 700f), (500f, 900f) })
+        {
+            c.Frame(0, 0, w, h);
+            c.ResetCamera();
+            c.Yaw = c.GYaw; c.Pitch = c.GPitch; c.Dist = c.GDist; c.Tx = c.GTx; c.Ty = c.GTy; c.Tz = c.GTz;
+            c.Frame(0, 0, w, h);
+            // Every corner of the ground is on screen.
+            foreach (var (x, y) in new[] { (0.0, 0.0), (CityLayout.World, 0.0), (0.0, CityLayout.World), (CityLayout.World, CityLayout.World) })
+            {
+                Assert.True(c.Project(x, y, 0, out var sx, out var sy));
+                Assert.InRange(sx, 0, w); Assert.InRange(sy, 0, h);
+            }
+        }
+        // A fling keeps turning; a drag that came to rest before release does not.
+        c.Dragging = true;
+        c.Orbit(40, 0);
+        c.Release();
+        Assert.NotEqual(0, c.VelYaw);
+        c.Dragging = true;
+        c.Orbit(40, 0);
+        Thread.Sleep(120);
+        c.Release();
+        Assert.Equal(0, c.VelYaw);
+        Assert.Equal(0, c.VelPitch);
+    }
+
     // ---------- every view on a live Stage ----------
 
     static IChangeWatcherFactory Watchers() => OperatingSystem.IsWindows() ? new WindowsChangeWatcherFactory() : new DefaultChangeWatcherFactory();

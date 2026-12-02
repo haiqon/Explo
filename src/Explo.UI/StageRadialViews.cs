@@ -122,108 +122,11 @@ public sealed partial class Stage
             }
         }
         var va = ViewArea;
-        P.Text(L.T("Molecules: a folder holds its files as atoms, bonded to their neighbours · area = size · atoms coloured by type · double-click to fly in"),
+        P.Text(L.T("Area = size · circles are folders, dots are files coloured by type · double-click a circle to fly in"),
                va.Left + 8, va.Bottom - 12, 11, Theme.Dim.A(0.8f));
     }
 
     readonly HashSet<uint> bHoverPath = new();
-
-    // ---------- molecules ----------
-    // Bubbles is drawn as chemistry: files are atoms, and the files of a folder that touch in the packing are bonded
-    // by sticks (a ball-and-stick model); a big folder carries electron orbits, which spin while it is pointed at.
-
-    readonly Dictionary<PackItem[], (int A, int B)[]> bonds = new(ReferenceEqualityComparer.Instance);
-
-    /// <summary>Pairs of files in one pack that touch (each to its two nearest), computed once per pack.</summary>
-    (int A, int B)[] BondsOf(PackItem[] pack)
-    {
-        if (bonds.TryGetValue(pack, out var b)) return b;
-        if (bonds.Count > 4096) bonds.Clear();
-        var ix = this.ix!;
-        var list = new List<(int, int)>();
-        var seen = new HashSet<long>();
-        int n = Math.Min(pack.Length, 600);
-        for (int i = 0; i < n; i++)
-        {
-            if (pack[i].Node == BubblePack.Rest || ix.IsDir(pack[i].Node)) continue;
-            int best1 = -1, best2 = -1; float g1 = float.MaxValue, g2 = float.MaxValue;
-            for (int j = 0; j < n; j++)
-            {
-                if (j == i || pack[j].Node == BubblePack.Rest || ix.IsDir(pack[j].Node)) continue;
-                float dx = pack[i].X - pack[j].X, dy = pack[i].Y - pack[j].Y;
-                float gap = MathF.Sqrt(dx * dx + dy * dy) - pack[i].R - pack[j].R;
-                if (gap > Math.Min(pack[i].R, pack[j].R) * 0.6f) continue;
-                if (gap < g1) { g2 = g1; best2 = best1; g1 = gap; best1 = j; }
-                else if (gap < g2) { g2 = gap; best2 = j; }
-            }
-            foreach (int j in new[] { best1, best2 })
-            {
-                if (j < 0) continue;
-                long key = Math.Min(i, j) * 100000L + Math.Max(i, j);
-                if (seen.Add(key)) list.Add((i, j));
-            }
-        }
-        return bonds[pack] = list.ToArray();
-    }
-
-    /// <summary>The sticks between bonded atoms of one folder, drawn under the atoms.</summary>
-    void DrawBonds(PackItem[] pack, double wx, double wy, double wr, double cx, double cy)
-    {
-        var ix = this.ix!;
-        var v = ViewArea;
-        using var p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round };
-        foreach (var (a, b) in BondsOf(pack))
-        {
-            var A = pack[a]; var B = pack[b];
-            float ax = (float)((wx + A.X * wr - bCamX) * bCamS + cx), ay = (float)((wy + A.Y * wr - bCamY) * bCamS + cy);
-            float bx = (float)((wx + B.X * wr - bCamX) * bCamS + cx), by = (float)((wy + B.Y * wr - bCamY) * bCamS + cy);
-            float ar = (float)(A.R * wr * bCamS), br = (float)(B.R * wr * bCamS);
-            float w = Math.Min(ar, br) * 0.30f;
-            if (w < 0.8f) continue;
-            if (Math.Max(ax, bx) < v.Left || Math.Min(ax, bx) > v.Right || Math.Max(ay, by) < v.Top || Math.Min(ay, by) > v.Bottom) continue;
-            w = Math.Min(w, 16);
-            bool dim = Dimmed(A.Node) && Dimmed(B.Node);
-            var ca = TypeColor(A.Node); var cb = TypeColor(B.Node);
-            var body = Theme.Mix(Theme.Mix(ca, cb, 0.5f), new SKColor(200, 206, 220), 0.55f);
-            float al = dim ? 0.3f : 1;
-            // A cylinder: dark rim, body, and a highlight along its upper side.
-            p.StrokeWidth = w + 2; p.Color = new SKColor(0, 0, 0, (byte)(140 * al));
-            P.C.DrawLine(ax, ay, bx, by, p);
-            p.StrokeWidth = w; p.Color = body.A(0.95f * al);
-            P.C.DrawLine(ax, ay, bx, by, p);
-            float dx = bx - ax, dy = by - ay, len = MathF.Max(1e-3f, MathF.Sqrt(dx * dx + dy * dy));
-            float nx = -dy / len, ny = dx / len;
-            if (nx + ny > 0) { nx = -nx; ny = -ny; }
-            float o = w * 0.22f;
-            p.StrokeWidth = Math.Max(0.6f, w * 0.28f); p.Color = SKColors.White.A(0.35f * al);
-            P.C.DrawLine(ax + nx * o, ay + ny * o, bx + nx * o, by + ny * o, p);
-        }
-    }
-
-    /// <summary>Two tilted electron orbits round a folder; their electrons spin while the folder is pointed at.</summary>
-    void DrawOrbits(uint node, float x, float y, float r, SKColor col, bool spin)
-    {
-        float phase = ((node * 2654435761u) >> 16) / 65536f * MathF.Tau;
-        if (spin) { phase += time * 1.8f; Anim.Busy = true; }
-        for (int k = 0; k < 2; k++)
-        {
-            float tilt = k == 0 ? 32 : -32;
-            P.C.Save();
-            P.C.Translate(x, y);
-            P.C.RotateDegrees(tilt);
-            var oval = new SKRect(-r * 1.04f, -r * 0.36f, r * 1.04f, r * 0.36f);
-            P.C.DrawOval(oval, P.Stroker(Math.Clamp(r / 220f, 0.7f, 1.6f), col.A(spin ? 0.38f : 0.16f)));
-            float a = phase + k * MathF.PI * 0.8f;
-            float ex = MathF.Cos(a) * r * 1.04f, ey = MathF.Sin(a) * r * 0.36f;
-            float er = Math.Clamp(r * 0.022f, 2f, 5f);
-            P.GlowDot(ex, ey, er * 4, col, spin ? 0.8f : 0.45f);
-            P.Circle(ex, ey, er, Theme.Mix(col, SKColors.White, 0.6f).A(spin ? 1 : 0.75f));
-            P.C.Restore();
-        }
-    }
-
-    /// <summary>A folder's bubble colour: blue at the top level, turning violet as folders nest deeper.</summary>
-    static SKColor FolderTint(int depth) => Rgb(Colors.Hsl(0.56 + 0.032 * Math.Min(depth, 9), 0.55, 0.66));
 
     void BubbleWalk(uint node, double wx, double wy, double wr, int depth)
     {
@@ -244,49 +147,35 @@ public sealed partial class Stage
             bool isSel = sel.Contains(node), isHover = node == hover, dim = Dimmed(node), isDrop = dragOver && node == dropTarget;
             if (dir)
             {
-                // Folders are clear bubbles in one calm blue-to-violet family that deepens with nesting, so colour
-                // on the map means file type (the balls) and nothing else.
-                var col = FolderTint(depth);
+                // Folders are discs of the same frosted glass as the panels: a dark tint with a sheen at the top and
+                // a hairline rim, brighter along the path to what the pointer is on. Colour means file type only.
                 bool onPath = bHoverPath.Contains(node);
-                P.Bubble(fx, fy, fr, col, dim ? 0.5f : isHover ? 1.7f : onPath ? 1.25f : 1);
-                float rimW = (float)Math.Clamp(sr / 140.0, 0.8, 2.6) * (isHover ? 1.6f : 1);
-                P.C.DrawCircle(fx, fy, fr, P.Stroker(rimW, col.A(dim ? 0.22f : isHover ? 0.95f : onPath ? 0.85f : 0.6f)));
-                if (fr > 30)
-                {
-                    // Gloss along the top edge.
-                    P.C.DrawArc(new SKRect(fx - fr * 0.93f, fy - fr * 0.93f, fx + fr * 0.93f, fy + fr * 0.93f), 205, 50, false, P.Stroker(rimW * 1.8f, SKColors.White.A(0.13f), SKStrokeCap.Round));
-                    P.C.DrawArc(new SKRect(fx - fr * 0.96f, fy - fr * 0.96f, fx + fr * 0.96f, fy + fr * 0.96f), 30, 40, false, P.Stroker(rimW, SKColors.White.A(0.05f), SKStrokeCap.Round));
-                }
-                if (fr > 46 && !dim) DrawOrbits(node, fx, fy, fr, col, isHover);
+                P.GlassDisc(fx, fy, fr, dim ? 0.5f : 1);
+                if (fr > 2)
+                    P.C.DrawCircle(fx, fy, fr, P.Stroker(isHover ? 1.4f : 1.1f, SKColors.White.A(dim ? 0.06f : isHover ? 0.42f : onPath ? 0.28f : 0.16f)));
             }
             else
             {
-                var col = TypeColor(node);
+                // Files: flat dots in their type's colour, a little apart so the packing breathes.
+                var col = Theme.Mix(TypeColor(node), Theme.Card, 0.22f);
                 if (dim) col = Theme.Mix(col, Theme.Bg, 0.7f);
                 if (fr > 3)
                 {
-                    // An atom: a lit sphere a little smaller than its place (room for the bonds), a faint glow, and
-                    // on big ones an electron shell.
-                    float ar = fr * 0.78f;
-                    if (fr > 8) P.GlowDot(fx, fy, fr * 1.25f, col, 0.30f);
-                    P.Ball(fx, fy, ar, col);
-                    if (fr > 14) P.C.DrawCircle(fx, fy, fr * 0.97f, P.Stroker(Math.Clamp(fr * 0.02f, 0.8f, 1.6f), col.A(0.28f)));
+                    P.Circle(fx, fy, fr * 0.9f, col.A(0.92f));
+                    if (fr > 9) P.C.DrawCircle(fx, fy, fr * 0.9f, P.Stroker(1, Theme.Mix(col, SKColors.White, 0.35f).A(0.35f)));
                 }
                 else P.Circle(fx, fy, fr, col);
             }
-            if (isSel || isHover || isDrop)
-            {
-                P.C.DrawCircle(fx, fy, fr + 1, P.Stroker(isSel || isDrop ? 2.2f : 1.4f, isDrop ? Theme.Ok : isSel ? Theme.Accent : SKColors.White.A(0.8f)));
-            }
+            if (isDrop) P.C.DrawCircle(fx, fy, fr + 1, P.Stroker(2.2f, Theme.Ok));
+            else if (isSel) P.AccentRing(fx, fy, fr + 1, 2);
+            else if (isHover && !dir) P.C.DrawCircle(fx, fy, fr * 0.9f + 1, P.Stroker(1.2f, SKColors.White.A(0.7f)));
             bDrawn.Add((node, fx, fy, fr));
             if (bDrawn.Count < 4000) drawn.Add((node, new SKRect(fx - fr, fy - fr, fx + fr, fy + fr)));
             if (sr >= 20) bLabels.Add((node, fx, fy, fr, dir));
         }
         if (!dir || sr < 5 || ix.ChildCount(node) == 0) return;
         if (!bubbles.Has(node)) { if (bBudget <= 0) { bNeedMore = true; return; } bBudget--; }
-        var pack = bubbles.Pack(ix, node);
-        if (sr > 30) DrawBonds(pack, wx, wy, wr, cx, cy);
-        foreach (var it in pack)
+        foreach (var it in bubbles.Pack(ix, node))
         {
             double cwx = wx + it.X * wr, cwy = wy + it.Y * wr, cwr = it.R * wr;
             if (it.Node == BubblePack.Rest)
@@ -294,8 +183,8 @@ public sealed partial class Stage
                 double ssx = (cwx - bCamX) * bCamS + cx, ssy = (cwy - bCamY) * bCamS + cy, ssr = cwr * bCamS;
                 if (ssr < 0.55 || ssx + ssr < v.Left || ssx - ssr > v.Right || ssy + ssr < v.Top || ssy - ssr > v.Bottom) continue;
                 // Everything too small for a bubble of its own, as one speckled grey cluster.
-                P.Circle((float)ssx, (float)ssy, (float)ssr, Rgb(0x707880, 0.22f));
-                if (ssr > 6) P.C.DrawCircle((float)ssx, (float)ssy, (float)ssr, P.Stroker(1, Rgb(0x9098A0, 0.35f)));
+                P.Circle((float)ssx, (float)ssy, (float)ssr, Theme.Dim.A(0.16f));
+                if (ssr > 6) P.C.DrawCircle((float)ssx, (float)ssy, (float)ssr, P.Stroker(1, SKColors.White.A(0.10f)));
                 bDrawn.Add((node, (float)ssx, (float)ssy, (float)ssr));
                 continue;
             }

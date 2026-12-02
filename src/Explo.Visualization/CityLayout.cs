@@ -37,6 +37,7 @@ public sealed class CityLayout
     public double GYaw = -0.78, GPitch = 0.72, GDist = 6500, GTx = 2048, GTy = 2048, GTz;
     public double VelYaw, VelPitch;
     public bool Dragging;
+    long lastOrbitMs;
 
     // Camera basis for the current frame.
     double ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, tanH, aspect;
@@ -89,7 +90,18 @@ public sealed class CityLayout
         BuildMs = sw.Elapsed.TotalMilliseconds;
     }
 
-    public void ResetCamera() { GYaw = -0.78; GPitch = 0.72; GDist = 6200; GTx = World / 2; GTy = World / 2; GTz = 0; }
+    /// <summary>
+    /// The whole city in view: the camera far enough that the ground's bounding sphere (and the tallest towers) fits
+    /// the narrower side of the view at the 45° field of view.
+    /// </summary>
+    public void ResetCamera()
+    {
+        GYaw = -0.78; GPitch = 0.72; GTx = World / 2; GTy = World / 2; GTz = 0;
+        double r = World * 0.5 * Math.Sqrt(2) * 1.04;
+        double half = Math.Tan(Fov / 2) * Math.Min(1.0, aspect > 0 ? aspect : 1.0);
+        GDist = r / Math.Sin(Math.Atan(half));
+        VelYaw = VelPitch = 0;
+    }
 
     public int ExactBox(uint node) => nodeIndex.TryGetValue(node, out var i) ? i : -1;
 
@@ -223,11 +235,22 @@ public sealed class CityLayout
 
     public void Orbit(float dx, float dy, double dtEv = 1 / 60.0)
     {
+        lastOrbitMs = Environment.TickCount64;
         double ky = -dx * 0.0055, kp = dy * 0.0045;
         GYaw += ky; GPitch = Math.Clamp(GPitch + kp, 0.06, 1.53);
         Yaw = GYaw; Pitch = GPitch;                     // direct while dragging: no lag under the hand
         double inv = 1.0 / Math.Clamp(dtEv, 1 / 500.0, 1 / 20.0);
-        VelYaw = VelYaw * 0.6 + ky * inv * 0.4; VelPitch = VelPitch * 0.6 + kp * inv * 0.4;
+        VelYaw = Math.Clamp(VelYaw * 0.6 + ky * inv * 0.4, -5, 5); VelPitch = Math.Clamp(VelPitch * 0.6 + kp * inv * 0.4, -3, 3);
+    }
+
+    /// <summary>
+    /// The orbit drag ended. The city keeps turning only when it was flung: if the pointer had come to rest before
+    /// the button went up, it stays where it was let go.
+    /// </summary>
+    public void Release()
+    {
+        Dragging = false;
+        if (Environment.TickCount64 - lastOrbitMs > 60) VelYaw = VelPitch = 0;
     }
 
     public void PanPx(float dx, float dy)

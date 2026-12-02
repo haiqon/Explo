@@ -331,22 +331,40 @@ public sealed class Painter
     }
 
     /// <summary>
-    /// A see-through bubble: nearly clear in the middle, tinted towards the rim, with a soft light spot at the upper
-    /// left. Bubbles draws folders with it. <paramref name="strength"/> scales the tint (hover makes it stronger).
+    /// A disc of the panels' frosted glass (see <see cref="Glass"/>): their dark tint with a sheen across the top.
+    /// Nested discs deepen the tint, so depth reads without colour. Bubbles draws folders with it.
     /// </summary>
-    public void Bubble(float x, float y, float r, SKColor col, float strength = 1)
+    public void GlassDisc(float x, float y, float r, float alpha = 1)
     {
-        int q = (int)Math.Round(Math.Clamp(strength, 0, 2) * 64);
-        ulong key = 0x4_0000_0000UL | ((ulong)q << 40) | (uint)col;
-        float k = q / 64f;
-        shaded.Shader = gradients.TryGetValue(key, out var sh) ? sh : Keep(key, SKShader.CreateRadialGradient(new SKPoint(-0.18f, -0.22f), 1.22f,
-            new[] { col.A(0.035f * k), col.A(0.06f * k), col.A(0.15f * k), col.A(0.24f * k) }, new[] { 0f, 0.55f, 0.85f, 1f }, SKShaderTileMode.Clamp));
+        int q = (int)Math.Round(Math.Clamp(alpha, 0, 1) * 32);
+        if (q == 0 || r <= 0.5f) return;
+        ulong key = 0x6_0000_0000UL | (uint)q;
+        float k = q / 32f;
+        var tint = new SKColor(24, 26, 34);
+        shaded.Shader = gradients.TryGetValue(key, out var sh) ? sh : Keep(key, SKShader.CreateLinearGradient(new SKPoint(0, -1), new SKPoint(0, 1),
+            new[] { Theme.Mix(tint, SKColors.White, 0.10f).A(0.34f * k), tint.A(0.30f * k), tint.A(0.34f * k) }, new[] { 0f, 0.35f, 1f }, SKShaderTileMode.Clamp));
         shaded.IsAntialias = true;
         C.Save(); C.Translate(x, y); C.Scale(r);
         C.DrawCircle(0, 0, 1, shaded);
         C.Restore();
         shaded.Shader = null;
     }
+
+    /// <summary>The selection ring: the accent gradient (pink to violet) round a circle.</summary>
+    public void AccentRing(float x, float y, float r, float width)
+    {
+        if (r <= 0.5f) return;
+        ulong key = 0x7_0000_0000UL;
+        accentRing.Shader = gradients.TryGetValue(key, out var sh) ? sh : Keep(key, SKShader.CreateLinearGradient(new SKPoint(-1, -1), new SKPoint(1, 1),
+            new[] { Theme.Accent, Theme.AccentTo }, null, SKShaderTileMode.Clamp));
+        accentRing.StrokeWidth = width / r;
+        C.Save(); C.Translate(x, y); C.Scale(r);
+        C.DrawCircle(0, 0, 1, accentRing);
+        C.Restore();
+        accentRing.Shader = null;
+    }
+
+    readonly SKPaint accentRing = new() { IsAntialias = true, Style = SKPaintStyle.Stroke };
 
     /// <summary>A bar rounded top to bottom (light above, shade below): the flame graph's cushion.</summary>
     public void Bar(SKRect r, SKColor col, bool antialias)

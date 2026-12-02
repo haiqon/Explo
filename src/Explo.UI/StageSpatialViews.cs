@@ -371,6 +371,7 @@ public sealed partial class Stage
         }
         foreach (var s in sel) Roof(s, Theme.Accent, 2);
         if (hover != NoId) Roof(hover, SKColors.White.A(0.8f), 1.4f);
+        CityLabels(focal);
         P.C.Restore();
 
         if (mode == Mode.None && v.Contains(mx, my) && !ui.PointerOverUi)
@@ -381,6 +382,80 @@ public sealed partial class Stage
         else if (mode == Mode.Pan || mode == Mode.Press) hoverDraw = hover;
         P.Text(L.P(city.Boxes.Count, "{0:N0} box · {1:N0} drawn · left-drag orbits, right-drag pans, wheel zooms|{0:N0} boxes · {1:N0} drawn · left-drag orbits, right-drag pans, wheel zooms", visCount),
                v.Left + 8, v.Bottom - 12, 11, Theme.Dim.A(0.8f));
+    }
+
+    readonly List<(float px, float x, float y, uint node)> cityLabels = new();
+
+    /// <summary>
+    /// Names on the city: each folder's name and size over its district, biggest on screen first, where they don't
+    /// overlap; the item under the pointer always gets its own tag.
+    /// </summary>
+    void CityLabels(double focal)
+    {
+        var ix = this.ix!;
+        var v = ViewArea;
+        var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(city.Boxes);
+        cityLabels.Clear();
+        for (int vi = 0; vi < visCount; vi++)
+        {
+            ref readonly var b = ref all[visBox[vi]];
+            if ((b.Flags & 64) == 0 && !ix.IsDir(b.Node)) continue;
+            if (b.Node == 0 || b.Node == hover) continue;
+            double cx = (b.X0 + b.X1) * 0.5, cy = (b.Y0 + b.Y1) * 0.5, d = city.Depth(cx, cy, b.Z1);
+            if (d <= city.Near) continue;
+            float px = (float)(Math.Min(b.X1 - b.X0, b.Y1 - b.Y0) / d * focal);
+            if (px < 64 || !city.Project(cx, cy, b.Z1, out var sx, out var sy) || !v.Contains(sx, sy)) continue;
+            cityLabels.Add((px, sx, sy, b.Node));
+        }
+        cityLabels.Sort((a, b) => b.px.CompareTo(a.px));
+        if (hover != NoId && ix.IsAlive(hover)) CityTag(hover);
+        int shown = 0;
+        foreach (var (px, x, y, node) in cityLabels)
+        {
+            if (shown >= 28) break;
+            if (CityPill(node, x, y, Math.Min(px * 1.2f, 240), px > 120, false)) shown++;
+        }
+    }
+
+    /// <summary>
+    /// A district's name (and size when there is room) on a small pill of the panels' glass, so it reads over any
+    /// colour of roof. False when it would overlap a label already placed.
+    /// </summary>
+    bool CityPill(uint node, float x, float y, float maxW, bool withSize, bool hot)
+    {
+        var ix = this.ix!;
+        float fs = hot ? 12.5f : 11.5f, ss = fs - 1;
+        string name = P.Fit(ix.Name[node], maxW, fs, true);
+        if (name.Length < 2) return false;
+        string size = withSize ? Theme.Bytes(ix.Size[node]) : "";
+        float nw = P.Measure(name, fs, true), sw = size.Length > 0 ? P.Measure(size, ss) + 8 : 0;
+        float w = nw + sw + 16, h = fs + 11;
+        var v = ViewArea;
+        x = Math.Clamp(x, v.Left + w / 2 + 4, v.Right - w / 2 - 4);
+        var r = new SKRect(x - w / 2, y - h / 2, x + w / 2, y + h / 2);
+        if (!hot)
+        {
+            var test = r; test.Inflate(2, 2);
+            foreach (var o in labelRects) if (o.IntersectsWith(test)) return false;
+        }
+        labelRects.Add(r);
+        bool dim = !hot && Dimmed(node);
+        P.Fill(r, h / 2, new SKColor(24, 26, 34, (byte)(hot ? 235 : 200)));
+        P.Stroke(r, h / 2, hot ? Theme.Accent.A(0.6f) : new SKColor(255, 255, 255, 40), hot ? 1.2f : 1);
+        float tx = r.Left + 8;
+        P.Text(name, tx, y, fs, (hot ? SKColors.White : Theme.Text).A(dim ? 0.45f : 1), true);
+        if (sw > 0) P.Text(size, tx + nw + 8, y, ss, Theme.Dim.A(dim ? 0.45f : 1));
+        return true;
+    }
+
+    /// <summary>The name and size of the item under the pointer, on a small glass tag over its roof.</summary>
+    void CityTag(uint node)
+    {
+        int bi = city.ExactBox(node);
+        if (bi < 0) return;
+        var b = city.Boxes[bi];
+        if (!city.Project((b.X0 + b.X1) * 0.5, (b.Y0 + b.Y1) * 0.5, b.Z1, out var x, out var y)) return;
+        CityPill(node, x, y - 22, 280, true, true);
     }
 
     static SKColor Mul(SKColor c, float k) => new((byte)Math.Min(255, c.Red * k), (byte)Math.Min(255, c.Green * k), (byte)Math.Min(255, c.Blue * k), c.Alpha);
