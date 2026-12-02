@@ -99,6 +99,9 @@ public sealed partial class Stage
                 (shell.IsElevated ? L.T("Now running as administrator.") : L.T("Now running with normal rights."))
                 + " " + L.T("Asks Windows for administrator rights at every start, so the fast NTFS scan reads whole drives. Applies at the next start. Files can't be dragged in from Explorer while Explo runs as administrator."),
                 State.RunAsAdmin);
+        State.CheckUpdates = Row("sw.updates", L.T("Check for updates"),
+            L.T("Once a day Explo asks GitHub for a newer release and offers to install it. Nothing about you is sent.")
+            + (UpdateStatus.Length > 0 ? " " + UpdateStatus : ""), State.CheckUpdates);
         SetWatching(Row("sw.watch", L.T("Watch for changes"), L.F("Files added, renamed or deleted by any program appear on the map at once. Now: {0}.", WatchStatus()), State.WatchChanges));
 
         y += 6;
@@ -174,6 +177,7 @@ public sealed partial class Stage
 
         void KV(string k, string v) { P.Text(k, x, y, 12, Theme.Dim); P.Text(v, x + 120, y, 12, Theme.Text); y += 20; }
         KV(L.T("Version"), AppInfo.Version);
+        y = DrawUpdateRow(x + 120, y + 6) - 4;
         KV(L.T("Build"), AppInfo.Build);
         KV(L.T("Commit"), AppInfo.Commit);
         KV(L.T("Platform"), $"{PlatformServices.Name} · .NET {Environment.Version}");

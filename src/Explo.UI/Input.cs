@@ -25,6 +25,8 @@ public interface IHost
     bool ShowSystemMenu(IReadOnlyList<string> paths, bool background, float x, float y, bool extended, Action<string> intercepted);
     void OpenWith(string path);
     void SystemProperties(string path);
+    /// <summary>Closes the window and ends Explo (after an update was handed to its installer).</summary>
+    void Quit();
 }
 
 public enum InKind { Move, Down, Up, Wheel, Key, Text, Leave, DragOver, Drop, DragLeave }

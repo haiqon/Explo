@@ -52,7 +52,11 @@ sealed class MainWindow : Window
         stage.RunRulesByThemselves();   // the first Explo window runs automatic rules; later ones don't
         var surface = new Surface(this, stage);
         Content = surface;
-        Opened += (_, _) => surface.Start(Program.StartRoot ?? state.Root ?? ExploPaths.DefaultRoot, restoreTabs: Program.StartRoot == null);
+        Opened += (_, _) =>
+        {
+            surface.Start(Program.StartRoot ?? state.Root ?? ExploPaths.DefaultRoot, restoreTabs: Program.StartRoot == null);
+            surface.CheckForUpdates();
+        };
         // Dispose first: it records the open tabs in the state that is then saved.
         Closed += (_, _) => { stage.Dispose(); state.Save(); };
     }
@@ -81,6 +85,9 @@ sealed class Surface : Control, IHost
         AddHandler(DragDrop.DragLeaveEvent, (_, _) => stage.Push(new In { Kind = InKind.DragLeave }));
         AddHandler(DragDrop.DropEvent, OnDrop);
     }
+
+    /// <summary>The daily update check, once the window is up (not in --shot or tests).</summary>
+    public void CheckForUpdates() => stage.Later(() => stage.CheckForUpdates(false));
 
     public void Start(string root, bool restoreTabs)
     {
@@ -183,6 +190,8 @@ sealed class Surface : Control, IHost
     }
 
     public void Title(string s) => Ui(() => window.Title = s);
+
+    public void Quit() => Ui(() => window.Close());
 
     public void ToggleFullscreen() => Ui(() => window.WindowState = window.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen);
 

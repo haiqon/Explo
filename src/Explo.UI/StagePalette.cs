@@ -104,6 +104,7 @@ public sealed partial class Stage
         Add("tool.pin", L.T("Pin to places"), L.T("Tools"), () => PinPlace(selected), "", disk && ix!.IsDir(selected), "bookmark favourite");
         Add("tool.mark", L.T("Mark…"), L.T("Tools"), () => AskMark(selected), "", disk && one, "color colour note label tag");
         Add("app.settings", L.T("Settings"), "Explo", () => { settingsOpen = true; settingsTab = 0; }, "Ctrl+,", true, "preferences options");
+        Add("app.update", update != null ? L.F("Update to {0}", update.Version) : L.T("Check for updates"), "Explo", () => { if (update != null) InstallUpdate(); else CheckForUpdates(true); }, "", !updateBusy, "update upgrade new version release");
         Add("app.about", L.T("About Explo"), "Explo", () => { settingsOpen = true; settingsTab = 1; }, "F1", true, "help keys shortcuts version");
         Add("app.watch", State.WatchChanges ? L.T("Stop watching for changes") : L.T("Watch for changes"), "Explo", () => SetWatching(!State.WatchChanges), "", true, "live");
 

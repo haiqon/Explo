@@ -11,8 +11,8 @@ public static class AppInfo
     /// <summary>The tagline in the interface language.</summary>
     public static string TaglineText => L.T("Next-generation spatial file explorer and storage intelligence platform.");
 
-    /// <summary>Explo's own repository. Null until it is published.</summary>
-    public static readonly string? RepositoryUrl = null;
+    /// <summary>Explo's own repository: its releases are where updates come from.</summary>
+    public static readonly string? RepositoryUrl = "https://github.com/haiqon/Explo";
 
     public static string Version { get; }
     public static string Build { get; }

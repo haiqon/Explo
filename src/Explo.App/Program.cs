@@ -41,6 +41,10 @@ static class Program
             return IconWriter.Write(args[1], args[2]);
         if (args.Length >= 2 && args[0] == "--shot")
             return Shot.Run(args);
+        // Updates without the window: Explo --update [--check] [--no-start]. Prints what it finds, then (unless
+        // --check) downloads, verifies and installs this copy's file of the newer release.
+        if (args.Length >= 1 && args[0] == "--update")
+            return UpdateCli(args.Contains("--check"), !args.Contains("--no-start"));
         // Measurements (docs/PERFORMANCE.md): Explo --bench report.txt --root <folder> [--frames 120] [--nodraw]
         if (args.Length >= 2 && args[0] == "--bench")
             return Bench.Run(args);
@@ -50,6 +54,9 @@ static class Program
         if (OperatingSystem.IsWindows() && !args.Contains("--elevated") && !args.Contains("--no-elevate")
             && WorkspaceState.Load().RunAsAdmin && !Explo.Platform.Windows.Elevation.IsElevated
             && Explo.Platform.Windows.Elevation.Relaunch(args)) return 0;
+
+        // Files an update had to rename aside because they were in use.
+        if (OperatingSystem.IsWindows()) Explo.Platform.Windows.WindowsUpdater.CleanUp();
 
         StartRoot = args.FirstOrDefault(a => !a.StartsWith("--") && (Directory.Exists(a) || File.Exists(a) && ArchiveFormats.IsBrowsable(a)));
         AppBuilder.Configure<ExploApp>()
@@ -67,6 +74,30 @@ static class Program
             .StartWithClassicDesktopLifetime(args);
         return 0;
     }
+
+    /// <summary>Explo --update: the window's update steps, reported on the console. 0 done or nothing newer, 3 can't install here, 1 failed.</summary>
+    static int UpdateCli(bool checkOnly, bool start)
+    {
+        var installer = PlatformServices.Get<IUpdateInstaller>();
+        try
+        {
+            var r = Updates.CheckAsync(installer).GetAwaiter().GetResult();
+            if (r == null) { Console.WriteLine($"Explo {AppInfo.Version} is the latest version."); return 0; }
+            Console.WriteLine($"Explo {r.Version} is available (this is {AppInfo.Version}): {r.PageUrl}");
+            if (checkOnly) return 0;
+            if (!r.CanInstall || installer == null) { Console.WriteLine("This copy can't update itself; download the new version from that page."); return 3; }
+            string file = Updates.DownloadAsync(r, Path.Combine(Path.GetTempPath(), "Explo-update")).GetAwaiter().GetResult();
+            Console.WriteLine($"Downloaded {r.AssetName}; its SHA-256 matches SHA256SUMS.txt.");
+            if (!installer.Apply(file, r.Version, start)) { Console.WriteLine("Not installed."); return 3; }
+            Console.WriteLine($"Installing Explo {r.Version}.");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("Update failed: " + ex.Message);
+            return 1;
+        }
+    }
 }
 
 /// <summary>Wires platform backends into the shared code. Windows-specific types are only touched on Windows.</summary>
@@ -82,6 +113,7 @@ static class Bootstrap
             Archives.OriginMark = new Explo.Platform.Windows.ZoneOriginMark();
             PlatformServices.Register<IFileIdentity>(new Explo.Platform.Windows.WindowsFileIdentity());
             PlatformServices.Register<IChangeWatcherFactory>(new Explo.Platform.Windows.WindowsChangeWatcherFactory());
+            PlatformServices.Register<IUpdateInstaller>(new Explo.Platform.Windows.WindowsUpdater());
             PlatformServices.Register<Explo.Preview.IPreviewProvider[]>(new Explo.Preview.IPreviewProvider[] { new Explo.Platform.Windows.ShellThumbnailPreview() });
             if (Explo.Platform.Windows.NativeScanBackend.Available)
                 PlatformServices.Register<IScanBackend[]>(new IScanBackend[] { new Explo.Platform.Windows.NativeScanBackend() });
