@@ -20,6 +20,8 @@ public sealed partial class Stage
         public required Pane Pane;
         public required string Path;
         public required uint Id;
+        /// <summary>An item of a Files tab (by path; <see cref="Id"/> is 0).</summary>
+        public bool Files;
         public DeleteEffect Effect;
         public FileOperation? Op;
         public ShredRenderer? Fx;
@@ -48,6 +50,8 @@ public sealed partial class Stage
     public int PendingDeleteCount => pendingDeletes.Count;
     /// <summary>The rest of the layout is moving into the gap a deleted item left (tests).</summary>
     public bool LayoutMoving => cur.flipFrom != null;
+    /// <summary>The same in a Files tab (tests).</summary>
+    public bool LayoutMovingFiles => cur.files?.FlipFrom != null;
     /// <summary>The effect a delete would use now: the setting, softened to a fade when the system asks for less motion.</summary>
     public DeleteEffect EffectiveDeleteEffect
     {
@@ -69,6 +73,7 @@ public sealed partial class Stage
     void DeleteWithEffect(string[] paths, Func<string[], FileOperation?> run, bool preview = false)
     {
         var effect = EffectiveDeleteEffect;
+        if (cur.files is { } fl) { FilesDeleteWithEffect(fl, effect, paths, run, preview); return; }
         // Only where items are rectangles the view can leave out while they go: the map and the classic list. Bubbles,
         // sunburst, flame graph, tree and city draw other shapes (a rectangular picture of a circle is wrong), and the
         // tiles are one bitmap; there the item is simply deleted.
@@ -87,12 +92,36 @@ public sealed partial class Stage
         Anim.Busy = true;   // the pictures need a frame
     }
 
+    /// <summary>A Files tab: its rows and thumbnails on screen go the same way as the map's items.</summary>
+    void FilesDeleteWithEffect(FilesView f, DeleteEffect effect, string[] paths, Func<string[], FileOperation?> run, bool preview)
+    {
+        var jobs = new List<ShredJob>();
+        if (effect != DeleteEffect.None && !f.IsBin)
+            foreach (var path in paths)
+            {
+                if (jobs.Count + shreds.Count >= MaxShreds) break;
+                if (f.Hide.Contains(path) || !f.Drawn.ContainsKey(path)) continue;   // not on screen: nothing to animate
+                jobs.Add(new ShredJob { Pane = cur, Path = path, Id = 0, Files = true, Effect = effect, Created = time });
+            }
+        if (jobs.Count == 0) { run(paths); return; }
+        pendingDeletes.Add(new PendingDelete { Jobs = jobs, Paths = paths, Run = run, Preview = preview });
+        Anim.Busy = true;   // the pictures need a frame
+    }
+
+    static void HideItem(ShredJob j, bool hide)
+    {
+        if (j.Files) { if (j.Pane.files is { } f) { if (hide) f.Hide.Add(j.Path); else f.Hide.Remove(j.Path); } }
+        else if (hide) j.Pane.shredHide.Add(j.Id);
+        else j.Pane.shredHide.Remove(j.Id);
+    }
+
     /// <summary>Before the panes are drawn: ends the hiding of items that are gone (and starts the move of the rest).</summary>
     void ShredTick()
     {
         foreach (var j in shreds)
         {
             if (!j.Hiding) continue;
+            if (j.Files) { FilesShredTick(j); continue; }
             var p = j.Pane;
             bool gone = p.ix == null || !p.ix.IsAlive(j.Id) || p.ix.Find(j.Path) != j.Id;
             bool failed = j.Op is { Finished: true, State: OpState.Failed or OpState.Cancelled };
@@ -115,6 +144,35 @@ public sealed partial class Stage
                 p.shredHide.Remove(j.Id);
             }
         }
+    }
+
+    void FilesShredTick(ShredJob j)
+    {
+        var f = j.Pane.files;
+        // Gone once the listing no longer has it (a reload still in progress may not list it yet either).
+        bool gone = f == null || (!f.Loading && f.IndexOf(j.Path) < 0);
+        bool failed = j.Op is { Finished: true, State: OpState.Failed or OpState.Cancelled };
+        if (gone)
+        {
+            j.Hiding = false;
+            if (f == null) return;
+            f.Hide.Remove(j.Path);
+            if (!ReducedMotion && f.Drawn.Count > 0) { f.FlipFrom = new Dictionary<string, SKRect>(f.Drawn, NameRules.PathComparer); f.FlipStart = time; }
+        }
+        else if (failed || time - j.Created > HideTimeout) { j.Hiding = false; f!.Hide.Remove(j.Path); }
+    }
+
+    /// <summary>A Files item's place on screen, moved part of the way from where it was drawn before the last delete.</summary>
+    SKRect FilesFlip(FilesView f, string path, SKRect s)
+    {
+        var from = f.FlipFrom;
+        if (from == null) return s;
+        float u = (time - f.FlipStart) / FlipSeconds;
+        if (u >= 1 || u < 0) { f.FlipFrom = null; return s; }
+        Anim.Busy = true;
+        if (!from.TryGetValue(path, out var a)) return s;
+        float e = CubicBezier.CardMove.Eval(u);
+        return new SKRect(a.Left + (s.Left - a.Left) * e, a.Top + (s.Top - a.Top) * e, a.Right + (s.Right - a.Right) * e, a.Bottom + (s.Bottom - a.Bottom) * e);
     }
 
     /// <summary>A rect of the current pane, moved part of the way from where it was before the last delete.</summary>
@@ -146,7 +204,7 @@ public sealed partial class Stage
                     if (!j.Captured) continue;
                     if (op == null && !pd.Preview) { j.Fx?.Dispose(); j.Image?.Dispose(); continue; }   // the delete did not start
                     j.Op = op; j.Start = time;
-                    j.Pane.shredHide.Add(j.Id);
+                    HideItem(j, true);
                     shreds.Add(j);
                 }
             }
@@ -168,7 +226,7 @@ public sealed partial class Stage
                 playing = ms < FadeLifeMs;
             }
             else playing = false;
-            if (!playing && j.Op == null && j.Hiding) { j.Hiding = false; j.Pane.shredHide.Remove(j.Id); }   // a preview: nothing is deleted
+            if (!playing && j.Op == null && j.Hiding) { j.Hiding = false; HideItem(j, false); }   // a preview: nothing is deleted
             if (playing) Anim.Busy = true;
             else if (j.Fx != null || j.Image != null) { j.Fx?.Dispose(); j.Fx = null; j.Image?.Dispose(); j.Image = null; }
             if (!playing && !j.Hiding) shreds.RemoveAt(i);
@@ -181,6 +239,7 @@ public sealed partial class Stage
     {
         try
         {
+            if (j.Files) { CaptureFiles(j); return; }
             SKRect? at = null;
             foreach (var (d, r) in cur.drawn) if (d == j.Id) { at = r; break; }
             if (at is not SKRect rect || ix == null || !ix.IsAlive(j.Id)) return;
@@ -204,6 +263,23 @@ public sealed partial class Stage
             // No picture (no surface, out of GPU memory...): the item is simply deleted, as without the effect.
             j.Captured = false;
         }
+    }
+
+    /// <summary>A Files row or thumbnail: its pixels as drawn this frame (like the classic list).</summary>
+    void CaptureFiles(ShredJob j)
+    {
+        var f = cur.files;
+        if (f == null || !f.Drawn.TryGetValue(j.Path, out var rect)) return;
+        var clip = f.Body;
+        rect = new SKRect(Math.Max(rect.Left, clip.Left), Math.Max(rect.Top, clip.Top), Math.Min(rect.Right, clip.Right), Math.Min(rect.Bottom, clip.Bottom));
+        if (rect.Width < 4 || rect.Height < 4) return;
+        float k = Math.Min(DeviceScale(), ShredOptions.MaxSnapshotScale);
+        var img = CopySurface(rect, ref k);
+        if (img == null) return;
+        j.Rect = rect;
+        if (j.Effect == DeleteEffect.Shred) j.Fx = new ShredRenderer(new ShredPlan(rect.Width, rect.Height, ShredOptions), img, k);
+        else j.Image = img;
+        j.Captured = true;
     }
 
     float DeviceScale()
@@ -269,13 +345,13 @@ public sealed partial class Stage
     {
         int old = State.DeleteAnimation; bool? rm = reducedMotionOverride;
         State.DeleteAnimation = (int)effect; reducedMotionOverride = false;
-        DeleteWithEffect(SelectedPaths(), _ => null, preview: true);
+        DeleteWithEffect(cur.files != null ? FilesSelectedPaths() : SelectedPaths(), _ => null, preview: true);
         State.DeleteAnimation = old; reducedMotionOverride = rm;
     });
 
     void DisposeShreds()
     {
-        foreach (var j in shreds) { j.Fx?.Dispose(); j.Image?.Dispose(); j.Pane.shredHide.Remove(j.Id); }
+        foreach (var j in shreds) { j.Fx?.Dispose(); j.Image?.Dispose(); HideItem(j, false); }
         shreds.Clear();
         // Deletes still waiting for their pictures are dropped with the window: nothing was deleted yet.
         pendingDeletes.Clear();

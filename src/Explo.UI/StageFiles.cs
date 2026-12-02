@@ -426,7 +426,8 @@ public sealed partial class Stage
         var f = fv;
         if (f == null || f.Sel.Count == 0) return Enumerable.Empty<FileItem>();
         var at = new List<int>(f.Sel.Count);
-        foreach (var p in f.Sel) { int i = f.IndexOf(p); if (i >= 0) at.Add(i); }
+        // Items on their way out (their delete animation is playing) are no longer selectable.
+        foreach (var p in f.Sel) { int i = f.IndexOf(p); if (i >= 0 && !f.Hide.Contains(p)) at.Add(i); }
         at.Sort();
         return at.Select(i => f.Items[i]);
     }
@@ -591,12 +592,12 @@ public sealed partial class Stage
         var paths = FilesSelectedPaths();
         if (paths.Length == 0) return;
         bool canTrash = Ops.Trash != null && paths.All(Ops.Trash.CanTrash);
-        if (!permanent && canTrash) { Ops.Enqueue(OpKind.Trash, paths); return; }
+        if (!permanent && canTrash) { DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Trash, ps)); return; }
         string body = paths.Length == 1
             ? L.F("\"{0}\" will be deleted permanently. This cannot be undone.", Path.GetFileName(paths[0]))
             : L.P(paths.Length, "{0:N0} item will be deleted permanently. This cannot be undone.|{0:N0} items will be deleted permanently. This cannot be undone.");
         Confirm(!permanent ? L.F("This can't go to the {0}", Bin) : L.T("Delete permanently?"), body, L.T("Delete"), danger: true,
-                () => Ops.Enqueue(OpKind.Delete, paths));
+                () => DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Delete, ps)));
     }
 
     void FilesProperties()

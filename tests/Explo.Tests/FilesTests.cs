@@ -157,6 +157,64 @@ public sealed class FilesTests : IDisposable
         Assert.True(Directory.EnumerateFiles(trashDir, "*", SearchOption.AllDirectories).Any(), "the file is in the trash");
     }
 
+    [Theory]
+    [InlineData(0, 0)]   // shredder, details
+    [InlineData(1, 0)]   // fade, details
+    [InlineData(0, 2)]   // shredder, thumbnails
+    [InlineData(2, 0)]   // none
+    public void Delete_plays_the_delete_animation_then_the_rest_move_up(int effect, int mode)
+    {
+        using var rig = new Rig(trashDir);
+        rig.State.DeleteAnimation = effect;
+        rig.Stage.ReducedMotion = false;
+        rig.Open(root);
+        if (mode != 0) { rig.Stage.FilesViewForShot(mode, 128); rig.Frames(5); }
+        rig.Stage.FilesSelectForShot("b-report.txt"); rig.Frames(3);
+        rig.Key(Keys.Delete);
+        if (effect == 2) Assert.Equal(0, rig.Stage.ShredCount + rig.Stage.PendingDeleteCount);
+        else
+        {
+            Assert.Equal(1, rig.Stage.ShredCount);
+            // The row is left out while the animation plays in its place; it can't be selected again.
+            Assert.Empty(rig.Stage.FilesSelection);
+        }
+        bool moved = false;
+        rig.Pump(() => { moved |= rig.Stage.LayoutMovingFiles; return rig.Stage.ShredCount == 0 && !rig.Stage.FilesNames.Contains("b-report.txt"); }, "animation done and the file gone", 3000);
+        Assert.False(File.Exists(Path.Combine(root, "b-report.txt")));
+        if (effect != 2) Assert.True(moved, "the items after it slid up into the gap");
+        Assert.Contains("c-notes.md", rig.Stage.FilesNames);
+    }
+
+    [Fact]
+    public void A_delete_that_fails_brings_the_row_back()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // an open file can't be deleted only on Windows
+        using var rig = new Rig(trashDir);
+        rig.State.DeleteAnimation = 1;
+        rig.Stage.ReducedMotion = false;
+        rig.Open(root);
+        var path = Path.Combine(root, "b-report.txt");
+        rig.Stage.FilesSelectForShot("b-report.txt"); rig.Frames(3);
+        // The file is held open without sharing, so the delete fails.
+        using (var hold = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            rig.Key(Keys.Delete, shift: true);   // permanently: a confirmation first
+            rig.Frames(15);
+            rig.Key(Keys.Enter);
+            Assert.Equal(1, rig.Stage.ShredCount);
+            // The operation asks what to do about the locked file, or fails: either way, cancel it.
+            for (int i = 0; i < 2000 && rig.Stage.Ops.Operations.Any(o => !o.Finished); i++)
+            {
+                if (rig.Stage.DialogOpen) rig.Key(Keys.Escape);
+                rig.Frame(); Thread.Sleep(5);
+            }
+        }
+        rig.Pump(() => rig.Stage.ShredCount == 0, "the row came back", 3000);
+        Assert.True(File.Exists(path));
+        rig.Stage.FilesSelectForShot("b-report.txt"); rig.Frames(3);
+        Assert.Single(rig.Stage.FilesSelection);   // shown and selectable again
+    }
+
     [Fact]
     public void Changes_made_by_other_programs_show_up()
     {

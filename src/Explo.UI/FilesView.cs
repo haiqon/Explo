@@ -52,6 +52,15 @@ sealed class FilesView
     public string? LayoutKey;
     public int RowsVersion;
 
+    // delete animation
+    /// <summary>Where each item was drawn this frame, on screen (the delete animation takes its picture from there).</summary>
+    public readonly Dictionary<string, SkiaSharp.SKRect> Drawn = new(NameRules.PathComparer);
+    /// <summary>Items left out while their delete animation plays in their place.</summary>
+    public readonly HashSet<string> Hide = new(NameRules.PathComparer);
+    /// <summary>After a deleted item goes, the rest move from these places to their new ones.</summary>
+    public Dictionary<string, SkiaSharp.SKRect>? FlipFrom;
+    public float FlipStart;
+
     // selection
     public readonly HashSet<string> Sel = new(NameRules.PathComparer);
     public string? Focus, Anchor;

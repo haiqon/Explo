@@ -280,6 +280,15 @@ static class Shot
         for (int i = 0; i < 40; i++) { Draw(); Thread.Sleep(25); }   // icons, thumbnails and the preview land
         if (args.Contains("--quicklook")) { stage.QuickLookForShot(); for (int i = 0; i < 40; i++) { Draw(); Thread.Sleep(25); } }
         for (int i = 0; i < 60; i++) Draw();
+        // --shred-at 0.5: the delete animation on the selection, as for the map (nothing is deleted).
+        if (Arg("--shred-at", "") is { Length: > 0 } shredAt)
+        {
+            float at = float.Parse(shredAt, System.Globalization.CultureInfo.InvariantCulture);
+            stage.ShredSelectionForShot(args.Contains("--fade") ? DeleteEffect.Fade : DeleteEffect.Shred);
+            Draw();
+            int frames = (int)MathF.Round(at * 1150 / (1000 / 60f));
+            for (int i = 0; i < frames; i++) Draw();
+        }
         using var img = surface.Snapshot();
         using var data = img.Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(outPath, data.ToArray());

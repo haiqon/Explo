@@ -794,12 +794,16 @@ public sealed partial class Stage
             if (!horizontal) P.Line(s.Left + 28 + tw + P.Measure($"{count:N0}", 11.5f), s.MidY, s.Right - 10, s.MidY, Theme.Line.A(0.6f));
         }
         var cols = ColumnXs(header.IsEmpty ? body : header);
+        f.Drawn.Clear();
         for (int i = 0; i < f.Items.Count && i < f.Rects.Length; i++)
         {
             if (!horizontal && (i < first || i > last)) continue;
-            var s = Screen(f.Rects[i]);
-            if (s.Bottom < body.Top || s.Top > body.Bottom || s.Right < body.Left || s.Left > body.Right) continue;
             var it = f.Items[i];
+            if (f.Hide.Contains(it.Path)) continue;   // its delete animation plays in its place
+            // After a delete the rest slide into the gap, from where they were drawn before.
+            var s = FilesFlip(f, it.Path, Screen(f.Rects[i]));
+            if (s.Bottom < body.Top || s.Top > body.Bottom || s.Right < body.Left || s.Left > body.Right) continue;
+            f.Drawn[it.Path] = s;
             bool sel = f.Sel.Contains(it.Path), hot = i == hitIndex, focus = f.Focus != null && SamePath(f.Focus, it.Path);
             bool drop = dragOver && it.IsDirectory && DropTargetPath != null && SamePath(DropTargetPath, it.Path);
             float alpha = filesCut.Contains(it.Path) || it.IsHidden ? 0.5f : 1;
