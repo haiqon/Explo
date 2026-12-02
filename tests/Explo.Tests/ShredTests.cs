@@ -498,6 +498,8 @@ public sealed class ShredLoadTests
         foreach (var f in fx) f.Dispose();
         double ms = sw.Elapsed.TotalMilliseconds / frames;
         log.WriteLine($"10 shreds at once: {ms:0.00} ms a frame (CPU raster)");
-        Assert.True(ms < 16, $"{ms:0.0} ms a frame");
+        // One 60 Hz frame on a desk machine; shared CI runners (the Intel macOS VMs especially) get a wider budget.
+        double budget = Environment.GetEnvironmentVariable("CI") is "true" or "1" ? 40 : 16;
+        Assert.True(ms < budget, $"{ms:0.0} ms a frame");
     }
 }

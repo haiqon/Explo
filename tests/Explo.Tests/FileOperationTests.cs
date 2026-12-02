@@ -194,7 +194,8 @@ public class FileOperationTests : IClassFixture<OpsFixture>
         await Done(q.UndoLast()!);
         Assert.Contains("Name.txt", Directory.GetFiles(Path.Combine(dir, "ren")).Select(Path.GetFileName));
 
-        var bad = await Done(q.Enqueue(OpKind.Rename, new[] { a }, newName: "a<b.txt"));
+        // '/' is not allowed in a name anywhere ('<' is allowed on macOS and Linux).
+        var bad = await Done(q.Enqueue(OpKind.Rename, new[] { a }, newName: "a/b.txt"));
         Assert.Equal(OpState.Failed, bad.State);
     }
 
