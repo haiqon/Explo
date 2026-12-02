@@ -3,6 +3,9 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Self-contained packages: the setup, the portable zip and the Linux tar.gz carry the .NET 10 runtime,
+  so nothing needs to be installed first (`scripts/package.ps1 -FrameworkDependent` makes the smaller
+  packages that need it). The .NET runtime's license and third-party notices ship in `licenses/`.
 - Installer and portable builds (docs/INSTALL.md): `scripts/package.ps1` makes a per-user Windows
   setup (`installer/Explo.Setup`, from Chop's: no administrator rights, Start menu and Desktop
   shortcuts, an "Installed apps" entry, silent mode `/S /D= /noshortcuts /noreg /norun`), a portable

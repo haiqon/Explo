@@ -3,10 +3,13 @@
 #   Explo-<version>-win-x64-setup.exe     per-user installer (no administrator rights), installer\Explo.Setup
 #   Explo-<version>-win-x64-portable.zip  unzip anywhere; settings stay in the Data folder beside Explo.exe
 #   Explo-<version>-linux-x64.tar.gz      unpack and run ./Explo (executable bit set in the archive)
-# All three are framework-dependent: they need the .NET 10 runtime (Windows: the .NET Desktop Runtime 10
-# for the setup program, the .NET Runtime 10 for Explo; Linux: the .NET Runtime 10).
-#   powershell -File scripts\package.ps1 [-SkipNative] [-SkipLinux]
+# By default all three are self-contained: they carry the .NET 10 runtime (and the setup its Windows
+# Desktop part), so nothing needs to be installed first. The first run downloads .NET's runtime packs
+# from NuGet. -FrameworkDependent makes smaller packages that need the .NET 10 runtime installed
+# (Windows: the .NET Desktop Runtime 10 for the setup program, the .NET Runtime 10 for Explo).
+#   powershell -File scripts\package.ps1 [-FrameworkDependent] [-SkipNative] [-SkipLinux]
 param(
+    [switch]$FrameworkDependent,
     [switch]$SkipNative,
     [switch]$SkipLinux
 )
@@ -19,7 +22,10 @@ $props = Get-Content (Join-Path $root "Directory.Build.props") -Raw
 $version = ([regex]'<VersionPrefix>(.*?)</VersionPrefix>').Match($props).Groups[1].Value
 $suffix = ([regex]'<VersionSuffix>(.*?)</VersionSuffix>').Match($props).Groups[1].Value
 if ($suffix) { $version = "$version-$suffix" }
-Write-Host "Explo $version"
+# Self-contained single files are compressed (the runtime is most of their size); untrimmed, because
+# Avalonia, COM interop and the setup's shortcut code use reflection.
+$runtime = if ($FrameworkDependent) { @("--self-contained", "false") } else { @("--self-contained", "true", "-p:EnableCompressionInSingleFile=true") }
+Write-Host ("Explo $version, " + $(if ($FrameworkDependent) { "framework-dependent" } else { "self-contained" }))
 
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -33,7 +39,7 @@ if (-not $SkipNative) {
 function Publish([string]$rid, [string]$out) {
     # One Explo executable holding the managed code; native libraries (Skia, HarfBuzz, ANGLE, the storage
     # engine) and the license texts stay beside it as files.
-    dotnet publish (Join-Path $root "src\Explo.App\Explo.App.csproj") -c Release -r $rid --self-contained false `
+    dotnet publish (Join-Path $root "src\Explo.App\Explo.App.csproj") -c Release -r $rid @runtime `
         -p:PublishSingleFile=true -p:DebugType=none -p:GenerateDocumentationFile=false -nologo -v q -o $out
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish $rid failed" }
 }
@@ -47,7 +53,7 @@ if (-not (Test-Path (Join-Path $win "Explo.Native.dll"))) { Write-Warning "Explo
 $payload = Join-Path $work "payload.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($win, $payload, [IO.Compression.CompressionLevel]::Optimal, $false)
 $setupOut = Join-Path $work "setup"
-dotnet publish (Join-Path $root "installer\Explo.Setup\Explo.Setup.csproj") -c Release -r win-x64 --self-contained false `
+dotnet publish (Join-Path $root "installer\Explo.Setup\Explo.Setup.csproj") -c Release -r win-x64 @runtime `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none "-p:ExploPayload=$payload" -nologo -v q -o $setupOut
 if ($LASTEXITCODE -ne 0) { throw "Setup publish failed" }
 $setup = Join-Path $dist "Explo-$version-win-x64-setup.exe"

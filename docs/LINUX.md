@@ -29,7 +29,7 @@ dotnet publish src/Explo.App/Explo.App.csproj -c Release -r linux-x64 --self-con
 out/linux-x64/Explo
 ```
 
-Needs the .NET 10 runtime (or `--self-contained true`), and for Avalonia on X11 the usual libraries
+Needs the .NET 10 runtime (the tar.gz from `scripts/package.ps1` is self-contained and carries it), and for Avalonia on X11 the usual libraries
 (libX11, libICE, libSM, fontconfig). Optional: `xclip` or `wl-clipboard`, `dbus-send`, `xdg-open`,
 `git`, `7zz`.
 

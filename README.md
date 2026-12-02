@@ -16,7 +16,8 @@ the disk, all in a fluid, spring-animated glass interface.
 ## Install
 
 Windows: run `Explo-<version>-win-x64-setup.exe` (per user, no administrator rights) or unzip the
-portable zip anywhere. Linux: unpack the tar.gz and run `./Explo`. They need the .NET 10 runtime.
+portable zip anywhere. Linux: unpack the tar.gz and run `./Explo`. The packages carry their own .NET
+runtime; nothing else needs to be installed.
 Build the packages with `powershell -File scripts\package.ps1`; see docs/INSTALL.md.
 
 ## Platforms

@@ -29,6 +29,8 @@ copyright line the package declares.
 | HarfBuzzSharp and its native HarfBuzz library | 8.3.1.1 | MIT, © Microsoft; HarfBuzz ("Old MIT") and others | `HarfBuzzSharp-LICENSE.txt`, `HarfBuzzSharp-THIRD-PARTY-NOTICES.txt` |
 | MicroCom.Runtime | 0.11.0 | MIT, © Nikita Tsukanov | `MicroCom.Runtime-LICENSE.txt` |
 | Tmds.DBus.Protocol (Linux) | 0.21.3 | MIT, © Tom Deseyn | `Tmds.DBus.Protocol-LICENSE.txt` |
+| .NET runtime (self-contained packages: inside Explo.exe / Explo and the setup) | 10.0.12 | MIT, © .NET Foundation and Contributors; bundled components under their own licenses | `dotnet-runtime-LICENSE.txt`, `dotnet-runtime-THIRD-PARTY-NOTICES.txt` |
+| Windows Desktop runtime, WinForms (inside the Windows setup program only) | 10.0.12 | MIT, © .NET Foundation and Contributors | `dotnet-windowsdesktop-LICENSE.txt` |
 
 The native engine (`Explo.Native.dll`) uses only Windows system libraries and the MSVC static
 runtime. Test-only packages (xUnit, Microsoft.NET.Test.Sdk) are not shipped.

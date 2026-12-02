@@ -50,7 +50,7 @@ mkdir $env:TEMP\explo-qa; dotnet run --project src\Explo.App -- $env:TEMP\explo-
       both shortcuts and the entry; %LOCALAPPDATA%\Explo (settings) is still there
 - [ ] Setup again while Explo is open: installs; the open Explo keeps working until it is closed
 - [ ] SmartScreen on a downloaded (unsigned) setup: "More info → Run anyway" is needed
-- [ ] Without the .NET 10 Desktop Runtime: Windows offers to download it
+- [ ] On a Windows machine without any .NET installed: setup, Explo and the portable zip start
 
 ## Linux (not yet done: no Linux machine was available)
 

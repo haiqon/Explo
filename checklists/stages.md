@@ -213,13 +213,15 @@ what changed. Destructive tests run only in temporary folders.
 ## 19 Installer and portable builds: done
 
 - [x] Icon rendered from the logo (`Explo --icon`), on the exe, the window and the setup
-- [x] `scripts/package.ps1`: single-file framework-dependent publish, setup, portable zip, Linux tar.gz
+- [x] `scripts/package.ps1`: single-file publish, setup, portable zip, Linux tar.gz
 - [x] Setup ported from Chop (`installer/Explo.Setup`): per-user, shortcuts, uninstall entry, silent mode
 - [x] Install manifest; upgrade removes dropped files and renames files in use; zip-slip refused
 - [x] `Explo --uninstall`: only recorded files, own shortcuts and own entry; user files and settings stay
 - [x] Portable mode (`Explo.portable` → `Data` beside the exe)
 - [x] Checked in temporary folders: silent install, reinstall over a running copy, uninstall, portable start
-- [ ] Self-contained build (needs .NET runtime packs from NuGet; none cached here)
+- [x] Self-contained by default (`-FrameworkDependent` for the small variant); .NET runtime license and
+      notices shipped; checked with every .NET lookup pointed at an empty folder (no installed .NET loaded)
+- [ ] Smaller setup (trimming; the setup reusing Explo's runtime)
 - [ ] Code signing; automatic updates
 - [ ] Install with shortcuts/registry and uninstall from Settings → Apps by hand (manual-qa.md)
 

@@ -8,12 +8,18 @@ Packages come from `powershell -File scripts\package.ps1` and land in `dist\`:
 | `Explo-<version>-win-x64-portable.zip` | Unzip anywhere and run `Explo.exe`. Settings stay beside it. |
 | `Explo-<version>-linux-x64.tar.gz` | Unpack and run `./Explo` (see `docs/LINUX.md`). |
 
-All three are **framework-dependent**:
-- Explo needs the .NET 10 Runtime.
-- The Windows setup program also needs the .NET 10 Desktop Runtime.
+All three are **self-contained**: they carry the .NET 10 runtime (10.0.12), and the setup program also
+carries the Windows Desktop runtime it is written with, so nothing has to be installed first. They are
+not trimmed (Avalonia, COM interop and the shortcut code use reflection); the single files are
+compressed. Sizes: setup 87 MB, portable zip 40 MB, Linux tar.gz 39 MB.
 
-If the runtime is missing, Windows shows its standard "install .NET" prompt. There is no self-contained
-build yet: it needs .NET's runtime packs from NuGet, and this machine has none cached.
+`scripts\package.ps1 -FrameworkDependent` makes the earlier, smaller variant instead (setup 10 MB, zip
+10 MB, tar.gz 8 MB), which needs the .NET 10 Runtime installed (and the .NET 10 Desktop Runtime for the
+setup program; Windows offers to download a missing runtime). The first self-contained build downloads
+.NET's runtime packs from NuGet.
+
+The .NET runtime is MIT licensed; its license and third-party notices ship in
+`licenses\third-party\runtime\dotnet-*`.
 
 Explo itself is one executable. These files sit beside it:
 - the native libraries: Skia, HarfBuzz, ANGLE on Windows, and Explo's storage engine on Windows;
@@ -77,7 +83,7 @@ The Linux tarball has no marker, so state goes to `~/.local/share/Explo`. Create
 Every step below ran inside a temporary folder, with the scratch `EXPLO_STATE_DIR` where it applied:
 
 - **`/shot` render of the dialog.** See `screenshots/22-setup.png`.
-- **Silent install.** `/S /D=<temp> /noshortcuts /noreg /norun` wrote 42 files and the manifest, and no uninstall entry.
+- **Silent install (framework-dependent build).** `/S /D=<temp> /noshortcuts /noreg /norun` wrote 42 files and the manifest, and no uninstall entry.
 - **Reinstall over a running installed Explo.exe.** The exe was renamed to `.old` and the new one written. Exit code 0.
 - **`--uninstall` run from the installed Explo.exe.** It removed every recorded file, including its own exe through the scheduled script. A file the user added stayed. The `.old` files of a second Explo process that was still running stayed until that process ended, as described above.
 - **Portable zip.** The real window started, titled "Explo", and closed cleanly. `Data\workspace.json` and `Data\timeline` were created beside the exe.
@@ -86,6 +92,11 @@ Every step below ran inside a temporary folder, with the scratch `EXPLO_STATE_DI
   - install, upgrade and uninstall bookkeeping;
   - ignoring an uninstall in a folder the installer didn't create;
   - a zip entry that tries to escape the install folder.
+- **Self-contained (same date).** With `DOTNET_ROOT` pointed at an empty folder and `dotnet` taken off
+  `PATH`: silent setup (45 files), the dialog render, the installed Explo's real window (opened, titled
+  "Explo", closed cleanly, state saved), a headless `--shot` from the portable zip, and uninstall all
+  worked. Neither the setup nor Explo loaded a single module from the installed .NET. Not yet run on a
+  machine that never had .NET installed (manual-qa.md).
 - **Linux tarball.** Read back with Python's `tarfile`: valid, `Explo` mode 755, the libraries 644.
 
 Not tested, to avoid writing to this machine's real Start menu, Desktop and registry:
