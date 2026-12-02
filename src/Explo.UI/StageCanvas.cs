@@ -261,8 +261,10 @@ public sealed partial class Stage
 
     void DrawNode(uint id, Box b, int depth)
     {
-        var s = ToScreen(b);
+        var raw = ToScreen(b);
         var clip = cur.Clip;
+        if (!snapshotting && cur.shredHide.Contains(id)) return;   // the delete animation plays in its place
+        var s = snapshotting ? raw : Flip(id, raw);
         if (s.Right < clip.Left || s.Bottom < clip.Top || s.Left > clip.Right || s.Top > clip.Bottom) return;
         if (s.Width < 1.2f || s.Height < 1.2f) return;
         var ix = this.ix!;
@@ -285,8 +287,9 @@ public sealed partial class Stage
 
         float m = Math.Min(s.Width, s.Height);
         float rad = Math.Clamp(m * 0.05f, 0, 12);
-        bool isHover = id == hover, isSel = sel.Contains(id), isHit = searchHits.Contains(id);
-        bool isDrop = dragOver && id == dropTarget;
+        // A picture for the delete animation leaves out what only marks the item on screen.
+        bool isHover = !snapshotting && id == hover, isSel = !snapshotting && sel.Contains(id), isHit = !snapshotting && searchHits.Contains(id);
+        bool isDrop = !snapshotting && dragOver && id == dropTarget;
         bool dimmed = searchHits.Count > 0 && !isHit && !dir || cutIds.Contains(id);
 
         SKColor fill;
@@ -310,7 +313,7 @@ public sealed partial class Stage
         if (dir)
         {
             var inner = Inner(b);
-            float hdr = Sy(inner.Y) - s.Top;
+            float hdr = Sy(inner.Y) - raw.Top;
             if (hdr >= 11 && s.Width > 40)
             {
                 float fs = Math.Clamp(hdr * 0.5f, 9, 15);

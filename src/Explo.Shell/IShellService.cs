@@ -27,6 +27,9 @@ public interface IShellService
     /// (<c>delete</c>, <c>rename</c>) are not run: the one picked is returned instead.
     /// </summary>
     ShellMenuResult ShowContextMenu(IReadOnlyList<string> paths, bool background, IntPtr owner, int screenX, int screenY, bool extended);
+
+    /// <summary>The desktop asks apps for less motion (Windows: "Animation effects" off; GNOME: animations off).</summary>
+    bool PrefersReducedMotion => false;
 }
 
 public readonly record struct ShellMenuResult(bool Shown, string? InterceptedVerb);

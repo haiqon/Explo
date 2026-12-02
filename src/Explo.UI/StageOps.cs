@@ -110,7 +110,7 @@ public sealed partial class Stage
         var paths = SelectedPaths();
         if (paths.Length == 0) return;
         if (Ops.Trash == null || !paths.All(Ops.Trash.CanTrash)) { AskDeletePermanently(noTrash: true); return; }
-        Ops.Enqueue(OpKind.Trash, paths);
+        DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Trash, ps));
     }
 
     void AskDeletePermanently(bool noTrash = false)
@@ -121,7 +121,7 @@ public sealed partial class Stage
         string what = paths.Length == 1 ? $"\"{Path.GetFileName(paths[0])}\"" : Items(paths.Length);
         Confirm(noTrash ? $"This can't go to the {Bin}" : "Delete permanently?",
                 $"{what} will be deleted permanently. This cannot be undone.",
-                "Delete", danger: true, () => Ops.Enqueue(OpKind.Delete, paths));
+                "Delete", danger: true, () => DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Delete, ps)));
     }
 
     void BeginRename()

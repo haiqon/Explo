@@ -56,6 +56,11 @@ sealed class Pane
     public bool fly; public double flyX, flyY; public float velX, velY;
     public uint hover = uint.MaxValue, hoverDraw, hoverDirDraw = uint.MaxValue, pressedOn = uint.MaxValue;
     public readonly List<(uint id, SKRect r)> drawn = new();
+    /// <summary>Items on their way out (the delete animation plays in their place): not drawn while still indexed.</summary>
+    public readonly HashSet<uint> shredHide = new();
+    /// <summary>Where items were drawn just before a deleted one left the layout; the rest move from there (FLIP).</summary>
+    public Dictionary<uint, SKRect>? flipFrom;
+    public float flipStart;
     public uint dropTarget = uint.MaxValue;
 
     // selection

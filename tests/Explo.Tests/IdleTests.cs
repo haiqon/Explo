@@ -69,6 +69,7 @@ public sealed class IdleTests : IDisposable
             ("automation", st => st.AutomationForShot(), false),
             ("command palette", st => st.PaletteForShot(), true),
             ("search typed", st => st.TypeForShot("f1"), true),
+            ("animation lab", st => st.LabForShot(), false),
         };
         foreach (var (name, open, caret) in states)
         {

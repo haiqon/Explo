@@ -143,6 +143,8 @@ static class Shot
         }
         if (Arg("--dialog", "") is { Length: > 0 } dlg) stage.DialogForShot(dlg);
         if (args.Contains("--quicklook")) stage.QuickLookForShot();
+        // --lab 400 [--mesh]: the Animation Lab stopped at that many milliseconds.
+        if (Arg("--lab", "") is { Length: > 0 } labAt) stage.LabForShot(float.Parse(labAt, System.Globalization.CultureInfo.InvariantCulture), args.Contains("--mesh"));
         if (args.Contains("--spaces")) stage.SpacesForShot();
         if (args.Contains("--automation"))
         {
@@ -188,6 +190,15 @@ static class Shot
             if (i == 60 && scroll != 0) stage.ScrollAboutForShot(scroll);
             Draw();
             Thread.Sleep(i < 40 ? 15 : 0); // lets background work (search, stats, preview) land
+        }
+        // --shred-at 0.5: the delete animation on the selection, stopped at that part of its 1.15 s (nothing is deleted).
+        if (Arg("--shred-at", "") is { Length: > 0 } shredAt)
+        {
+            float at = float.Parse(shredAt, System.Globalization.CultureInfo.InvariantCulture);
+            stage.ShredSelectionForShot(args.Contains("--fade") ? DeleteEffect.Fade : DeleteEffect.Shred);
+            Draw();   // the picture is taken, the effect starts
+            int frames = (int)MathF.Round(at * 1150 / (1000 / 60f));
+            for (int i = 0; i < frames; i++) Draw();
         }
         using var img = surface.Snapshot();
         using var data = img.Encode(SKEncodedImageFormat.Png, 100);

@@ -14,6 +14,13 @@ namespace Explo.Platform.Windows;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsShellService : IShellService
 {
+    const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern bool SystemParametersInfo(uint action, uint param, out int value, uint winIni);
+
+    /// <summary>Settings → Accessibility → Visual effects → "Animation effects" off.</summary>
+    public bool PrefersReducedMotion => SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, out int on, 0) && on == 0;
+
     public void Open(string path)
     {
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }

@@ -26,8 +26,9 @@ Explo.sln
 src/
   Explo.App              Avalonia host (Explo.exe): window, composition surface, input, --shot
   Explo.Core             AppInfo, paths, PlatformServices registry, credits data
-  Explo.Animation        Anim, Spring (from Chop)
-  Explo.Rendering        Theme, Painter: fills, nine-patch glows, text fitting, glass (from Chop)
+  Explo.Animation        Anim, Spring (from Chop); ShredPlan, ShredOptions, CubicBezier (delete animation maths)
+  Explo.Rendering        Theme, Painter: fills, nine-patch glows, text fitting, glass (from Chop);
+                         ShredRenderer (docs/SHRED_EFFECT_ARCHITECTURE.md)
   Explo.UI               Stage: map, panels, search, info, selection, menu, dialogs, operations panel,
                          drag and drop, live updates, Settings; immediate-mode widgets
   Explo.FileSystem       Directory listing; FileOperationQueue (copy/move/rename/trash/delete, undo);

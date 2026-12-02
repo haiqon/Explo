@@ -219,6 +219,8 @@ public sealed partial class Stage
             var row = new SKRect(listR.Left, ry, listR.Right, ry + RowH - 2);
             bool up = focus != 0 && i == 0;
             uint id = up ? ix.Parent[focus] : kids[i - (focus != 0 ? 1 : 0)];
+            if (!up && cur.shredHide.Contains(id)) continue;   // the delete animation plays in its place
+            if (!up) row = Flip(id, row);
             bool hot = ui.Enabled && row.Contains(mx, my) && listR.Contains(mx, my) && mode is Mode.None or Mode.Press;
             bool isSel = !up && sel.Contains(id);
             if (hot) { ui.Cursor = 1; if (!up) { hoverDraw = id; if (ix.IsDir(id)) hoverDirDraw = id; } }

@@ -3,6 +3,16 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Delete animation: a deleted item goes through a paper shredder. Its picture feeds down through a slot, is
+  cut into 16 strips of 4 linked segments that curl in perspective and fall away, with paper scraps of the item
+  and sparks at the blade; the rest of the map or list slides into the gap. Modelled on the macOSicons editor's
+  shred effect (docs/SHRED_EFFECT_ANALYSIS.md), with its timings and formulas, drawn natively with Skia. For
+  the Recycle Bin and permanent delete, in the map and the classic list. Settings → General → Delete
+  animation: Shredder / Fade / None; the system's "less motion" turns it into a fade. The delete itself is
+  queued at once, as before; a failed delete brings the item back.
+- Animation Lab (command palette, Developer): the delete animation on a sample item, playing, paused or
+  scrubbed keyframe by keyframe, with quality profiles, every layer switchable, a mesh view and timings.
+- `Explo --shot … --select name --shred-at 0.5` and `--lab 700 [--mesh]` for pictures of both.
 - Explo draws only while something moves (docs/PERFORMANCE.md, "Idle and system load"): an open card,
   menu, dialog, notice or focused field no longer redraws the window 60+ times a second (it cost most of
   a CPU core). Timed things wake the window once, when they come due; background work shows progress ten

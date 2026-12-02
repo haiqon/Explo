@@ -126,6 +126,12 @@ public static class ClipboardFormats
 /// </summary>
 public sealed class LinuxShellService : IShellService
 {
+    // GNOME and desktops built on its settings: org.gnome.desktop.interface enable-animations. Read once.
+    static readonly Lazy<bool> reducedMotion = new(() =>
+        Tool.Find("gsettings") is { } g && Tool.Run(g, new[] { "get", "org.gnome.desktop.interface", "enable-animations" }) is { Code: 0 } r
+        && r.Out.Trim() == "false");
+    public bool PrefersReducedMotion => reducedMotion.Value;
+
     public void Open(string path)
     {
         if (Tool.Find("xdg-open") is { } x) Tool.Start(x, path);

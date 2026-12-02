@@ -84,6 +84,10 @@ public sealed partial class Stage
         State.InertialPan = Row("sw.inertia", "Inertial panning", "The map keeps gliding briefly after you let go.", State.InertialPan);
         State.PreferNativeEngine = Row("sw.native", "Use the native storage engine", "Fast NTFS indexing on Windows. Applies to the next scan.", State.PreferNativeEngine);
         State.KeepTimeline = Row("sw.timeline", "Keep a size history", "A small snapshot of folder sizes after each scan (at most hourly), for the disk timeline.", State.KeepTimeline);
+        P.Text("Delete animation", x, y, 13.5f, Theme.Text, true);
+        P.Text(ReducedMotion && State.DeleteAnimation == 0 ? "The system asks for less motion: items fade instead." : "Deleted items go through a paper shredder, fade, or just go.", x, y + 19, 11.5f, Theme.Dim);
+        State.DeleteAnimation = ui.Segments("seg.delete", new SKRect(r.Right - 230, y - 6, r.Right - 8, y + 22), new[] { "Shredder", "Fade", "None" }, Math.Clamp(State.DeleteAnimation, 0, 2));
+        y += 56;
         SetWatching(Row("sw.watch", "Watch for changes", "Files added, renamed or deleted by any program appear on the map at once. Now: " + WatchStatus() + ".", State.WatchChanges));
 
         y += 6;

@@ -13,6 +13,14 @@ Status: **ported** = code is in Explo now; **planned** = mapped, not yet moved.
 |---|---|
 | `icons/icon_*.png` | the app icon (`assets/explo.ico`) and the logo drawn in the header and About |
 
+## Visual reference: the macOSicons editor's shred effect
+
+Explo's delete animation (`src/Explo.Animation/Shred.cs`, `src/Explo.Rendering/ShredRenderer.cs`,
+`src/Explo.UI/StageShred.cs`) is modelled on the "shred" effect of the macOSicons web editor
+(https://macosicons.com/editor/docs). Its timings, formulas and looks were read from the site's public
+JavaScript and rebuilt in C#; no code of the site is included (it carries no licence). The site's authors
+are not involved in Explo and have not endorsed it. Details: `docs/SHRED_EFFECT_ANALYSIS.md`.
+
 ## From Chop (whostea), https://github.com/whostea/chop
 
 | Upstream | Explo file | Status |

@@ -226,6 +226,11 @@ what changed. Destructive tests run only in temporary folders.
 - [ ] Code signing; automatic updates
 - [ ] Install with shortcuts/registry and uninstall from Settings → Apps by hand (manual-qa.md)
 
+## 20 Delete animation (shredder): done
+
+- [x] See `checklists/SHRED_EFFECT_CHECKLIST.md` (27 tasks) and `docs/SHRED_EFFECT_*.md`
+- [ ] Hands-on check in the real window
+
 ## Next
 
 

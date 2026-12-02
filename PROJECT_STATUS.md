@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **19, Installer and portable builds** (18 Release QA done).
+Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **20, Delete animation** (19 installer and portable builds done).
 
 ## Decisions
 
@@ -72,6 +72,10 @@ Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **19, Installer and portable bu
 - `tests/Explo.Tests`: 117 tests pass (4 for installing and portable mode, 1 allocation guard, 4 for Linux logic, 7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
   operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
 
+- Delete animation (shredder), Settings → General → Delete animation, and the Animation Lab (palette →
+  Developer). 30 tests delete real text files in temporary folders and compare the maths with values measured
+  from the original effect (`docs/SHRED_EFFECT_TESTING.md`).
+
 ## QA
 
 `docs/QA_REPORT.md` (2026-12-01): what was tested and how, the issues it found (all fixed), and what
@@ -88,6 +92,9 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
   Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
 
 ## Known gaps
+
+- Delete animation: not checked by hand in the real window yet; plays in the map and the classic list only
+  (other views delete without it); the classic row's picture includes its selection highlight.
 
 - Packages are self-contained, ReadyToRun and untrimmed: the setup is 101 MB (its own runtime with
   WinForms, plus Explo with its runtime), the portable zip 53 MB, the Linux tar.gz 52 MB. Not code-signed, so

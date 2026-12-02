@@ -71,6 +71,7 @@ public sealed partial class Stage
         Add("file.terminal", "Open terminal here", "Developer", () => { if (folder != null) OpenTerminalIn(folder); }, "", folder != null, "shell console powershell cmd");
         if (DevTools.VsCode != null) Add("file.vscode", "Open in VS Code", "Developer", () => OpenInCode(ix!.PathOf(selected)), "", disk, "editor code");
         Add("dev.repos", "Repositories…", "Developer", OpenRepos, "", disk && cur.repos.Count > 0, "git branch");
+        Add("dev.animation-lab", "Animation Lab", "Developer", OpenLab, "", true, "shred shredder delete animation effect debug");
 
         // Views and navigation
         for (int i = 0; i < ViewNames.Length; i++) { var v = (ViewMode)i; Add("view." + v.ToString().ToLowerInvariant(), ViewNames[i] + " view", "View", () => SetView(v), (i + 1).ToString(), has); }

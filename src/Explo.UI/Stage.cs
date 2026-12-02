@@ -189,14 +189,17 @@ public sealed partial class Stage : IDisposable
             if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
-            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null || autoCard != null;
+            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null || autoCard != null || lab != null;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
             LayoutPanels();
+            ShredTick();
             foreach (var p in VisiblePanes().ToArray()) On(p, () => DrawPane(p, !modal && menu == null && p == active));
             DrawDivider();
             Mark("canvas");
+            // The delete animation sits over the map and under the panels, cards and dialogs.
+            DrawShreds(); Mark("shreds");
             DrawDragFeedback();
             P.NewLayer(); DrawPanels(); Mark("panels");
             DrawOps(); Mark("ops");
@@ -211,6 +214,7 @@ public sealed partial class Stage : IDisposable
             P.NewLayer(); DrawSpaces();
             P.NewLayer(); DrawRepos();
             P.NewLayer(); DrawAutomation();
+            P.NewLayer(); DrawLab();
             P.NewLayer(); DrawPalette();
             ui.Enabled = !modal;
             P.NewLayer(); DrawMenu();
@@ -311,6 +315,7 @@ public sealed partial class Stage : IDisposable
         if (SpacesKey(k)) return;
         if (ReposKey(k)) return;
         if (AutomationKey(k)) return;
+        if (LabKey(k)) return;
         if (settingsOpen)
         {
             if (k == Keys.Escape) settingsOpen = false;

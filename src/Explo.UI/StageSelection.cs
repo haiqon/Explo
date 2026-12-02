@@ -55,7 +55,7 @@ public sealed partial class Stage
     }
 
     /// <summary>Selected items without the root (operations never act on the scanned root itself).</summary>
-    uint[] SelectedItems() => ix == null ? Array.Empty<uint>() : sel.Where(i => i != 0 && ix.IsAlive(i)).ToArray();
+    uint[] SelectedItems() => ix == null ? Array.Empty<uint>() : sel.Where(i => i != 0 && ix.IsAlive(i) && !cur.shredHide.Contains(i)).ToArray();
 
     string[] SelectedPaths() => SelectedItems().Select(i => ix!.PathOf(i)).ToArray();
 
