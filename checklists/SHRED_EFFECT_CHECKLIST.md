@@ -1,35 +1,35 @@
-# Shred effect checklist
+# Чек-лист эффекта шредера
 
-Done = implemented, built, and checked as stated. See docs/SHRED_EFFECT_*.md.
+Готово = реализовано, собрано и проверено так, как указано. См. docs/SHRED_EFFECT_*.md.
 
-- [x] SHRED-001 Audit of Explo: Stage frame phases, delete commands, operation queue, map and classic drawing,
-      DPI (canvas matrix), Skia resource lifetimes
-- [x] SHRED-002 Original sources read (B_0v_eez.js, Bn6BVIDQ.js, both CSS files; same as the supplied JSON);
-      the original run in a browser and measured
-- [x] SHRED-003 Formulas and timings documented (SHRED_EFFECT_ANALYSIS.md, SHRED_EFFECT_MATHEMATICS.md)
-- [x] SHRED-004 Architecture: plan (Explo.Animation), renderer (Explo.Rendering), Stage integration (Explo.UI)
-- [x] SHRED-005 Picture of the item: the map draws it again without screen-only marks; classic copies the row
-- [x] SHRED-006 Overlay as a Stage phase over the map, under panels, cards and dialogs; no input
-- [x] SHRED-007 Timeline: time-based, 27 keyframes per strip, linear sampling, CSS cubic Béziers
-- [x] SHRED-008 Strips as textured meshes from one texture
-- [x] SHRED-009 Four linked segments per strip, rows per segment, flattened like CSS
-- [x] SHRED-010 Perspective 750 (strip) and 600 (segment)
-- [x] SHRED-011 Blade: gradient pill, shadow, highlights, black slot, appear/disappear keyframes
-- [x] SHRED-012 Feed through the slot (clip above, per-strip inset clip below)
-- [x] SHRED-013 Strip motion: sway, drift, depth, rotation, curl, accelerated fall, fade
-- [x] SHRED-014 Paper scraps (14) textured from the item
-- [x] SHRED-015 Sparks (19): stars and soft dots, three colours
-- [x] SHRED-016 Quality profiles: Original (default), Low, High, Ultra
-- [x] SHRED-017 Reduced motion (Windows, GNOME) → fade 160 ms; setting Shredder / Fade / None
-- [x] SHRED-018 Delete integration: Recycle Bin and permanent delete; failure brings the item back; no double delete
-- [x] SHRED-019 Layout move into the gap (FLIP, 0.32 s, the original's curve) in the map and the classic list
-- [x] SHRED-020 Animation Lab (command palette → Developer)
-- [x] SHRED-021 Maths tests, including values measured from the original
-- [x] SHRED-022 Functional tests deleting real text files in temporary folders
-- [x] SHRED-023 Pictures: phases, Lab, mesh, 100/125/150/200 % scale, classic, fade
-- [x] SHRED-024 Profiling (CPU raster): 1.16 ms a shred frame, 10 at once 13.5 ms
-- [x] SHRED-025 Memory: 1,000 shreds, managed memory and handles stable
-- [x] SHRED-026 Build: 0 warnings, 0 errors; suite run
-- [x] SHRED-027 Documentation
-- [ ] Hands-on check in the real window (mouse and keyboard on a running Explo)
-- [ ] GPU drawing time in the window; Linux and macOS
+- [x] SHRED-001 Аудит Explo: фазы кадра Stage, команды удаления, очередь операций, отрисовка карты и классического списка,
+      DPI (матрица canvas), время жизни ресурсов Skia
+- [x] SHRED-002 Прочитаны исходники оригинала (B_0v_eez.js, Bn6BVIDQ.js, оба CSS-файла; те же, что в присланном JSON);
+      оригинал запущен в браузере и замерен
+- [x] SHRED-003 Формулы и тайминги задокументированы (SHRED_EFFECT_ANALYSIS.md, SHRED_EFFECT_MATHEMATICS.md)
+- [x] SHRED-004 Архитектура: план (Explo.Animation), рендерер (Explo.Rendering), интеграция в Stage (Explo.UI)
+- [x] SHRED-005 Картинка элемента: карта рисует его заново без отметок, нужных только на экране; классический список копирует строку
+- [x] SHRED-006 Оверлей как фаза Stage поверх карты, под панелями, карточками и диалогами; без ввода
+- [x] SHRED-007 Шкала времени: по времени, 27 ключевых кадров на полосу, линейная интерполяция, кубические кривые Безье CSS
+- [x] SHRED-008 Полосы как текстурированные сетки из одной текстуры
+- [x] SHRED-009 Четыре связанных сегмента на полосу, ряды в каждом сегменте, сплющивание как в CSS
+- [x] SHRED-010 Перспектива 750 (полоса) и 600 (сегмент)
+- [x] SHRED-011 Нож: градиентная «таблетка», тень, блики, чёрная щель, ключевые кадры появления и исчезновения
+- [x] SHRED-012 Подача через щель (обрезка сверху, своя inset-обрезка у каждой полосы снизу)
+- [x] SHRED-013 Движение полос: раскачивание, снос, глубина, поворот, скручивание, ускоренное падение, угасание
+- [x] SHRED-014 Обрывки бумаги (14) с текстурой из элемента
+- [x] SHRED-015 Искры (19): звёзды и мягкие точки, три цвета
+- [x] SHRED-016 Профили качества: Original (по умолчанию), Low, High, Ultra
+- [x] SHRED-017 Уменьшение движения (Windows, GNOME) → затухание 160 ms; настройка Shredder / Fade / None
+- [x] SHRED-018 Интеграция с удалением: Recycle Bin и безвозвратное удаление; при ошибке элемент возвращается; нет двойного удаления
+- [x] SHRED-019 Сдвиг раскладки в промежуток (FLIP, 0.32 s, кривая оригинала) на карте и в классическом списке
+- [x] SHRED-020 Animation Lab (палитра команд → Developer)
+- [x] SHRED-021 Математические тесты, включая значения, замеренные у оригинала
+- [x] SHRED-022 Функциональные тесты, удаляющие настоящие текстовые файлы во временных папках
+- [x] SHRED-023 Изображения: фазы, Lab, сетка, масштаб 100/125/150/200 %, классический список, затухание
+- [x] SHRED-024 Профилирование (растр на CPU): 1.16 ms на кадр шредера, 10 одновременно — 13.5 ms
+- [x] SHRED-025 Память: 1,000 шредеров, управляемая память и дескрипторы стабильны
+- [x] SHRED-026 Сборка: 0 предупреждений, 0 ошибок; набор тестов прогнан
+- [x] SHRED-027 Документация
+- [ ] Ручная проверка в настоящем окне (мышью и клавиатурой в запущенном Explo)
+- [ ] Время отрисовки на GPU в окне; Linux и macOS

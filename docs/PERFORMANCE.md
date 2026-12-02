@@ -1,18 +1,18 @@
-# Performance
+# Производительность
 
-Measured with `Explo --bench report.txt --root <folder> [--frames N] [--nodraw]` (Release build), which
-scans the folder, then renders every view headless: settled, and while the camera flies to deep items.
-It reports frame times, memory allocated per frame, collections, search latency and process memory.
-`--nodraw` renders onto a canvas that records nothing, so it shows Explo's own work without Skia's
-rasterising. The bench uses Skia's CPU rasteriser; the window draws on the GPU, so the "with drawing"
-times are upper bounds for the real app, not what a user sees.
+Измерено командой `Explo --bench report.txt --root <folder> [--frames N] [--nodraw]` (сборка Release), которая
+сканирует папку, а затем отрисовывает каждый вид без окна: в состоянии покоя и пока камера летит к глубоко
+вложенным элементам. Она сообщает время кадров, память, выделенную за кадр, сборки мусора, задержку поиска и
+память процесса. `--nodraw` рисует на холст, который ничего не записывает, поэтому показывает собственную работу
+Explo без растеризации Skia. Бенчмарк использует растеризатор CPU в Skia; окно рисует на GPU, поэтому время
+«с отрисовкой» — это верхняя граница для реального приложения, а не то, что видит пользователь.
 
-Machine: 12 threads, Windows 11, .NET 10.0.12. Folder: `C:\Program Files`, 1,042,300 items, native walk
-(not elevated, so no MFT). Window size 1600×1000.
+Машина: 12 потоков, Windows 11, .NET 10.0.12. Папка: `C:\Program Files`, 1,042,300 элементов, нативный обход
+(без прав администратора, поэтому без MFT). Размер окна 1600×1000.
 
-## Explo's own work per frame (`--nodraw`), before → after
+## Собственная работа Explo за кадр (`--nodraw`), до → после
 
-| View | ms (settled) | KB allocated per frame |
+| Вид | ms (в покое) | KB, выделенных за кадр |
 |---|---|---|
 | Map | 5.15 → 5.39 | 155 → 70 |
 | Classic | 2.23 → 2.23 | 61 → 61 |
@@ -23,12 +23,12 @@ Machine: 12 threads, Windows 11, .NET 10.0.12. Folder: `C:\Program Files`, 1,042
 | Tree | 12.24 → 8.89 | 5,576 → 47 |
 | City | 26.00 → 19.57 | 6,379 → 46 |
 
-Collections during the whole frame run (8 views, settled and flying): gen0 1,196 → 58, gen1 23 → 8,
-gen2 17 → 2. Gen-2 collections are the ones that pause the render thread noticeably.
+Сборки мусора за весь прогон кадров (8 видов, в покое и в полёте): gen0 1,196 → 58, gen1 23 → 8,
+gen2 17 → 2. Именно сборки gen-2 заметно приостанавливают поток отрисовки.
 
-## With drawing (CPU raster), before → after
+## С отрисовкой (растеризация на CPU), до → после
 
-| View | avg ms settled | p95 flying |
+| Вид | среднее ms в покое | p95 в полёте |
 |---|---|---|
 | Map | 40.1 → 39.9 | 46.7 → 49.8 |
 | Bubbles | 20.3 → 17.5 | 37.1 → 28.8 |
@@ -37,95 +37,99 @@ gen2 17 → 2. Gen-2 collections are the ones that pause the render thread notic
 | Tree | 43.2 → 40.4 | 84.4 → 75.3 |
 | City | 93.9 → 90.9 | 137.1 → 136.4 |
 
-Single runs; differences under about 2 ms are noise. Most of the remaining time with drawing is Skia's
-CPU rasterising (compare the two tables), which the GPU does in the window.
+Одиночные прогоны; разница меньше примерно 2 ms — это шум. Большая часть оставшегося времени с отрисовкой
+приходится на растеризацию Skia на CPU (сравните две таблицы), которую в окне выполняет GPU.
 
-## What changed
+## Что изменилось
 
-- **No Skia objects per item.** Bubbles, Sunburst, Flame and Tree created an `SKPaint`, `SKShader` and
-  often an `SKPath` for every ball, slice or bar, every frame: a native object, a finalizer and a handle
-  table entry each. The painter now has one reusable stroke paint, one scratch path, and gradients cached
-  by colour in unit space; the canvas is scaled onto each item (`Painter.Ball`, `Bar`, `RadialCushion`).
-  Pixel comparison against the previous build: Map identical; Bubbles ≤ 1/255 on 9 pixels; Sunburst ≤ 4/255
-  (gradient precision); Flame, Tree and City differ only in the scan-time toast and, in City, a few
-  pixels where two boxes at the same depth now overlap in the other order.
-- **No enumerator boxing.** `StorageIndex.ChildIds` returns a struct list whose `foreach` allocates
-  nothing (every view walks children of every visible folder each frame).
-- **No extension strings.** `TypeStats.CategoryOf`, asked for every visible file, looks the extension up
-  by span instead of cutting a substring.
-- **Tree layout** reuses its child lists and no longer creates a closure per fork.
-- **City** keeps its vertex buffer between frames (it was copied twice per frame), reads boxes by
-  reference and sorts numeric keys instead of comparing boxes.
-- `PerformanceTests` fails if any view allocates more than 400 KB per settled frame (the old build fails
-  it with Bubbles at 707 KB on the test tree).
+- **Никаких объектов Skia на каждый элемент.** Bubbles, Sunburst, Flame и Tree создавали `SKPaint`, `SKShader` и
+  часто `SKPath` для каждого шара, сектора или полосы в каждом кадре: каждый раз нативный объект, финализатор и
+  запись в таблице дескрипторов. Теперь у painter одна переиспользуемая кисть обводки, один временный путь и
+  градиенты, закэшированные по цвету в единичном пространстве; холст масштабируется на каждый элемент
+  (`Painter.Ball`, `Bar`, `RadialCushion`). Попиксельное сравнение с предыдущей сборкой: Map идентична; Bubbles
+  ≤ 1/255 на 9 пикселях; Sunburst ≤ 4/255 (точность градиентов); Flame, Tree и City отличаются только
+  уведомлением о времени сканирования и, в City, несколькими пикселями, где два блока на одной глубине теперь
+  перекрываются в другом порядке.
+- **Никакой упаковки перечислителей.** `StorageIndex.ChildIds` возвращает список-структуру, `foreach` по которому
+  ничего не выделяет (каждый вид в каждом кадре обходит дочерние элементы каждой видимой папки).
+- **Никаких строк расширений.** `TypeStats.CategoryOf`, вызываемый для каждого видимого файла, ищет расширение
+  по span, а не вырезает подстроку.
+- **Раскладка Tree** переиспользует списки дочерних элементов и больше не создаёт замыкание на каждое ветвление.
+- **City** хранит буфер вершин между кадрами (раньше он копировался дважды за кадр), читает блоки по ссылке и
+  сортирует числовые ключи, а не сравнивает блоки.
+- `PerformanceTests` падает, если какой-либо вид выделяет больше 400 KB за кадр в покое (старая сборка не проходит
+  его из-за Bubbles с 707 KB на тестовом дереве).
 
-## Search and scanning
+## Поиск и сканирование
 
-Search over 1.04 M names: 11 ms for a rare word, 130–190 ms for very common ones ("a": 724 k hits), 245 ms
-for a regex. Search runs off the render thread, so it does not stall drawing. The scan took 37 s with a
-cold file cache and 3.9 s with a warm one on the same folder; scan times are only comparable on the same
-cache state. Memory after the run: 198 MB managed, about 500 MB working set for 1.04 M items.
+Поиск по 1.04 M имён: 11 ms для редкого слова, 130–190 ms для очень частых ("a": 724 k совпадений), 245 ms
+для регулярного выражения. Поиск выполняется вне потока отрисовки, поэтому не тормозит отрисовку. Сканирование
+той же папки заняло 37 s с холодным файловым кэшем и 3.9 s с прогретым; время сканирования сравнимо только при
+одинаковом состоянии кэша. Память после прогона: 198 MB управляемой, около 500 MB рабочего набора на 1.04 M
+элементов.
 
-## Idle and system load (2026-12-02)
+## Простой и нагрузка на систему (2026-12-02)
 
-Measured in the real window (Release, 12-core Windows 11 machine, a folder of 11 files) with a per-second
-count of drawn frames and the process's CPU time. The temporary counters were removed afterwards;
-`tests/Explo.Tests/IdleTests.cs` keeps the main result from coming back.
+Измерено в настоящем окне (Release, 12-ядерная машина с Windows 11, папка из 11 файлов) посекундным счётчиком
+нарисованных кадров и процессорным временем процесса. Временные счётчики затем удалены;
+`tests/Explo.Tests/IdleTests.cs` не даёт основному результату вернуться назад.
 
-**Frames.** Explo drew every frame while anything was open or shown: a notice, a card, a menu, a
-dialog, or a focused text field (for the caret blink). An unchanging screen cost 64-75 frames a second,
-90-170 % of one core.
-- The Stage now asks for frames only while something moves. Anything timed (a notice that starts to
-  fade, the caret's blink, git refreshing 0.8 s after a change, a rule's settle time, progress text) asks
-  for one frame at the right moment (`Stage.NextWake`), and the window sets a one-shot timer.
-- Time is the real clock. It used to advance at most 0.05 s per drawn frame, so timed work (git refresh,
-  rules that run by themselves) waited for the next mouse move when the window was idle.
-- Background work (search, duplicates, cleanup, timeline, git, file operations, scanning) refreshes its
-  progress 10 times a second instead of every frame. The caret blinks on and off (two frames a second)
-  instead of fading continuously.
+**Кадры.** Explo рисовал каждый кадр, пока что-либо было открыто или показано: уведомление, карточка, меню,
+диалог или текстовое поле в фокусе (ради мигания курсора). Неизменный экран стоил 64-75 кадров в секунду,
+90-170 % одного ядра.
+- Теперь Stage запрашивает кадры, только пока что-то движется. Всё, что привязано ко времени (уведомление,
+  которое начинает исчезать, мигание курсора, обновление git через 0.8 s после изменения, время успокоения
+  правила, текст прогресса), запрашивает один кадр в нужный момент (`Stage.NextWake`), а окно ставит
+  одноразовый таймер.
+- Время берётся из реальных часов. Раньше оно продвигалось не более чем на 0.05 s за нарисованный кадр, поэтому
+  работа по времени (обновление git, правила, выполняющиеся сами) ждала следующего движения мыши, когда окно
+  простаивало.
+- Фоновая работа (поиск, дубликаты, очистка, timeline, git, файловые операции, сканирование) обновляет прогресс
+  10 раз в секунду, а не каждый кадр. Курсор мигает включением и выключением (два кадра в секунду), а не плавно
+  угасает.
 
-| A 4 s notice after a scan | Before | After |
+| Уведомление на 4 s после сканирования | До | После |
 |---|---|---|
-| Frames drawn | about 280 | 19 |
-| Frames while it just sits there | 64-75 a second | 0 |
+| Нарисовано кадров | около 280 | 19 |
+| Кадров, пока оно просто висит | 64-75 в секунду | 0 |
 
-Every card, menu and dialog now settles after its opening animation (21-34 frames) and then draws
-nothing (IdleTests).
+Каждая карточка, меню и диалог теперь успокаиваются после анимации открытия (21-34 кадра) и затем ничего не
+рисуют (IdleTests).
 
-**Cost of a frame** (warm code, `Stage.Frame` only):
+**Стоимость кадра** (прогретый код, только `Stage.Frame`):
 
-| | Before | After |
+| | До | После |
 |---|---|---|
-| Whole frame | 9.3 ms | 2.5 ms |
-| Glass panels | 5.6 ms | 1.8 ms |
-| Map canvas | 2.4 ms | 0.4 ms |
+| Весь кадр | 9.3 ms | 2.5 ms |
+| Стеклянные панели | 5.6 ms | 1.8 ms |
+| Холст карты | 2.4 ms | 0.4 ms |
 
-- Glass: every panel copied its backdrop off the surface, flushed the GPU and blurred it: six panels,
-  six round trips a frame. Now one copy per layer, blurred once at half resolution, shared by the panels
-  of that layer (`Painter.NewLayer`, `Backdrop`). A card, menu or dialog starts a new layer.
-- The background dot grid was up to 8,000 separate circles a frame; it is one rectangle filled with a
-  repeating one-dot tile (`Painter.DotGrid`).
+- Стекло: каждая панель копировала свой фон с поверхности, сбрасывала GPU и размывала его: шесть панелей —
+  шесть циклов туда и обратно за кадр. Теперь одна копия на слой, размытая один раз в половинном разрешении и
+  общая для панелей этого слоя (`Painter.NewLayer`, `Backdrop`). Карточка, меню или диалог начинают новый слой.
+- Фоновая сетка точек состояла из до 8,000 отдельных кругов за кадр; теперь это один прямоугольник, залитый
+  повторяющейся плиткой с одной точкой (`Painter.DotGrid`).
 
-**Start-up and memory.**
-- `TieredPGO` is off. It instrumented code at start and recompiled it on background threads, which
-  showed as 40-70 % of a core for seconds after every start with nothing moving.
-- Release packages are ReadyToRun (compiled ahead of time) and no longer compress the single file: a
-  compressed bundle is unpacked into memory at every start.
+**Запуск и память.**
+- `TieredPGO` выключен. Он инструментировал код при запуске и перекомпилировал его в фоновых потоках, что
+  проявлялось как 40-70 % ядра в течение нескольких секунд после каждого запуска, хотя ничего не двигалось.
+- Пакеты Release собираются как ReadyToRun (с предварительной компиляцией) и больше не сжимают единый файл:
+  сжатый бандл распаковывается в память при каждом запуске.
 
-| Packaged Explo, window minimized | Compressed bundle | Not compressed (now) |
+| Упакованный Explo, окно свёрнуто | Сжатый бандл | Без сжатия (сейчас) |
 |---|---|---|
-| Private memory at idle | 213 MB | 142 MB |
-| Working set at idle | 196 MB | 137 MB |
-| CPU at idle | 0.0-0.16 % of a core | 0.0-0.5 % of a core |
+| Частная память в простое | 213 MB | 142 MB |
+| Рабочий набор в простое | 196 MB | 137 MB |
+| CPU в простое | 0.0-0.16 % ядра | 0.0-0.5 % ядра |
 
-The USN watcher (polling the volume's journal every 250 ms) was measured on its own: about 0.6 % of a
-core or less, the same at a 1 s poll, so it was left as it is.
+Наблюдатель USN (опрашивает журнал тома каждые 250 ms) измерялся отдельно: около 0.6 % ядра или меньше, столько
+же при опросе раз в 1 s, поэтому его оставили как есть.
 
-Not measured: GPU time (only CPU time is visible from inside the process), and other machines.
+Не измерялось: время GPU (изнутри процесса видно только процессорное время) и другие машины.
 
-## Not done
+## Не сделано
 
-- City still tests every box against the view each frame (19.6 ms on this tree when the whole city is
-  in view); a spatial grid would cut that when zoomed in.
-- Tree lays out the visible plant every frame (8.9 ms here).
-- No GPU-side measurements: the bench cannot open the window's swap chain headless.
+- City по-прежнему проверяет каждый блок на попадание в вид в каждом кадре (19.6 ms на этом дереве, когда весь
+  город в кадре); пространственная сетка сократила бы это при приближении.
+- Tree раскладывает видимое растение в каждом кадре (здесь 8.9 ms).
+- Нет измерений на стороне GPU: бенчмарк не может открыть swap chain окна без окна.

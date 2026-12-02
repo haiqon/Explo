@@ -1,63 +1,63 @@
-# Shred effect: architecture
+# Эффект шредера: архитектура
 
-Three pieces, one per layer of Explo, and no second render loop: the effect is a phase of `Stage.Frame`.
+Три части, по одной на каждый слой Explo, и никакого второго цикла отрисовки: эффект — это одна из фаз `Stage.Frame`.
 
-| Piece | Project | What it does |
+| Часть | Проект | Что делает |
 |---|---|---|
-| `ShredOptions`, `ShredPlan`, `CubicBezier` (src/Explo.Animation/Shred.cs) | Explo.Animation (no Skia) | Profiles, every random number of one shred, its keyframes, the geometry of each strip's mesh, the particle curves. Pure maths, unit tested. |
-| `ShredRenderer` (src/Explo.Rendering/ShredRenderer.cs) | Explo.Rendering (Skia) | Draws a plan from one texture: the unfed part, 16 textured meshes, scraps, shadow, blade, sparks. Owns and frees its Skia objects. |
-| `StageShred.cs`, `StageAnimationLab.cs` (src/Explo.UI) | Explo.UI | Starts it on delete, takes the picture, hides the item, plays it over the map, moves the rest of the layout, cleans up; the developer card. |
+| `ShredOptions`, `ShredPlan`, `CubicBezier` (src/Explo.Animation/Shred.cs) | Explo.Animation (без Skia) | Профили, все случайные числа одного шредера, его ключевые кадры, геометрия сетки каждой полосы, кривые частиц. Чистая математика, покрыта модульными тестами. |
+| `ShredRenderer` (src/Explo.Rendering/ShredRenderer.cs) | Explo.Rendering (Skia) | Рисует план по одной текстуре: неподанную часть, 16 текстурированных сеток, обрывки, тень, нож, искры. Владеет своими объектами Skia и освобождает их. |
+| `StageShred.cs`, `StageAnimationLab.cs` (src/Explo.UI) | Explo.UI | Запускает эффект при удалении, снимает картинку, скрывает элемент, проигрывает эффект поверх карты, сдвигает остальную раскладку, убирает за собой; карточка для разработчика. |
 
-Explo already had what the proposed `Animations/Core` classes would hold (a frame clock, `Anim.Busy`, timed wakes,
-springs), so none of that was duplicated. No new dependency.
+В Explo уже было то, что должны были содержать предложенные классы `Animations/Core` (часы кадров, `Anim.Busy`, пробуждения по таймеру,
+пружины), поэтому ничего из этого не дублировалось. Новых зависимостей нет.
 
-## Frame order
+## Порядок кадра
 
 ```
 Stage.Frame
-  RunLater, input                    a Delete key or the dialog's button → DeleteWithEffect: jobs wait for the frame
-  ShredTick                          item gone from the index → stop hiding it, start the FLIP move of the rest
-  DrawPane (each visible pane)       DrawNode skips hidden items; Flip() moves the others
-  DrawShreds                         pictures for waiting jobs → the delete is queued → effects drawn
-  panels, notices, cards, menus, dialogs   (above the effect)
+  RunLater, input                    клавиша Delete или кнопка диалога → DeleteWithEffect: задания ждут кадра
+  ShredTick                          элемент пропал из индекса → перестать его скрывать, запустить FLIP-сдвиг остальных
+  DrawPane (each visible pane)       DrawNode пропускает скрытые элементы; Flip() сдвигает остальные
+  DrawShreds                         картинки для ждущих заданий → удаление ставится в очередь → эффекты рисуются
+  panels, notices, cards, menus, dialogs   (поверх эффекта)
 ```
 
-The effect draws in window coordinates (logical pixels), unclipped, so pieces fall past the item's card and the
-pane; panels and cards stay on top. It takes no input.
+Эффект рисуется в координатах окна (логические пиксели) без обрезки, так что куски падают за пределы карточки элемента и
+панели; панели и карточки остаются сверху. Ввод он не принимает.
 
-## Lifetime of one delete
+## Жизненный цикл одного удаления
 
-1. `TrashSelection` / `AskDeletePermanently` (after its confirmation) call `DeleteWithEffect(paths, run)`.
-   The setting (Settings → General → Delete animation) and the system's reduced-motion choose shredder, fade or
-   none. Only items drawn in the map or the classic list get an effect (other views: see INTEGRATION).
-2. On the same frame, after the map is drawn: the picture of each item (`Capture`), then `run(paths)` queues
-   the existing delete operation (`FileOperationQueue`). The effect never deletes anything itself and adds at
-   most that one frame to the delete.
-3. While the item is still in the index it is not drawn (`Pane.shredHide`), and it is no longer part of the
-   selection, so a second Delete can't queue it twice.
-4. The delete finishes, the folder is re-read, the item leaves the index: hiding stops and the rest of the
-   layout moves into the gap (`Pane.flipFrom`, 0.32 s).
-5. The delete fails or is cancelled: hiding stops and the item is drawn again; the operation's notice says why.
-   (15 s at most either way.)
-6. At 1350 ms the renderer is disposed (texture, shaders, colour filters, paints, path).
+1. `TrashSelection` / `AskDeletePermanently` (после подтверждения) вызывают `DeleteWithEffect(paths, run)`.
+   Настройка (Settings → General → Delete animation) и системный режим уменьшения движения выбирают шредер, затухание или
+   ничего. Эффект получают только элементы, нарисованные на карте или в классическом списке (другие представления: см. INTEGRATION).
+2. В том же кадре, после отрисовки карты: картинка каждого элемента (`Capture`), затем `run(paths)` ставит
+   в очередь существующую операцию удаления (`FileOperationQueue`). Сам эффект ничего не удаляет и задерживает удаление
+   не больше чем на этот один кадр.
+3. Пока элемент ещё в индексе, он не рисуется (`Pane.shredHide`) и уже не входит в выделение, поэтому повторное
+   нажатие Delete не поставит его в очередь дважды.
+4. Удаление завершается, папка перечитывается, элемент уходит из индекса: скрытие прекращается, и остальная
+   раскладка сдвигается в образовавшийся промежуток (`Pane.flipFrom`, 0.32 s).
+5. Удаление не удалось или отменено: скрытие прекращается, и элемент снова рисуется; уведомление операции объясняет причину.
+   (В любом случае не дольше 15 s.)
+6. На 1350 ms рендерер освобождается (текстура, шейдеры, цветовые фильтры, кисти, контур).
 
-`Stage.Dispose` (window closing) frees every effect and drops deletes still waiting for their picture (nothing
-was deleted yet); deletes already queued are handled by the operation queue as before.
+`Stage.Dispose` (закрытие окна) освобождает все эффекты и отбрасывает удаления, которые ещё ждут своей картинки (ничего
+ещё не удалено); удаления, уже стоящие в очереди, операционная очередь обрабатывает как прежде.
 
-## Taking the picture
+## Как снимается картинка
 
-- Map: `RenderNode` draws the item again (`DrawNode` with its children) into its own raster surface at
-  `min(screen scale, 2)` (the original's pixel ratio cap), translated to the item's rect, with `snapshotting` set:
-  hover, selection, search-hit and drop highlights are left out (the original's `data-shred-ignore`).
-- Classic list: the row's pixels as drawn this frame, copied from the window surface at screen resolution and
-  made a raster image (a GPU snapshot would follow the surface).
-- At most 8 million texture pixels (a folder card filling a 4K screen is scaled down); only the part of the item
-  inside the pane is taken.
-- No picture (no surface to copy from, allocation failed): the item is deleted without an effect.
+- Карта: `RenderNode` заново рисует элемент (`DrawNode` вместе с его дочерними элементами) на собственную растровую поверхность в масштабе
+  `min(screen scale, 2)` (ограничение pixel ratio, как в оригинале), со сдвигом к прямоугольнику элемента и с установленным `snapshotting`:
+  подсветки наведения, выделения, совпадений поиска и перетаскивания не рисуются (аналог `data-shred-ignore` в оригинале).
+- Классический список: пиксели строки в том виде, как они нарисованы в этом кадре, копируются с поверхности окна в экранном разрешении и
+  превращаются в растровое изображение (снимок GPU следовал бы за поверхностью).
+- Не больше 8 миллионов пикселей текстуры (карточка папки на весь 4K-экран уменьшается); берётся только та часть элемента,
+  которая видна внутри панели.
+- Нет картинки (не с чего копировать, не удалось выделить память): элемент удаляется без эффекта.
 
-## Extending it
+## Как расширять
 
-- Another rectangular item: put its picture and rect into a `ShredJob` (or call `new ShredRenderer(new
-  ShredPlan(w, h, options), image, scale)` and `Draw(canvas, origin, ms)` each frame while it returns true).
-- Another profile: `ShredOptions.For(ShredQuality)` or `ShredOptions.Original with { … }`.
-- See SHRED_EFFECT_INTEGRATION.md for the views and commands it is attached to and why.
+- Другой прямоугольный элемент: положить его картинку и прямоугольник в `ShredJob` (или вызвать `new ShredRenderer(new
+  ShredPlan(w, h, options), image, scale)` и в каждом кадре вызывать `Draw(canvas, origin, ms)`, пока он возвращает true).
+- Другой профиль: `ShredOptions.For(ShredQuality)` или `ShredOptions.Original with { … }`.
+- К каким представлениям и командам он подключён и почему — см. SHRED_EFFECT_INTEGRATION.md.

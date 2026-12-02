@@ -1,53 +1,53 @@
-# Shred effect: mathematics
+# Эффект шредера: математика
 
-All lengths are logical pixels (Avalonia DIPs, the original's CSS pixels). The texture is `scale` texture pixels
-per logical pixel; only texture coordinates are multiplied by it, so DPI is applied once.
+Все длины — в логических пикселях (DIP в Avalonia, CSS-пиксели в оригинале). В текстуре `scale` пикселей текстуры
+на один логический пиксель; на него умножаются только текстурные координаты, так что DPI учитывается один раз.
 
-## Time
+## Время
 
-`t = ms / DurationMs` (0..1). Everything is a function of `t` (no state carried from frame to frame), so the
-same moment looks the same at 30, 60 or 144 frames a second (`Same_progress_draws_the_same_at_any_frame_rate`).
-Keyframe tracks are sampled linearly between their 27 points (`ShredPlan.Sample`), as Web Animations do with
+`t = ms / DurationMs` (0..1). Всё является функцией от `t` (никакое состояние не переносится из кадра в кадр), поэтому
+один и тот же момент выглядит одинаково при 30, 60 или 144 кадрах в секунду (`Same_progress_draws_the_same_at_any_frame_rate`).
+Дорожки ключевых кадров интерполируются линейно между их 27 точками (`ShredPlan.Sample`), как это делают Web Animations с
 `easing: linear`.
 
-## Feed
+## Подача
 
-`kt(x) = clamp(x, 0, 1)^1.12`; blade `s = round(H × 0.5)`; feed time `FeedMs = 0.52 × duration`;
-feed speed `l = s / FeedMs`. The unfed part is drawn at `y = kt(t / 0.52) × s`, clipped to `y < s`.
-A strip during the feed is at the same `y` with `clip = s - y` in its own coordinates, so what shows starts
-exactly at the slot (`A_strip_is_fed_through_the_slot_then_falls_away_and_fades`).
+`kt(x) = clamp(x, 0, 1)^1.12`; нож `s = round(H × 0.5)`; время подачи `FeedMs = 0.52 × duration`;
+скорость подачи `l = s / FeedMs`. Неподанная часть рисуется в `y = kt(t / 0.52) × s` с обрезкой по `y < s`.
+Полоса во время подачи находится на том же `y` с `clip = s - y` в собственных координатах, поэтому видимая часть начинается
+ровно у щели (`A_strip_is_fed_through_the_slot_then_falls_away_and_fades`).
 
-## Fall
+## Падение
 
-From its own start `w ∈ [0.52, 0.57]` a strip falls with constant acceleration
+Начиная со своего момента `w ∈ [0.52, 0.57]`, полоса падает с постоянным ускорением
 `D = max(0, 2 (C - E - l T) / T²)`, `T = (1 - w) × duration`, `E = s + l (w - 0.52) × duration`,
-landing on `C = H + 200..320` at `t = 1`.
+и приходит в `C = H + 200..320` при `t = 1`.
 
-## Transforms (CSS semantics, per point)
+## Трансформации (семантика CSS, для каждой точки)
 
-Rotation about Z by θ: `x' = x cos θ - y sin θ`, `y' = x sin θ + y cos θ`. About X by φ: `y' = y cos φ`,
-`z' = y sin φ`. Perspective d: `w = 1 - z / d`, point `= (x, y) / w`.
+Поворот вокруг Z на θ: `x' = x cos θ - y sin θ`, `y' = x sin θ + y cos θ`. Вокруг X на φ: `y' = y cos φ`,
+`z' = y sin φ`. Перспектива d: `w = 1 - z / d`, точка `= (x, y) / w`.
 
-- Segment (origin top centre): rotate Z, rotate X, perspective 600, then flattened (z dropped), as CSS does
-  for a child without `transform-style: preserve-3d` (`ShredPlan.Segment`).
-- Strip (origin its centre): rotate Z, translate (x, y, z), perspective 750, flattened (`ShredPlan.Outer`).
-- A corner of segment k: through segment k, + (0, H/K) into segment k-1, … through segment 0, then the strip,
-  then + the strip's left edge. Each segment is split into `RowsPerSegment` rows of two triangles, so the
-  projective bend is followed instead of interpolated affinely across one quad.
-- Texture coordinates are the point's place in the item before any transform, so each segment shows its own
-  part of the picture from the one shared texture.
-- The strip's `inset(clip 0 0 0)` box goes through the strip transform only (it clips what the segments drew,
-  in the strip's plane): four points, a convex quad, used as the canvas clip for that strip.
+- Сегмент (начало координат — в центре верхнего края): поворот по Z, поворот по X, перспектива 600, затем сплющивание (z отбрасывается), как CSS делает
+  для дочернего элемента без `transform-style: preserve-3d` (`ShredPlan.Segment`).
+- Полоса (начало координат — в её центре): поворот по Z, сдвиг (x, y, z), перспектива 750, сплющивание (`ShredPlan.Outer`).
+- Угол сегмента k: через сегмент k, + (0, H/K) в сегмент k-1, … через сегмент 0, затем через полосу,
+  затем + левый край полосы. Каждый сегмент разбит на `RowsPerSegment` рядов по два треугольника, так что
+  проективный изгиб повторяется, а не интерполируется аффинно по одному четырёхугольнику.
+- Текстурные координаты — это положение точки в элементе до всех трансформаций, поэтому каждый сегмент показывает свою
+  часть картинки из одной общей текстуры.
+- Прямоугольник `inset(clip 0 0 0)` полосы проходит только через трансформацию полосы (он обрезает то, что нарисовали сегменты,
+  в плоскости полосы): четыре точки, выпуклый четырёхугольник, который служит обрезкой canvas для этой полосы.
 
-## Particles
+## Частицы
 
-Scrap at `u = (ms - delay) / dur`: `e = cubic-bezier(.4, .1, .7, .8)(u)`; first half to (0.6 dx, 0.45 dy, 0.5 rot),
-opacity .9 → .8; second half to (dx, dy, rot), opacity → 0. Spark: `e = ease-out(u)`; to 35 %: scale .15 → 1,
-opacity 0 → 1, (0.4 dx, 0.4 dy); then to (dx, dy), scale → .2, opacity → 0. The cubic Bézier is solved for x by
-Newton's method with a bisection fallback (`CubicBezier.Eval`; CSS `ease` at 0.5 = 0.8024).
+Обрывок при `u = (ms - delay) / dur`: `e = cubic-bezier(.4, .1, .7, .8)(u)`; первая половина — к (0.6 dx, 0.45 dy, 0.5 rot),
+непрозрачность .9 → .8; вторая половина — к (dx, dy, rot), непрозрачность → 0. Искра: `e = ease-out(u)`; до 35 %: масштаб .15 → 1,
+непрозрачность 0 → 1, (0.4 dx, 0.4 dy); затем к (dx, dy), масштаб → .2, непрозрачность → 0. Кубическая кривая Безье решается относительно x
+методом Ньютона с запасным делением пополам (`CubicBezier.Eval`; CSS `ease` при 0.5 = 0.8024).
 
-## Layout move (FLIP)
+## Сдвиг раскладки (FLIP)
 
-When the deleted item leaves the index, the rects drawn the frame before are kept (First); this frame lays out
-again (Last); each item is drawn at `lerp(first, last, cubic-bezier(.22, 1, .36, 1)(age / 0.32 s))` (Invert and
-Play in one step). Not with reduced motion (the original then animates opacity only).
+Когда удалённый элемент уходит из индекса, прямоугольники, нарисованные в предыдущем кадре, сохраняются (First); в этом кадре раскладка
+строится заново (Last); каждый элемент рисуется в `lerp(first, last, cubic-bezier(.22, 1, .36, 1)(age / 0.32 s))` (Invert и
+Play за один шаг). При уменьшении движения не выполняется (оригинал тогда анимирует только непрозрачность).

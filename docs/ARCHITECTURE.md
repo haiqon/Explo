@@ -1,136 +1,138 @@
-# Architecture
+# Архитектура
 
-Decided 2026-12-01: **Avalonia 11 + SkiaSharp + .NET 10**, following Chop's custom rendering
-architecture. Windows 11 is the first target; Linux builds (see LINUX.md) but is not yet tested on Linux. WPF is not used anywhere.
+Решено 2026-12-01: **Avalonia 11 + SkiaSharp + .NET 10** по образцу архитектуры собственной отрисовки
+Chop. Первая целевая платформа — Windows 11; сборка под Linux работает (см. LINUX.md), но на Linux пока не проверялась. WPF не используется нигде.
 
-## Principles
+## Принципы
 
-1. **One custom-drawn surface.** As in Chop, the window holds a single Avalonia control whose
-   composition visual hands a Skia canvas to `Explo.UI.Stage` on the render thread. Everything
-   (map, panels, widgets, settings) is drawn with Skia. Input is queued and consumed once per frame.
-2. **Shared code is cross-platform.** UI, animation, rendering, search, analytics, visualization,
-   preview contracts and core logic target plain `net10.0` and reference neither Avalonia nor
-   Windows APIs. `Explo.UI` does not reference Avalonia either: the window maps its keys onto
-   `Explo.UI.Keys`, so the whole UI can be rendered headless (`Explo --shot`) and tested.
-3. **Platform code lives in backends.** Shared code depends on interfaces (`IShellService`,
-   `IScanBackend`, `IPreviewProvider`, `IFileClipboard`, `ITrash`, `IChangeWatcherFactory`). `Explo.Platform.Windows` implements them with plain Win32
-   and P/Invoke, marked `[SupportedOSPlatform("windows")]`, and is touched only behind
-   `OperatingSystem.IsWindows()`. `Explo.Platform.Linux` registers the same way behind `OperatingSystem.IsLinux()`.
-4. **WarpTree's engine stays native.** `native/Explo.Native` is the C++20 MFT scanner, flat index and
-   search, behind a flat C ABI. On other platforms, or without the DLL, the managed walk is used.
+1. **Одна поверхность с собственной отрисовкой.** Как в Chop, окно содержит один элемент управления Avalonia,
+   чей composition visual передаёт холст Skia в `Explo.UI.Stage` на потоке отрисовки. Всё
+   (карта, панели, виджеты, настройки) рисуется через Skia. Ввод ставится в очередь и обрабатывается раз за кадр.
+2. **Общий код кроссплатформенный.** Интерфейс, анимация, отрисовка, поиск, аналитика, визуализация,
+   контракты предпросмотра и основная логика нацелены на чистый `net10.0` и не ссылаются ни на Avalonia, ни на
+   API Windows. `Explo.UI` тоже не ссылается на Avalonia: окно отображает свои клавиши на
+   `Explo.UI.Keys`, поэтому весь интерфейс можно отрисовать без окна (`Explo --shot`) и протестировать.
+3. **Платформенный код живёт в бэкендах.** Общий код зависит от интерфейсов (`IShellService`,
+   `IScanBackend`, `IPreviewProvider`, `IFileClipboard`, `ITrash`, `IChangeWatcherFactory`). `Explo.Platform.Windows` реализует их на чистом Win32
+   и P/Invoke, помечен `[SupportedOSPlatform("windows")]` и используется только за проверкой
+   `OperatingSystem.IsWindows()`. `Explo.Platform.Linux` регистрируется так же, за `OperatingSystem.IsLinux()`.
+4. **Движок WarpTree остаётся нативным.** `native/Explo.Native` — это сканер MFT, плоский индекс и
+   поиск на C++20 за плоским C ABI. На других платформах или без DLL используется управляемый обход.
 
-## Projects
+## Проекты
 
 ```
 Explo.sln
 src/
-  Explo.App              Avalonia host (Explo.exe): window, composition surface, input, --shot
-  Explo.Core             AppInfo, paths, PlatformServices registry, credits data
-  Explo.Animation        Anim, Spring (from Chop); ShredPlan, ShredOptions, CubicBezier (delete animation maths)
-  Explo.Rendering        Theme, Painter: fills, nine-patch glows, text fitting, glass (from Chop);
+  Explo.App              хост Avalonia (Explo.exe): окно, composition-поверхность, ввод, --shot
+  Explo.Core             AppInfo, пути, реестр PlatformServices, данные для благодарностей
+  Explo.Animation        Anim, Spring (из Chop); ShredPlan, ShredOptions, CubicBezier (математика анимации удаления)
+  Explo.Rendering        Theme, Painter: заливки, свечения nine-patch, подгонка текста, стекло (из Chop);
                          ShredRenderer (docs/SHRED_EFFECT_ARCHITECTURE.md)
-  Explo.UI               Stage: map, panels, search, info, selection, menu, dialogs, operations panel,
-                         drag and drop, live updates, Settings; immediate-mode widgets
-  Explo.FileSystem       Directory listing; FileOperationQueue (copy/move/rename/trash/delete, undo);
-                         NameRules; ITrash + freedesktop trash; IChangeWatcher, ChangeBatcher,
+  Explo.UI               Stage: карта, панели, поиск, сведения, выделение, меню, диалоги, панель операций,
+                         перетаскивание, живые обновления, Settings; виджеты immediate-mode
+  Explo.FileSystem       Список содержимого папок; FileOperationQueue (copy/move/rename/trash/delete, отмена);
+                         NameRules; ITrash + корзина freedesktop; IChangeWatcher, ChangeBatcher,
                          FileSystemChangeWatcher
-  Explo.StorageEngine    StorageIndex (mutable, stable ids, RW lock), IScanBackend, managed parallel walk
-  Explo.Indexer          IndexService: platform backends first, managed walk last; IndexSync
-                         (apply a move, reconcile a folder, find a vanished item)
-  Explo.Search           NameSearch with WarpTree's 64-bit signature prefilter
-  Explo.Analytics        Size by extension and category
-  Explo.Visualization    Squarified treemap layout
-  Explo.Preview          IPreviewProvider; images (Skia) and text
-  Explo.Shell            IShellService (open, reveal, Open With, Properties, context menu), IFileClipboard,
-                         cross-platform defaults
-  Explo.Workspaces       Persisted workspace state and preferences
-  Explo.Plugins          Plugin contract (draft, nothing loads plugins yet)
-  Explo.Platform.Windows WindowsShellService, ShellContextMenu, WindowsTrash (Recycle Bin with restore),
+  Explo.StorageEngine    StorageIndex (изменяемый, стабильные id, RW-блокировка), IScanBackend, управляемый параллельный обход
+  Explo.Indexer          IndexService: сначала платформенные бэкенды, управляемый обход последним; IndexSync
+                         (применить перемещение, сверить папку, найти исчезнувший элемент)
+  Explo.Search           NameSearch с 64-битным предфильтром сигнатур из WarpTree
+  Explo.Analytics        Размер по расширениям и категориям
+  Explo.Visualization    Раскладка squarified treemap
+  Explo.Preview          IPreviewProvider; изображения (Skia) и текст
+  Explo.Shell            IShellService (открыть, показать в папке, Open With, Properties, контекстное меню), IFileClipboard,
+                         кроссплатформенные реализации по умолчанию
+  Explo.Workspaces       Сохраняемое состояние рабочих пространств и настройки
+  Explo.Plugins          Контракт плагинов (черновик, плагины пока ничто не загружает)
+  Explo.Platform.Windows WindowsShellService, ShellContextMenu, WindowsTrash (Корзина с восстановлением),
                          WindowsClipboard (CF_HDROP), UsnChangeWatcher + WindowsChangeWatcherFactory,
-                         NativeScanBackend (P/Invoke), Installation (per-user install and uninstall)
-  Explo.Platform.Linux   LinuxShellService (xdg-open, FileManager1 over D-Bus), LinuxClipboard (wl-clipboard
-                         or xclip processes), file URI and clipboard format helpers
+                         NativeScanBackend (P/Invoke), Installation (установка и удаление для пользователя)
+  Explo.Platform.Linux   LinuxShellService (xdg-open, FileManager1 через D-Bus), LinuxClipboard (процессы wl-clipboard
+                         или xclip), вспомогательные функции для file URI и форматов буфера обмена
 installer/
-  Explo.Setup            Windows setup (WinForms, not in Explo.sln): embeds the published folder as a zip,
-                         built by scripts/package.ps1; links Installation.cs, references only Explo.Core
+  Explo.Setup            установщик Windows (WinForms, не входит в Explo.sln): встраивает опубликованную папку как zip,
+                         собирается scripts/package.ps1; подключает Installation.cs, ссылается только на Explo.Core
 native/
-  Explo.Native           C++20 DLL from WarpTree: MFT reader, walk, model, search (C ABI v1.1)
+  Explo.Native           DLL на C++20 из WarpTree: чтение MFT, обход, модель, поиск (C ABI v1.1)
 tests/
-  Explo.Tests            xUnit: scanners, parity, search, stats, treemap, springs, file operations,
-                         watchers, the stage following external changes
+  Explo.Tests            xUnit: сканеры, совпадение результатов, поиск, статистика, treemap, пружины, файловые операции,
+                         наблюдатели, Stage, следящий за внешними изменениями
 ```
 
-Dependency direction: App → UI → (Rendering, Animation, Visualization, Preview, Workspaces, Search,
-Analytics, Indexer, Shell, Plugins) → (StorageEngine, FileSystem) → Core. Only App references
-Platform.Windows and Platform.Linux.
+Направление зависимостей: App → UI → (Rendering, Animation, Visualization, Preview, Workspaces, Search,
+Analytics, Indexer, Shell, Plugins) → (StorageEngine, FileSystem) → Core. Только App ссылается на
+Platform.Windows и Platform.Linux.
 
-## Threading
+## Потоки
 
-- The Avalonia UI thread only queues input (`Stage.Push`) and asks for frames.
-- The render thread runs `Stage.Frame`: drains the `Later` queue, consumes input, animates, draws.
-- Scans, searches, type statistics and previews run on the thread pool and hand results back with
-  `Stage.Later`, so all stage state is touched from one thread.
+- UI-поток Avalonia только ставит ввод в очередь (`Stage.Push`) и запрашивает кадры.
+- Поток отрисовки выполняет `Stage.Frame`: разбирает очередь `Later`, обрабатывает ввод, анимирует, рисует.
+- Сканирование, поиск, статистика по типам и предпросмотр выполняются в пуле потоков и возвращают результаты
+  через `Stage.Later`, так что всё состояние Stage изменяется из одного потока.
 
-## Tabs, split view and view modes
+## Вкладки, разделённый вид и режимы просмотра
 
-- Each tab is a `Pane` (`src/Explo.UI/Pane.cs`): root, index, watcher, selection, search, camera, the
-  view mode and every view's layout state. The Stage's per-pane members forward to the current pane
-  (`cur`), so map and view code is written once and runs for whichever pane is current.
-- The Stage makes a pane current to draw it, to tick its watcher (every tab, shown or not) and to run a
-  background result for it: `Later(pane, …)` captures the pane that started the work, and drops the
-  result if that tab was closed. Plain `Later(…)` runs in the active pane.
-- Split view draws two panes, each clipped to its half; input goes to the active pane, which changes
-  on a press, wheel or drop on the other side.
-- View modes (`ViewMode`) share one focus folder per pane. Layout algorithms live in
-  `Explo.Visualization` (plain `net10.0`, no Skia); drawing is in `Explo.UI` (Skia, CPU).
+- Каждая вкладка — это `Pane` (`src/Explo.UI/Pane.cs`): корень, индекс, наблюдатель, выделение, поиск, камера,
+  режим просмотра и состояние раскладки каждого вида. Члены Stage, относящиеся к панели, перенаправляются на
+  текущую панель (`cur`), поэтому код карты и видов пишется один раз и работает для любой текущей панели.
+- Stage делает панель текущей, чтобы нарисовать её, обработать её наблюдатель (на каждой вкладке, видимой или нет)
+  и выполнить для неё фоновый результат: `Later(pane, …)` запоминает панель, которая начала работу, и отбрасывает
+  результат, если эта вкладка закрыта. Обычный `Later(…)` выполняется в активной панели.
+- Разделённый вид рисует две панели, каждая обрезана по своей половине; ввод идёт в активную панель, которая
+  меняется при нажатии, прокрутке колесом или перетаскивании на другую сторону.
+- Режимы просмотра (`ViewMode`) используют одну общую папку фокуса на панель. Алгоритмы раскладки находятся в
+  `Explo.Visualization` (чистый `net10.0`, без Skia); отрисовка — в `Explo.UI` (Skia, CPU).
 
-## File operations
+## Файловые операции
 
-`FileOperationQueue` runs one operation at a time on a worker. Each operation records `UndoStep`s
-(created → trash it, moved → move back, trashed → restore), so Undo never destroys data: what an
-undo removes goes to the trash. Questions (conflict, error) go through `IOperationPrompts`, which the
-Stage implements with its own dialogs: the worker awaits a `TaskCompletionSource` that the render
-thread completes, and cancelling the operation answers an open question with Cancel. After an
-operation, `IndexSync` updates the index in place: known moves relocate the node (same id), touched
-folders are reconciled, and new folders are scanned in the background and merged with `FillFolder`.
+`FileOperationQueue` выполняет по одной операции за раз в рабочем потоке. Каждая операция записывает `UndoStep`
+(создано → в корзину, перемещено → переместить обратно, в корзине → восстановить), поэтому Undo никогда не
+уничтожает данные: то, что удаляет отмена, попадает в корзину. Вопросы (конфликт, ошибка) идут через
+`IOperationPrompts`, который Stage реализует своими диалогами: рабочий поток ждёт `TaskCompletionSource`,
+который завершает поток отрисовки, а отмена операции отвечает на открытый вопрос вариантом Cancel. После
+операции `IndexSync` обновляет индекс на месте: известные перемещения переносят узел (с тем же id), затронутые
+папки сверяются, а новые папки сканируются в фоне и сливаются через `FillFolder`.
 
-## Live change watching
+## Отслеживание изменений в реальном времени
 
-`IChangeWatcherFactory` gives a watcher per shown root. On Windows it is `UsnChangeWatcher`: the
-NTFS change journal, opened through a handle to the volume's root folder and read with
-`FSCTL_READ_UNPRIVILEGED_USN_JOURNAL`, so no elevation is needed (a volume handle is refused without
-it; measured). That read leaves out names, so paths come from the file id (`OpenFileById` +
-`GetFinalPathNameByHandle`), from paths seen before, or, for a rename of an item never seen, from the
-one item of the old folder that vanished and matches (otherwise both folders are re-read). Records
-outside the root are dropped before any lookup. Without a journal (FAT, network, other OS) it is
-`FileSystemChangeWatcher`. Both feed a `ChangeBatcher` (UltraExplorer's timing: 150 ms quiet,
-500 ms longest wait; too many changes become one rescan). The Stage starts watching when a scan
-starts and keeps changes that arrive mid-scan for when the index lands. Renames apply at once; other
-changes mark folders dirty, re-read a few per frame (4 ms budget) inside `PreserveView`, so the camera
-and selection stay where they were.
+`IChangeWatcherFactory` выдаёт наблюдатель для каждого показанного корня. В Windows это `UsnChangeWatcher`:
+журнал изменений NTFS, открытый через дескриптор корневой папки тома и читаемый через
+`FSCTL_READ_UNPRIVILEGED_USN_JOURNAL`, поэтому права администратора не нужны (без них дескриптор тома не
+выдаётся; проверено измерением). Такое чтение не возвращает имён, поэтому пути берутся из id файла
+(`OpenFileById` + `GetFinalPathNameByHandle`), из ранее виденных путей или, при переименовании ни разу не
+виденного элемента, из единственного исчезнувшего и подходящего элемента старой папки (иначе перечитываются обе
+папки). Записи за пределами корня отбрасываются до любого поиска. Без журнала (FAT, сеть, другая ОС)
+используется `FileSystemChangeWatcher`. Оба передают данные в `ChangeBatcher` (тайминги UltraExplorer: 150 ms
+тишины, не более 500 ms ожидания; слишком много изменений превращается в одно повторное сканирование). Stage
+начинает наблюдение, когда стартует сканирование, и придерживает изменения, пришедшие во время сканирования,
+до появления индекса. Переименования применяются сразу; остальные изменения помечают папки как устаревшие, и
+несколько из них перечитывается за кадр (бюджет 4 ms) внутри `PreserveView`, так что камера и выделение
+остаются на месте.
 
-## Archives
+## Архивы
 
-`Explo.FileSystem/Archives.cs` holds the format rules and the readers: `ManagedArchiveReader` (zip, tar,
-gzip through .NET) and `SevenZipTool` (an installed 7-Zip run as a process, `7z l -slt` / `x` / `t`).
-An archive tab is a pane whose root is an archive file: `Explo.Indexer/ArchiveIndex` turns the listing into
-a `StorageIndex` (`ScanMethod.Archive`), so every view works unchanged; the pane is read-only and has no
-watcher. Virtual paths (`a.zip\docs\b.md`) become real files through `ArchiveCache.Local`, which extracts
-an entry once into `%TEMP%\Explo\Archives\<archive version>`. Extract, Compress and TestArchive are
-`FileOperationQueue` kinds: extraction stages into a hidden folder on the destination volume and then
-moves items into place with the usual conflict questions and Undo. `IOriginMark` (Windows:
-`ZoneOriginMark`) carries a download's Zone.Identifier onto extracted files.
+`Explo.FileSystem/Archives.cs` содержит правила форматов и средства чтения: `ManagedArchiveReader` (zip, tar,
+gzip средствами .NET) и `SevenZipTool` (установленный 7-Zip, запускаемый как процесс, `7z l -slt` / `x` / `t`).
+Вкладка архива — это панель, корнем которой является файл архива: `Explo.Indexer/ArchiveIndex` превращает
+список содержимого в `StorageIndex` (`ScanMethod.Archive`), поэтому все виды работают без изменений; панель
+доступна только для чтения и не имеет наблюдателя. Виртуальные пути (`a.zip\docs\b.md`) становятся реальными
+файлами через `ArchiveCache.Local`, который извлекает элемент один раз в `%TEMP%\Explo\Archives\<archive version>`.
+Extract, Compress и TestArchive — виды операций `FileOperationQueue`: извлечение идёт сначала в скрытую папку на
+томе назначения, а затем элементы перемещаются на место с обычными вопросами о конфликтах и Undo. `IOriginMark`
+(в Windows: `ZoneOriginMark`) переносит Zone.Identifier загруженного файла на извлечённые файлы.
 
-## Still to come from UltraExplorer
+## Что ещё предстоит взять из UltraExplorer
 
-Reused as **behaviour and algorithms**, re-implemented on the Skia surface (its WPF/XAML code is not
-carried over): Quick Look for PDF,
-media and 3D, tags, favorites, split view, the shelf. The Windows-only parts (Shell menus,
-dialog integration, PDFium, mpv, 7-Zip) go into `Explo.Platform.Windows` as backends.
+Повторно используется как **поведение и алгоритмы**, реализуемые заново на поверхности Skia (код WPF/XAML
+не переносится): Quick Look для PDF,
+медиа и 3D, теги, избранное, разделённый вид, полка. Части только для Windows (меню Shell,
+интеграция с диалогами, PDFium, mpv, 7-Zip) попадают в `Explo.Platform.Windows` как бэкенды.
 
-## Licensing consequences
+## Последствия для лицензирования
 
-- All reused upstream code is MIT, so Explo is MIT.
-- Chop's audio stack is not carried over (no NAudio, SoundTouch.Net, OpenAL Soft).
-- mpv (GPL-2.0+), when added, stays a separate optional executable. 7-Zip (LGPL-2.1+) is used only as an
-  installed, separate executable that Explo runs; nothing of it is shipped or loaded in process.
+- Весь повторно используемый код исходных проектов распространяется под MIT, поэтому Explo тоже под MIT.
+- Аудиостек Chop не переносится (без NAudio, SoundTouch.Net, OpenAL Soft).
+- mpv (GPL-2.0+), когда будет добавлен, останется отдельным необязательным исполняемым файлом. 7-Zip (LGPL-2.1+)
+  используется только как установленный отдельный исполняемый файл, который запускает Explo; ничего из него не
+  поставляется и не загружается в процесс.

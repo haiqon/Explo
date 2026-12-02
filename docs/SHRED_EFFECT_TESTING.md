@@ -1,48 +1,48 @@
-# Shred effect: testing
+# Эффект шредера: тестирование
 
-`tests/Explo.Tests/ShredTests.cs`, 30 tests, all passing on 2026-12-02. Every file test works in its own
-temporary folder: it writes `note.txt` (a text file), `second.txt` and four other files, then deletes the text
-files through the real commands (Shift+Delete, Enter) on a headless Stage.
+`tests/Explo.Tests/ShredTests.cs`, 30 тестов, все проходят на 2026-12-02. Каждый файловый тест работает в собственной
+временной папке: записывает `note.txt` (текстовый файл), `second.txt` и ещё четыре файла, затем удаляет текстовые
+файлы через настоящие команды (Shift+Delete, Enter) на Stage без окна.
 
-## Maths (ShredMathTests)
+## Математика (ShredMathTests)
 
-Feed curve; the reference profile's numbers (16 strips, 4 segments, 27 keyframes, 14 scraps, 19 sparks, 598 ms
-feed, blade at half height, 1350 ms life); strips fed through the slot, falling below the item and fading;
-same seed → same shred; linear keyframes; CSS Bézier values and monotonic curves; flat transforms are identity,
-rotateX 90° collapses a segment, perspective scale at z = 75; the mesh at t = 0 covers the item without gaps and
-maps its texture 1:1; the quality profiles; the same moment drawn after 30 fps and 144 fps steps gives identical
-pixels; **values measured from the original in a browser at 0, 10, 25, 50, 75, 90, 100 %** (SHRED_EFFECT_ANALYSIS.md).
+Кривая подачи; числа эталонного профиля (16 полос, 4 сегмента, 27 ключевых кадров, 14 обрывков, 19 искр, подача 598 ms,
+нож на половине высоты, жизнь 1350 ms); полосы проходят через щель, падают ниже элемента и угасают;
+одинаковый seed → одинаковый шредер; линейные ключевые кадры; значения CSS-кривых Безье и монотонность кривых; плоские трансформации тождественны,
+rotateX 90° схлопывает сегмент, масштаб перспективы при z = 75; сетка при t = 0 покрывает элемент без зазоров и
+отображает текстуру 1:1; профили качества; один и тот же момент, нарисованный после шагов 30 fps и 144 fps, даёт одинаковые
+пиксели; **значения, замеренные у оригинала в браузере на 0, 10, 25, 50, 75, 90, 100 %** (SHRED_EFFECT_ANALYSIS.md).
 
-## Deleting files (ShredStageTests)
+## Удаление файлов (ShredStageTests)
 
-| Test | Checks |
+| Тест | Что проверяет |
 |---|---|
-| Deleting_a_text_file_shreds_it_and_the_file_is_gone | the shred starts; pixels below the item change at 0.66 s (strips falling: 31,055 px); the file is gone from disk and the map; the rest of the layout moved (FLIP); no frames after |
-| Pressing_delete_again_while_it_plays_does_not_delete_twice | no second operation, no second confirmation |
-| Two_items_shred_at_once | two effects, both files deleted |
-| A_delete_that_fails_brings_the_item_back | the file open with no sharing: the delete fails or is cancelled, the file stays, the item is drawn again, no effect left |
-| Fade_and_no_animation_still_delete | both settings delete; "None" starts no effect |
+| Deleting_a_text_file_shreds_it_and_the_file_is_gone | шредер запускается; пиксели под элементом меняются на 0.66 s (падающие полосы: 31,055 px); файла больше нет ни на диске, ни на карте; остальная раскладка сдвинулась (FLIP); после этого кадров нет |
+| Pressing_delete_again_while_it_plays_does_not_delete_twice | нет второй операции, нет второго подтверждения |
+| Two_items_shred_at_once | два эффекта, оба файла удалены |
+| A_delete_that_fails_brings_the_item_back | файл открыт без совместного доступа: удаление не удаётся или отменяется, файл остаётся, элемент снова рисуется, эффектов не остаётся |
+| Fade_and_no_animation_still_delete | обе настройки удаляют; "None" не запускает эффект |
 | Reduced_motion_turns_the_shredder_into_a_fade | |
-| Without_a_surface_to_copy_from_the_delete_still_happens | no picture → delete without effect |
+| Without_a_surface_to_copy_from_the_delete_still_happens | нет картинки → удаление без эффекта |
 | Classic_view_shreds_a_row | |
-| Views_with_round_or_3D_items_delete_without_the_animation | bubbles view |
+| Views_with_round_or_3D_items_delete_without_the_animation | представление bubbles |
 
-## Load (ShredLoadTests)
+## Нагрузка (ShredLoadTests)
 
-1,000 shreds in a row with stable managed memory and handles; ten at once under 16 ms a frame on the CPU
-(SHRED_EFFECT_PERFORMANCE.md). `IdleTests` checks the Animation Lab settles to no frames when paused.
+1,000 шредеров подряд при стабильной управляемой памяти и дескрипторах; десять одновременно — меньше 16 ms на кадр на CPU
+(SHRED_EFFECT_PERFORMANCE.md). `IdleTests` проверяет, что Animation Lab на паузе успокаивается и перестаёт запрашивать кадры.
 
-## Pictures
+## Изображения
 
 - screenshots/23-shred.png: 0, 10, 25, 50, 65, 80, 90 % (`--shot … --select report.txt --shred-at t`).
-- screenshots/24-animation-lab.png: the Lab at 700 ms.
-- Checked by eye: 100 %, 125 %, 150 % and 200 % scale (`--scale`): the effect sits on the item and the text in
-  the strips is sharp at 200 % (texture at 2×); the classic list; the fade; the mesh view.
+- screenshots/24-animation-lab.png: Lab на 700 ms.
+- Проверено на глаз: масштаб 100 %, 125 %, 150 % и 200 % (`--scale`): эффект стоит точно на элементе, а текст на
+  полосах чёткий при 200 % (текстура 2×); классический список; затухание; показ сетки.
 
-## Not tested
+## Не протестировано
 
-- By hand in the real window (mouse and keyboard on a running Explo): not done in this session; the tests drive
-  the same Stage code headless.
-- GPU drawing (the tests draw on CPU surfaces), the light theme (Explo has none), Linux and macOS, window resize
-  or scrolling during an effect (the effect stays where the item was, as the original's fixed overlay does).
-- Closing the window during an effect: covered by code (`Stage.Dispose` → `DisposeShreds`), not by a test.
+- Вручную в настоящем окне (мышью и клавиатурой в запущенном Explo): в этой сессии не делалось; тесты прогоняют
+  тот же код Stage без окна.
+- Отрисовка на GPU (тесты рисуют на поверхностях CPU), светлая тема (её у Explo нет), Linux и macOS, изменение размера окна
+  или прокрутка во время эффекта (эффект остаётся там, где был элемент, как и фиксированный оверлей оригинала).
+- Закрытие окна во время эффекта: обработано в коде (`Stage.Dispose` → `DisposeShreds`), но не тестом.

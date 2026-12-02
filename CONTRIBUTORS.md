@@ -1,53 +1,54 @@
-# Contributors
+# Участники
 
-Upstream data comes from the public GitHub contributors API (queried
-2026-12-01) and from each project's LICENSE. The local source trees are
-release archives without Git history, so per-file authorship could not be
-checked. Commit counts are as GitHub reported them on that date.
+Сведения об upstream-проектах взяты из публичного API участников GitHub (запрос
+от 2026-12-01) и из файла LICENSE каждого проекта. Локальные деревья исходников —
+это релизные архивы без истории Git, поэтому авторство отдельных файлов проверить
+не удалось. Число коммитов указано так, как его показывал GitHub на эту дату.
 
-## Explo contributors
+## Участники Explo
 
-| GitHub | Profile | Area |
+| GitHub | Профиль | Область |
 |---|---|---|
-| whostea | https://github.com/whostea | Author of Chop, whose UI architecture, rendering, springs, glass and setup code are ported into Explo |
-| So2K | https://github.com/So2K | Author of WarpTree and UltraExplorer, whose storage engine, scanners, nested canvas and file operations are ported into Explo |
+| whostea | https://github.com/whostea | Автор Chop, откуда в Explo перенесены архитектура интерфейса, отрисовка, пружины, стеклянные элементы и код установщика |
+| So2K | https://github.com/So2K | Автор WarpTree и UltraExplorer, откуда в Explo перенесены движок хранения, сканеры, вложенный холст и файловые операции |
 
-They are credited as co-authors of Explo's commits because their code is part of Explo. They did not write
-those commits, are not members of the Explo team, and have not endorsed Explo. File-by-file origins:
+Они указаны соавторами коммитов Explo, потому что их код входит в Explo. Сами эти коммиты они не писали,
+в команду Explo не входят и Explo не одобряли. Происхождение каждого файла:
 [CREDITS.md](CREDITS.md).
 
-Add yourself here with your first merged contribution: GitHub username, profile link and area of work.
+Добавьте себя сюда вместе с первым принятым вкладом: имя пользователя GitHub, ссылка на профиль и область работы.
 
-## Original Chop contributors
+## Исходные участники Chop
 
-Repository: https://github.com/whostea/chop
+Репозиторий: https://github.com/whostea/chop
 
-| GitHub | Profile | Commits | Area |
+| GitHub | Профиль | Коммиты | Область |
 |---|---|---|---|
-| whostea | https://github.com/whostea | 16 | Owner and author: whole project |
+| whostea | https://github.com/whostea | 16 | Владелец и автор: весь проект |
 
-## Original WarpTree contributors
+## Исходные участники WarpTree
 
-Repository: https://github.com/So2K/WarpTree
+Репозиторий: https://github.com/So2K/WarpTree
 
-| GitHub | Profile | Commits | Area |
+| GitHub | Профиль | Коммиты | Область |
 |---|---|---|---|
-| So2K | https://github.com/So2K | 10 | Owner and author: whole project |
+| So2K | https://github.com/So2K | 10 | Владелец и автор: весь проект |
 
-## Original UltraExplorer contributors
+## Исходные участники UltraExplorer
 
-Repository: https://github.com/So2K/UltraExplorer
+Репозиторий: https://github.com/So2K/UltraExplorer
 
-| GitHub | Profile | Commits | Area |
+| GitHub | Профиль | Коммиты | Область |
 |---|---|---|---|
-| So2K | https://github.com/So2K | 248 | Owner and main author |
-| whostea | https://github.com/whostea | 8 | Contributor; area not determined |
-| claude | https://github.com/claude | 15 | Account credited by GitHub; area not determined |
-| codex | https://github.com/codex | 6 | Account credited by GitHub; area not determined |
+| So2K | https://github.com/So2K | 248 | Владелец и основной автор |
+| whostea | https://github.com/whostea | 8 | Участник; область не определена |
+| claude | https://github.com/claude | 15 | Учётная запись, которую учитывает GitHub; область не определена |
+| codex | https://github.com/codex | 6 | Учётная запись, которую учитывает GitHub; область не определена |
 
-GitHub also counts 10 commits by authors with no linked GitHub account. They
-are not named here because no public profile identifies them.
+GitHub также учитывает 10 коммитов от авторов без привязанной учётной записи
+GitHub. Они здесь не названы, потому что их не идентифицирует ни один публичный
+профиль.
 
-The `claude` and `codex` entries are what GitHub's contributor statistics
-show. They most likely come from co-author lines that AI coding tools add to
-commits. This has not been confirmed.
+Записи `claude` и `codex` — это то, что показывает статистика участников GitHub.
+Скорее всего, они появились из строк о соавторстве, которые инструменты
+программирования с ИИ добавляют в коммиты. Это не подтверждено.

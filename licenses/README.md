@@ -1,14 +1,14 @@
 # licenses/
 
-- `upstream/`: license texts of the projects Explo's code is derived from
-  (Chop, WarpTree, UltraExplorer), copied unchanged, plus UltraExplorer's
-  original third-party notice.
-- `third-party/runtime/`: license texts and third-party notices of the libraries every Explo build
-  ships (Avalonia, ANGLE, SkiaSharp, HarfBuzzSharp, MicroCom, Tmds.DBus, and in self-contained
-  packages the .NET runtime and, in the setup, the Windows Desktop runtime); see THIRD-PARTY-NOTICES.md.
-- `third-party/preview/`: license texts of the preview components (AvalonEdit,
-  Magick.NET/ImageMagick, PDFium and its dependencies), copied unchanged from
-  UltraExplorer's `docs/preview-licenses/`.
+- `upstream/`: тексты лицензий проектов, на коде которых основан Explo
+  (Chop, WarpTree, UltraExplorer), скопированные без изменений, а также исходное
+  уведомление UltraExplorer о сторонних компонентах.
+- `third-party/runtime/`: тексты лицензий и уведомления о сторонних компонентах для библиотек, которые
+  поставляются с каждой сборкой Explo (Avalonia, ANGLE, SkiaSharp, HarfBuzzSharp, MicroCom, Tmds.DBus, а в
+  самодостаточных пакетах — среда выполнения .NET и, в установщике, Windows Desktop runtime); см. THIRD-PARTY-NOTICES.md.
+- `third-party/preview/`: тексты лицензий компонентов предпросмотра (AvalonEdit,
+  Magick.NET/ImageMagick, PDFium и его зависимости), скопированные без изменений из
+  `docs/preview-licenses/` UltraExplorer.
 
-Do not edit these files. Add new ones when a new dependency is introduced and
-list it in `../THIRD-PARTY-NOTICES.md`.
+Не редактируйте эти файлы. При добавлении новой зависимости добавьте сюда её
+лицензию и укажите её в `../THIRD-PARTY-NOTICES.md`.

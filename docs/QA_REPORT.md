@@ -1,134 +1,136 @@
-# QA report: file operations, Shell, live watching (2026-12-01)
+# Отчёт QA: файловые операции, Shell, отслеживание изменений (2026-12-01)
 
-Machine: Windows 11 Pro build 26300 (Insider), system drive C: NTFS with BitLocker, one volume.
-Explo ran **not elevated** for everything except the MFT check, which ran elevated in the native
-smoke test and in read-only probe scripts, never in the app. Every test that changes files works in
-its own folder under `%TEMP%`.
+Машина: Windows 11 Pro build 26300 (Insider), системный диск C: NTFS с BitLocker, один том.
+Explo работал **без прав администратора** во всём, кроме проверки MFT, которая выполнялась с правами
+администратора в нативном smoke-тесте и в скриптах-пробах только для чтения, но никогда в приложении. Каждый
+тест, изменяющий файлы, работает в собственной папке внутри `%TEMP%`.
 
-How things were checked:
+Как проводились проверки:
 
-- **Test:** an automated test in `tests/Explo.Tests`, which runs on every build.
-- **Shot:** the real UI rendered headless with `Explo --shot` and looked at.
-- **Live:** the real `Explo.exe` window, driven from outside (files changed by another process,
-  window closed through its system message).
-- **Not tested:** this environment has no way to move the real mouse or press keys in the window.
-  Those items are listed as such and are not claimed as passed.
+- **Тест:** автоматический тест в `tests/Explo.Tests`, запускается при каждой сборке.
+- **Снимок:** настоящий интерфейс, отрисованный без окна через `Explo --shot` и просмотренный глазами.
+- **Вживую:** настоящее окно `Explo.exe`, управляемое снаружи (файлы меняет другой процесс,
+  окно закрывается через системное сообщение).
+- **Не проверено:** в этой среде нет способа двигать настоящую мышь или нажимать клавиши в окне.
+  Такие пункты отмечены отдельно и не считаются пройденными.
 
-## Results
+## Результаты
 
-| Area | How | Result |
+| Область | Как | Результат |
 |---|---|---|
-| Drag and drop within Explo, below the OS drag loop | Test `Dropping_files_on_a_folder_card_moves_them_there` | Pass. The drag-over target, the effect rules (Shift moves, Ctrl copies, same volume moves, not into itself, not where it already is), the drop moving the file, and the dropped file being selected all work. |
-| Drag and drop, the OS drag loop (from or to Explorer, mouse drag inside Explo) | — | **Not tested.** It needs a real mouse drag. The code path is `Surface.StartDrag` (Avalonia `DoDragDrop`) and `OnDragOver` / `OnDrop`. |
-| Native context menu | Test `Explorer_menu_for_a_file_has_the_usual_verbs` | Pass. The Shell builds the menu for a file with open, cut, copy, delete, rename and properties. Showing the popup and clicking in it is **not tested**. |
-| Clipboard, Explorer → Explo | Test `Explorer_copy_and_cut_are_read_by_Explo` (Explorer's own handler, run by command id as a click does) | Pass, **after a fix** (see below). |
-| Clipboard, Explo → Explorer | Test `Explorer_pastes_what_Explo_copied_and_cut` (Explorer's own paste handler) | Pass. A copy leaves the source; a cut moves it. |
-| Copy, move, rename, duplicate, Recycle Bin, delete | 18 file operation tests, including a real Recycle Bin round trip | Pass |
-| Cancellation, conflicts, errors | Tests: cancel during a 400 MB copy, Replace / Skip / Keep both, "for all", locked file with Skip and Skip all | Pass |
-| External changes, live index | Tests on the USN journal and on file system events; a Stage following an external rename, move, folder rename, create and delete | Pass |
-| Selection preservation | Same Stage test | Pass. The selection keeps its id through rename, move and folder rename, and falls back to the folder on delete. |
-| Camera preservation | Test `Camera_stays_on_the_viewed_folder_when_another_folder_changes` | Pass. The viewed folder keeps its screen position and width. If the treemap re-lays out, its height follows its new shape. |
-| Responsiveness, 4,000 external creates | Test (headless frame times) | p50 19 ms, p95 29 ms, worst 45 ms |
-| Responsiveness, 300 MB copy | Test (headless frame times) | **Fixed:** worst frame was 506 ms; now 23 ms (p95 21 ms) |
-| Glass and springs | Shots at 100 %, 150 % and 200 %; spring unit test | Pass, **after two fixes** (see below). How the motion looks on a live display was not watched. |
-| High-DPI | Shots with `--scale 1.5` and `--scale 2` | Text, cards and glass are sharp, and the blur lines up with what is behind it |
-| Memory, large index | `--shot` on `C:\Program Files` (1,042,300 items) | Peak working set 440 MB; native memory is freed after conversion |
-| Memory and handles, live app | `Explo.exe` sampled while another process created and deleted 3 × 1,000 files | Working set 117 to 126 MB, no growth; handles 1,329 to 1,339; threads stable |
-| Resource cleanup | Test: 15 Stage create/scan/dispose cycles | Handles 1,059 → 1,057, threads 52 → 52 |
-| Clean exit | Live: the window was closed through its system message | Exit code 0 within 8 s |
-| NTFS MFT scan, elevated | Read-only probes, then `native_smoke C:\ mft` elevated | Fails on the current build of the app (it walks instead, 288 s). **Fixed** in the native engine: 25 s, 3,939,897 nodes, consistency check clean (see below). |
+| Перетаскивание внутри Explo, ниже цикла перетаскивания ОС | Тест `Dropping_files_on_a_folder_card_moves_them_there` | Пройден. Цель при наведении, правила эффекта (Shift перемещает, Ctrl копирует, на том же томе — перемещение, не в самого себя, не туда, где элемент уже лежит), перемещение файла при отпускании и выделение перенесённого файла работают. |
+| Перетаскивание, цикл перетаскивания ОС (из Проводника или в него, перетаскивание мышью внутри Explo) | — | **Не проверено.** Нужно настоящее перетаскивание мышью. Путь в коде — `Surface.StartDrag` (Avalonia `DoDragDrop`) и `OnDragOver` / `OnDrop`. |
+| Нативное контекстное меню | Тест `Explorer_menu_for_a_file_has_the_usual_verbs` | Пройден. Shell строит меню для файла с пунктами открыть, вырезать, копировать, удалить, переименовать и свойства. Показ всплывающего меню и щелчок в нём **не проверены**. |
+| Буфер обмена, Проводник → Explo | Тест `Explorer_copy_and_cut_are_read_by_Explo` (собственный обработчик Проводника, вызванный по id команды, как при щелчке) | Пройден **после исправления** (см. ниже). |
+| Буфер обмена, Explo → Проводник | Тест `Explorer_pastes_what_Explo_copied_and_cut` (собственный обработчик вставки Проводника) | Пройден. Копирование оставляет источник; вырезание перемещает его. |
+| Копирование, перемещение, переименование, дублирование, Корзина, удаление | 18 тестов файловых операций, включая настоящий цикл через Корзину туда и обратно | Пройдены |
+| Отмена, конфликты, ошибки | Тесты: отмена во время копирования 400 MB, Replace / Skip / Keep both, «для всех», заблокированный файл со Skip и Skip all | Пройдены |
+| Внешние изменения, живой индекс | Тесты на журнале USN и на событиях файловой системы; Stage, следящий за внешними переименованием, перемещением, переименованием папки, созданием и удалением | Пройдены |
+| Сохранение выделения | Тот же тест Stage | Пройден. Выделение сохраняет свой id при переименовании, перемещении и переименовании папки, а при удалении переходит на папку. |
+| Сохранение камеры | Тест `Camera_stays_on_the_viewed_folder_when_another_folder_changes` | Пройден. Просматриваемая папка сохраняет положение на экране и ширину. Если treemap перестраивает раскладку, высота следует новой форме. |
+| Отзывчивость, 4,000 внешних созданий | Тест (время кадров без окна) | p50 19 ms, p95 29 ms, худший 45 ms |
+| Отзывчивость, копирование 300 MB | Тест (время кадров без окна) | **Исправлено:** худший кадр был 506 ms; теперь 23 ms (p95 21 ms) |
+| Стекло и пружины | Снимки при 100 %, 150 % и 200 %; модульный тест пружин | Пройдено **после двух исправлений** (см. ниже). Как движение выглядит на реальном дисплее, не наблюдалось. |
+| Высокий DPI | Снимки с `--scale 1.5` и `--scale 2` | Текст, карточки и стекло чёткие, размытие совпадает с тем, что под ним |
+| Память, большой индекс | `--shot` на `C:\Program Files` (1,042,300 элементов) | Пиковый рабочий набор 440 MB; нативная память освобождается после преобразования |
+| Память и дескрипторы, живое приложение | `Explo.exe` замерялся, пока другой процесс создавал и удалял 3 × 1,000 файлов | Рабочий набор от 117 до 126 MB, без роста; дескрипторы от 1,329 до 1,339; число потоков стабильно |
+| Освобождение ресурсов | Тест: 15 циклов создания/сканирования/освобождения Stage | Дескрипторы 1,059 → 1,057, потоки 52 → 52 |
+| Чистый выход | Вживую: окно закрыто через системное сообщение | Код выхода 0 в течение 8 s |
+| Сканирование MFT NTFS с правами администратора | Пробы только для чтения, затем `native_smoke C:\ mft` с правами администратора | В текущей сборке приложения не работает (вместо него идёт обход, 288 s). **Исправлено** в нативном движке: 25 s, 3,939,897 узлов, проверка согласованности без ошибок (см. ниже). |
 
-## Issues found and fixed
+## Найденные и исправленные проблемы
 
-1. **Explorer's Copy and Cut in the native menu could do nothing.** The Shell's copy goes through
-   `OleSetClipboard`, which fails silently on a thread where OLE isn't initialised. COM alone is
-   not enough. Found when the test's copy left the clipboard sequence unchanged; it passed once OLE
-   was initialised. Avalonia initialises OLE for drag and drop, but `WindowsShellService` no longer
-   relies on that: it calls `OleInitialize` on its thread before building a menu.
-2. **Frames stalled for up to half a second during large copies.** Re-reading changed folders ran
-   on the render thread. The listing also asked each entry for `LinkTarget`, which opens the file,
-   and a file being written blocked that open. Listings now run on a background thread, only the
-   index update runs on the render thread, and links are recognised by their attribute. Operation
-   results are selected once their folder has been read.
-3. **At 200 %, a small rounded glass panel showed a square blurred box around it.** `ClipCard` used
-   a rectangular clip for anything under 48 px. It now clips round whenever the corners are
-   visibly round.
-4. **The switch in its off state was invisible on glass panels.** The track had no contrast and the
-   knob floated. The off track is now lighter and has a hairline edge.
-5. **The MFT scan could not run on this machine.** The OS refuses raw reads of the system volume
-   (`ERROR_NOT_SUPPORTED`). Upstream's fallback, the physical disk, holds BitLocker ciphertext.
-   Measured alternatives:
-   - `FSCTL_GET_NTFS_FILE_RECORD` returns decrypted records: about 24 µs each on one thread, about
-     1.5 µs with 8 threads.
-   - `FSCTL_ENUM_USN_DATA` took 40 s and has no sizes.
+1. **Copy и Cut Проводника в нативном меню могли ничего не делать.** Копирование Shell идёт через
+   `OleSetClipboard`, который молча не срабатывает в потоке, где OLE не инициализирован. Одного COM
+   недостаточно. Обнаружено, когда копирование в тесте не изменило счётчик последовательности буфера обмена;
+   тест прошёл, как только OLE был инициализирован. Avalonia инициализирует OLE для перетаскивания, но
+   `WindowsShellService` больше на это не полагается: он вызывает `OleInitialize` в своём потоке перед
+   построением меню.
+2. **Кадры замирали до полусекунды при больших копированиях.** Перечитывание изменённых папок выполнялось
+   в потоке отрисовки. Кроме того, получение списка запрашивало у каждого элемента `LinkTarget`, что открывает
+   файл, а записываемый в этот момент файл блокировал открытие. Теперь списки получаются в фоновом потоке, в
+   потоке отрисовки выполняется только обновление индекса, а ссылки распознаются по атрибуту. Результаты
+   операций выделяются, как только их папка прочитана.
+3. **При 200 % вокруг маленькой скруглённой стеклянной панели был виден квадратный размытый прямоугольник.**
+   `ClipCard` использовал прямоугольную обрезку для всего, что меньше 48 px. Теперь обрезка скруглённая,
+   когда скругление углов заметно.
+4. **Переключатель в выключенном состоянии был не виден на стеклянных панелях.** У дорожки не было контраста,
+   а ползунок висел в воздухе. Выключенная дорожка теперь светлее и имеет тонкую обводку.
+5. **Сканирование MFT не работало на этой машине.** ОС запрещает сырые чтения системного тома
+   (`ERROR_NOT_SUPPORTED`). Запасной вариант исходного проекта, физический диск, содержит шифротекст BitLocker.
+   Измеренные альтернативы:
+   - `FSCTL_GET_NTFS_FILE_RECORD` возвращает расшифрованные записи: около 24 µs на запись в одном потоке, около
+     1.5 µs при 8 потоках.
+   - `FSCTL_ENUM_USN_DATA` занял 40 s и не даёт размеров.
 
-   The reader now has a *record mode*: workers fetch records through the file system and feed
-   WarpTree's unchanged parser. Result on C:: 25 s, against 288 s for the walk. Allocated bytes
-   match the volume's used space to within 0.1 %. Total size is 1.5 % above the walk, because hard
-   links show their size, as in WarpTree.
+   Теперь у средства чтения есть *режим записей*: рабочие потоки получают записи через файловую систему и
+   передают их неизменённому парсеру WarpTree. Результат на C:: 25 s против 288 s у обхода. Занятые байты
+   совпадают с занятым местом тома с точностью до 0.1 %. Общий размер на 1.5 % больше, чем у обхода, потому
+   что жёсткие ссылки учитывают свой размер, как в WarpTree.
 
-## Not tested here, and why
+## Что здесь не проверено и почему
 
-- The operating system's drag loop, both between Explo and Explorer and inside Explo, because it
-  needs a real mouse drag. Everything after the drop event is tested.
-- Clicking in the native popup menu. Building the menu and running its handlers by command id are
-  tested.
-- The Open with and Windows Properties dialogs appearing, because they are system dialogs that need
-  a person to look at them.
-- Typing in the real window: the keyboard mapping from Avalonia keys. Stage-level key handling runs
-  in the headless shots.
-- Smoothness of the spring animations on a live display. Frame times are measured headless.
+- Цикл перетаскивания операционной системы, как между Explo и Проводником, так и внутри Explo, потому что
+  нужно настоящее перетаскивание мышью. Всё, что происходит после события отпускания, проверено.
+- Щелчки в нативном всплывающем меню. Построение меню и запуск его обработчиков по id команды проверены.
+- Появление диалогов Open with и свойств Windows, потому что это системные диалоги, на которые должен
+  посмотреть человек.
+- Ввод с клавиатуры в настоящем окне: отображение клавиш Avalonia. Обработка клавиш на уровне Stage
+  выполняется в снимках без окна.
+- Плавность пружинных анимаций на реальном дисплее. Время кадров измерено без окна.
 
-`checklists/manual-qa.md` lists these for a person to run.
+`checklists/manual-qa.md` перечисляет эти пункты, чтобы их выполнил человек.
 
-# Release QA, stages 3 complete (2026-12-02)
+# QA релиза, этап 3 завершён (2026-12-02)
 
-Same machine and rules as above. Release candidate: commit after "Stage 17: performance".
+Та же машина и те же правила, что выше. Кандидат в релиз: коммит после "Stage 17: performance".
 
-## Results
+## Результаты
 
-| Area | How | Result |
+| Область | Как | Результат |
 |---|---|---|
-| Whole test suite | 113 tests, Debug three times in a row, Release once | Pass, after a fix to test isolation (below) |
-| Build | `scripts/build.ps1` (Debug) and Release | 0 warnings, 0 errors |
-| Linux build | `dotnet publish -r linux-x64` | Builds; ELF launcher and Linux natives present, Windows DLL absent. **Not run on Linux** (no Linux machine, VM, WSL or Docker) |
-| Real window, start and close | Live: `Explo.exe <folder>` with a scratch state folder | Window after 2.4 s (Debug), responding, automation lock taken; closed through its system message: exit code 0, workspace saved with the folder, lock released |
-| Every view, every card | Shots of map, classic, tiles, bubbles, sunburst, flame, tree, city; duplicates, cleanup, timeline, spaces, repositories, palette, automation, settings and About | Rendered as intended |
-| Small window (1024×680) | Shots: automation, repositories, About | Fit; one line in the automation editor could reach the edge on narrower windows: now truncated (fix below) |
-| High DPI (2×) | Shot: palette over the map | Sharp, laid out as at 1× |
-| Visual regressions from the performance work | Pixel comparison of six views against the previous build | Map identical; others within rounding (docs/PERFORMANCE.md) |
-| Performance | `Explo --bench` on 1.04 M items | See docs/PERFORMANCE.md; collections during the bench 1,196 → 58 |
-| Destructive features | Tests only, in temp folders: automation runs and Undo, trash rules with confirmation, duplicates, cleanup, file operations | Pass. Nothing outside temp folders was changed; demo folders were only viewed |
-| Unfinished code | Search for TODO, FIXME, NotImplementedException, stub buttons | None found |
-| Attribution | Every file that names an upstream origin checked against CREDITS.md | Six UI files and the native header were missing from the mapping: added |
-| Licenses of shipped libraries | Publish output against package licenses | Texts were missing (a known gap): added under `licenses/third-party/runtime/` and listed in THIRD-PARTY-NOTICES.md |
+| Весь набор тестов | 113 тестов, Debug три раза подряд, Release один раз | Пройдены после исправления изоляции тестов (ниже) |
+| Сборка | `scripts/build.ps1` (Debug) и Release | 0 предупреждений, 0 ошибок |
+| Сборка под Linux | `dotnet publish -r linux-x64` | Собирается; ELF-загрузчик и нативные библиотеки Linux на месте, DLL Windows нет. **На Linux не запускалось** (нет машины с Linux, VM, WSL или Docker) |
+| Настоящее окно, запуск и закрытие | Вживую: `Explo.exe <folder>` с временной папкой состояния | Окно через 2.4 s (Debug), отвечает, блокировка автоматизации взята; закрыто через системное сообщение: код выхода 0, рабочее пространство сохранено с папкой, блокировка снята |
+| Каждый вид, каждая карточка | Снимки map, classic, tiles, bubbles, sunburst, flame, tree, city; duplicates, cleanup, timeline, spaces, repositories, palette, automation, settings и About | Отрисованы как задумано |
+| Маленькое окно (1024×680) | Снимки: automation, repositories, About | Помещаются; одна строка в редакторе автоматизации могла доходить до края в более узких окнах: теперь обрезается (исправление ниже) |
+| Высокий DPI (2×) | Снимок: palette поверх карты | Чётко, раскладка как при 1× |
+| Визуальные регрессии от работы над производительностью | Попиксельное сравнение шести видов с предыдущей сборкой | Карта идентична; остальные в пределах округления (docs/PERFORMANCE.md) |
+| Производительность | `Explo --bench` на 1.04 M элементов | См. docs/PERFORMANCE.md; сборок мусора за время бенчмарка 1,196 → 58 |
+| Разрушающие функции | Только тесты, во временных папках: запуски автоматизации и Undo, правила корзины с подтверждением, дубликаты, очистка, файловые операции | Пройдены. Ничего за пределами временных папок не изменялось; демонстрационные папки только просматривались |
+| Незаконченный код | Поиск TODO, FIXME, NotImplementedException, кнопок-заглушек | Ничего не найдено |
+| Указание авторства | Каждый файл, где указан исходный проект, сверен с CREDITS.md | Шести файлов интерфейса и нативного заголовка не было в таблице соответствия: добавлены |
+| Лицензии поставляемых библиотек | Результат публикации сверен с лицензиями пакетов | Не хватало текстов (известный пробел): добавлены в `licenses/third-party/runtime/` и перечислены в THIRD-PARTY-NOTICES.md |
 
-## Issues found and fixed
+## Найденные и исправленные проблемы
 
-1. **Rules ran in every Stage of a process** (found as a flaky automation test): every Stage loaded
-   the shared rules and watched their folders, so a second window, or parallel tests, ran the same
-   automatic rule twice. Now one process owns automatic rules through an exclusive lock file.
-2. **An unreadable rules.json was replaced silently** (found while making a screenshot): it is now kept
-   as `rules.json.unreadable` and the card says so.
-3. **Linux moves across mounts** would have failed (every path's root is "/"): the mount table decides.
-4. **Per-frame garbage** in five views (2.6–6.4 MB a frame, 17 gen-2 collections in the bench).
-5. **Test isolation:** the handle/thread leak test and the frame-time test measured the whole process
-   while other test classes ran beside them and failed now and then. Alone they never failed (four
-   runs: +3 handles, no thread growth), so it was noise, not a leak; they now run in a collection
-   with parallelism disabled.
-6. **Automation editor:** the "by itself" line is truncated to the card's width.
-7. **Missing CREDITS rows and third-party license texts** (above).
+1. **Правила выполнялись в каждом Stage процесса** (обнаружено как нестабильный тест автоматизации): каждый
+   Stage загружал общие правила и следил за их папками, поэтому второе окно или параллельные тесты выполняли
+   одно и то же автоматическое правило дважды. Теперь автоматическими правилами владеет один процесс через
+   файл исключительной блокировки.
+2. **Нечитаемый rules.json молча заменялся** (обнаружено при подготовке снимка экрана): теперь он сохраняется
+   как `rules.json.unreadable`, и карточка сообщает об этом.
+3. **Перемещения между точками монтирования в Linux** завершились бы ошибкой (корень любого пути — "/"):
+   теперь решает таблица монтирования.
+4. **Мусор в каждом кадре** в пяти видах (2.6–6.4 MB за кадр, 17 сборок gen-2 за бенчмарк).
+5. **Изоляция тестов:** тест утечки дескрипторов/потоков и тест времени кадров измеряли весь процесс, пока рядом
+   выполнялись другие классы тестов, и время от времени падали. По отдельности они не падали ни разу (четыре
+   запуска: +3 дескриптора, без роста числа потоков), значит, это был шум, а не утечка; теперь они выполняются
+   в коллекции с отключённым параллелизмом.
+6. **Редактор автоматизации:** строка "by itself" обрезается по ширине карточки.
+7. **Недостающие строки CREDITS и тексты сторонних лицензий** (см. выше).
 
-## Not tested here, and why
+## Что здесь не проверено и почему
 
-Everything in the earlier "Not tested" list still applies (OS drag loop, clicks in native menus and
-system dialogs, typing in the real window, animation smoothness on a live display): this session has
-no tool that moves the real mouse or presses keys in a native window. In addition:
+Всё из прежнего списка «Не проверено» по-прежнему в силе (цикл перетаскивания ОС, щелчки в нативных меню и
+системных диалогах, ввод с клавиатуры в настоящем окне, плавность анимации на реальном дисплее): в этом сеансе
+нет инструмента, который двигает настоящую мышь или нажимает клавиши в нативном окне. Кроме того:
 
-- Linux at runtime (see docs/LINUX.md).
-- Terminal, VS Code and file manager windows opened from Explo's menus: the process start is checked
-  by reading the code; nothing here can see the windows they open.
-- Editing an automation rule through the dialogs and the folder picker with a real mouse and keyboard.
-- GPU frame times in the window (the bench uses the CPU rasteriser).
+- Linux во время работы (см. docs/LINUX.md).
+- Окна терминала, VS Code и файлового менеджера, открываемые из меню Explo: запуск процесса проверен чтением
+  кода; отсюда нельзя увидеть открываемые ими окна.
+- Редактирование правила автоматизации через диалоги и выбор папки настоящими мышью и клавиатурой.
+- Время кадров на GPU в окне (бенчмарк использует растеризатор CPU).
 
-`checklists/manual-qa.md` lists these for a person to run.
+`checklists/manual-qa.md` перечисляет эти пункты, чтобы их выполнил человек.

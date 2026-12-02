@@ -1,117 +1,118 @@
-# Installing Explo
+# Установка Explo
 
-Packages come from `powershell -File scripts\package.ps1` and land in `dist\`:
+Пакеты собирает `powershell -File scripts\package.ps1`, они появляются в `dist\`:
 
-| File | What it is |
+| Файл | Что это |
 |---|---|
-| `Explo-<version>-win-x64-setup.exe` | Per-user installer. No administrator rights. |
-| `Explo-<version>-win-x64-portable.zip` | Unzip anywhere and run `Explo.exe`. Settings stay beside it. |
-| `Explo-<version>-linux-x64.tar.gz` | Unpack and run `./Explo` (see `docs/LINUX.md`). |
+| `Explo-<version>-win-x64-setup.exe` | Установщик для текущего пользователя. Права администратора не нужны. |
+| `Explo-<version>-win-x64-portable.zip` | Распакуйте куда угодно и запустите `Explo.exe`. Настройки хранятся рядом с ним. |
+| `Explo-<version>-linux-x64.tar.gz` | Распакуйте и запустите `./Explo` (см. `docs/LINUX.md`). |
 
-All three are **self-contained**: they carry the .NET 10 runtime (10.0.12), and the setup program also
-carries the Windows Desktop runtime it is written with, so nothing has to be installed first. They are
-not trimmed (Avalonia, COM interop and the shortcut code use reflection); the single files are
-not compressed inside (a compressed bundle is unpacked into memory at every start: 70 MB more); the zip
-and the setup compress them. Explo is ReadyToRun (compiled ahead of time). Sizes: setup 101 MB, portable
-zip 53 MB, Linux tar.gz 52 MB.
+Все три пакета **самодостаточны**: они содержат среду выполнения .NET 10 (10.0.12), а программа установки
+содержит ещё и Windows Desktop runtime, на котором она написана, так что заранее ничего устанавливать не
+нужно. Они не урезаются (trimming) — Avalonia, COM interop и код ярлыков используют рефлексию; одиночные
+файлы внутри не сжаты (сжатый бандл распаковывается в память при каждом запуске: это ещё 70 МБ); сжимают их
+zip и установщик. Explo собран в режиме ReadyToRun (заранее скомпилирован). Размеры: установщик 101 МБ,
+портативный zip 53 МБ, tar.gz для Linux 52 МБ.
 
-`scripts\package.ps1 -FrameworkDependent` makes the earlier, smaller variant instead (setup 10 MB, zip
-10 MB, tar.gz 8 MB), which needs the .NET 10 Runtime installed (and the .NET 10 Desktop Runtime for the
-setup program; Windows offers to download a missing runtime). The first self-contained build downloads
-.NET's runtime packs from NuGet.
+`scripts\package.ps1 -FrameworkDependent` вместо этого собирает прежний, более компактный вариант
+(установщик 10 МБ, zip 10 МБ, tar.gz 8 МБ), которому нужен установленный .NET 10 Runtime (а для программы
+установки — .NET 10 Desktop Runtime; если среды выполнения нет, Windows предложит её скачать). Первая
+самодостаточная сборка скачивает из NuGet пакеты среды выполнения .NET.
 
-The .NET runtime is MIT licensed; its license and third-party notices ship in
-`licenses\third-party\runtime\dotnet-*`.
+Среда выполнения .NET распространяется под лицензией MIT; её лицензия и уведомления о сторонних
+компонентах поставляются в `licenses\third-party\runtime\dotnet-*`.
 
-Explo itself is one executable. These files sit beside it:
-- the native libraries: Skia, HarfBuzz, ANGLE on Windows, and Explo's storage engine on Windows;
-- `LICENSE.txt`, `THIRD-PARTY-NOTICES.md` and `licenses\`.
+Сам Explo — это один исполняемый файл. Рядом с ним лежат:
+- нативные библиотеки: Skia, HarfBuzz, ANGLE в Windows и движок хранения Explo в Windows;
+- `LICENSE.txt`, `THIRD-PARTY-NOTICES.md` и `licenses\`.
 
-The icon artwork is in `icons/` (`icon_16x16.png` to `icon_512x512@2x.png`). `assets\explo.ico` is built
-from it with `Explo --icon assets\explo.ico icons`:
-- sizes the folder has are used as they are; 20, 24, 40 and 48 px are resampled from the next larger image;
-- 256 px is stored as PNG, the smaller sizes as 32-bit bitmaps, because GDI+ and some older Windows code
-  read a PNG entry below 256 px as noise.
+Рисунки значка лежат в `icons/` (от `icon_16x16.png` до `icon_512x512@2x.png`). Из них собирается
+`assets\explo.ico` командой `Explo --icon assets\explo.ico icons`:
+- размеры, которые есть в папке, используются как есть; 20, 24, 40 и 48 px пересчитываются из ближайшего
+  большего изображения;
+- 256 px хранится как PNG, меньшие размеры — как 32-битные растры, потому что GDI+ и некоторый старый код
+  Windows читают PNG-запись меньше 256 px как шум.
 
-The exe, the window, the setup and its shortcuts use that `.ico`. The logo inside Explo (header, About)
-is drawn from `icon_512x512.png`.
+Этот `.ico` используют exe, окно, установщик и его ярлыки. Логотип внутри Explo (в заголовке и в окне
+About) рисуется из `icon_512x512.png`.
 
-## Windows setup
+## Установщик для Windows
 
-`Explo-<version>-win-x64-setup.exe` installs into `%LOCALAPPDATA%\Programs\Explo`. It offers:
-- a Start menu shortcut,
-- a Desktop shortcut,
-- running Explo when done.
+`Explo-<version>-win-x64-setup.exe` устанавливает программу в `%LOCALAPPDATA%\Programs\Explo`. Он предлагает:
+- ярлык в меню «Пуск»,
+- ярлык на рабочем столе,
+- запуск Explo по завершении.
 
-It registers Explo under "Installed apps" (HKCU, current user only).
+Он регистрирует Explo в списке «Установленные приложения» (HKCU, только для текущего пользователя).
 
-Running it again over an existing install replaces it:
-- Files the new version no longer ships are removed.
-- A file that is in use, such as a running Explo.exe, is renamed to `*.old`. The next install or uninstall deletes it.
+Повторный запуск поверх существующей установки заменяет её:
+- Файлы, которых больше нет в новой версии, удаляются.
+- Занятый файл, например запущенный Explo.exe, переименовывается в `*.old`. Его удалит следующая установка или удаление.
 
-Silent install for scripts:
+Тихая установка для скриптов:
 
 ```
 Explo-<version>-win-x64-setup.exe /S [/D=folder] [/noshortcuts] [/noreg] [/norun]
 ```
 
-Exit code 0 means installed.
+Код выхода 0 означает, что установка прошла успешно.
 
-### Uninstalling
+### Удаление
 
-Uninstall from Settings → Apps, which runs `Explo.exe --uninstall`.
+Удаляйте через «Параметры → Приложения», при этом запускается `Explo.exe --uninstall`.
 
-It removes:
-- exactly the files the installer recorded in `Explo.installed`;
-- the folders those files leave empty;
-- the Start menu and Desktop shortcuts, if they point into the install folder;
-- the uninstall entry, if it names this folder.
+Удаляются:
+- ровно те файлы, которые установщик записал в `Explo.installed`;
+- папки, которые после этого остаются пустыми;
+- ярлыки в меню «Пуск» и на рабочем столе, если они указывают в папку установки;
+- запись об удалении программы, если в ней указана эта папка.
 
-It never removes:
-- files you put into the install folder yourself;
-- your settings in `%LOCALAPPDATA%\Explo`, which are kept for a later install.
+Никогда не удаляются:
+- файлы, которые вы сами положили в папку установки;
+- ваши настройки в `%LOCALAPPDATA%\Explo` — они сохраняются для будущей установки.
 
-`Explo.exe` cannot delete itself while it runs. A short script deletes the remaining files a few seconds after the process exits.
+`Explo.exe` не может удалить сам себя, пока работает. Оставшиеся файлы удаляет короткий скрипт через несколько секунд после завершения процесса.
 
-Close other Explo windows first: files they hold stay behind as `*.old`.
+Сначала закройте другие окна Explo: файлы, которые они держат, останутся в виде `*.old`.
 
-A folder without `Explo.installed` (a portable or development copy) is left alone.
+Папка без `Explo.installed` (портативная копия или копия для разработки) не трогается.
 
-## Portable
+## Портативная версия
 
-The zip holds the same files plus `Explo.portable`. While that file sits next to `Explo.exe`, settings, workspaces, rules and timeline snapshots go into a `Data` folder beside it. Nothing is written to `%LOCALAPPDATA%` or the registry.
+В zip-архиве те же файлы плюс `Explo.portable`. Пока этот файл лежит рядом с `Explo.exe`, настройки, рабочие пространства, правила и снимки истории сохраняются в папку `Data` рядом с ним. В `%LOCALAPPDATA%` и в реестр ничего не пишется.
 
-Delete `Explo.portable` to switch that copy to the per-user folder.
+Удалите `Explo.portable`, чтобы эта копия перешла на папку пользователя.
 
-The `EXPLO_STATE_DIR` environment variable still overrides both.
+Переменная окружения `EXPLO_STATE_DIR` по-прежнему имеет приоритет над обоими вариантами.
 
-The Linux tarball has no marker, so state goes to `~/.local/share/Explo`. Create an empty `Explo.portable` beside `Explo` to make that copy portable.
+В tar-архиве для Linux маркера нет, поэтому состояние хранится в `~/.local/share/Explo`. Создайте пустой файл `Explo.portable` рядом с `Explo`, чтобы сделать эту копию портативной.
 
-## What was tested (2026-12-02)
+## Что проверено (2026-12-02)
 
-Every step below ran inside a temporary folder, with the scratch `EXPLO_STATE_DIR` where it applied:
+Каждый шаг ниже выполнялся во временной папке, а где это применимо — с временным `EXPLO_STATE_DIR`:
 
-- **`/shot` render of the dialog.** See `screenshots/22-setup.png`.
-- **Silent install (framework-dependent build).** `/S /D=<temp> /noshortcuts /noreg /norun` wrote 42 files and the manifest, and no uninstall entry.
-- **Reinstall over a running installed Explo.exe.** The exe was renamed to `.old` and the new one written. Exit code 0.
-- **`--uninstall` run from the installed Explo.exe.** It removed every recorded file, including its own exe through the scheduled script. A file the user added stayed. The `.old` files of a second Explo process that was still running stayed until that process ended, as described above.
-- **Portable zip.** The real window started, titled "Explo", and closed cleanly. `Data\workspace.json` and `Data\timeline` were created beside the exe.
-- **`InstallTests` (4 tests).** Cover:
-  - state folder resolution;
-  - install, upgrade and uninstall bookkeeping;
-  - ignoring an uninstall in a folder the installer didn't create;
-  - a zip entry that tries to escape the install folder.
-- **Self-contained (same date).** With `DOTNET_ROOT` pointed at an empty folder and `dotnet` taken off
-  `PATH`: silent setup (45 files), the dialog render, the installed Explo's real window (opened, titled
-  "Explo", closed cleanly, state saved), a headless `--shot` from the portable zip, and uninstall all
-  worked. Neither the setup nor Explo loaded a single module from the installed .NET. Not yet run on a
-  machine that never had .NET installed (manual-qa.md).
-- **Linux tarball.** Read back with Python's `tarfile`: valid, `Explo` mode 755, the libraries 644.
+- **Отрисовка диалога через `/shot`.** См. `screenshots/22-setup.png`.
+- **Тихая установка (сборка, зависящая от фреймворка).** `/S /D=<temp> /noshortcuts /noreg /norun` записал 42 файла и манифест, записи об удалении не создал.
+- **Переустановка поверх запущенного установленного Explo.exe.** Exe переименован в `.old`, новый записан. Код выхода 0.
+- **`--uninstall`, запущенный из установленного Explo.exe.** Удалил все записанные файлы, включая собственный exe через запланированный скрипт. Файл, добавленный пользователем, остался. Файлы `.old` второго, ещё работающего процесса Explo оставались до его завершения, как описано выше.
+- **Портативный zip.** Настоящее окно открылось с заголовком «Explo» и закрылось без ошибок. Рядом с exe появились `Data\workspace.json` и `Data\timeline`.
+- **`InstallTests` (4 теста).** Проверяют:
+  - определение папки состояния;
+  - учёт файлов при установке, обновлении и удалении;
+  - отказ от удаления в папке, которую создал не установщик;
+  - запись zip-архива, пытающуюся выйти за пределы папки установки.
+- **Самодостаточная сборка (та же дата).** С `DOTNET_ROOT`, указывающим на пустую папку, и `dotnet`,
+  убранным из `PATH`, всё сработало: тихая установка (45 файлов), отрисовка диалога, настоящее окно
+  установленного Explo (открылось с заголовком «Explo», закрылось без ошибок, состояние сохранилось),
+  `--shot` без окна из портативного zip и удаление. Ни установщик, ни Explo не загрузили ни одного модуля
+  из установленного .NET. На машине, где .NET никогда не был установлен, ещё не проверялось (manual-qa.md).
+- **Tar-архив для Linux.** Прочитан модулем Python `tarfile`: корректен, у `Explo` режим 755, у библиотек 644.
 
-Not tested, to avoid writing to this machine's real Start menu, Desktop and registry:
-- installing with shortcuts and the uninstall entry;
-- uninstalling through Settings → Apps.
+Не проверялось, чтобы не писать в настоящие меню «Пуск», рабочий стол и реестр этой машины:
+- установка с ярлыками и записью об удалении;
+- удаление через «Параметры → Приложения».
 
-The code paths for those are Chop's, unchanged apart from the folder checks. They are listed in `checklists/manual-qa.md`.
+Код для этих случаев взят из Chop без изменений, кроме проверок папок. Эти случаи перечислены в `checklists/manual-qa.md`.
 
-The tarball has not been unpacked on Linux.
+Tar-архив в Linux ещё не распаковывался.

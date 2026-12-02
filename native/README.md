@@ -1,122 +1,123 @@
 # Explo.Native
 
-`Explo.Native.dll` is Explo's native storage engine: a fast disk scanner, a flat node model, and
-a name search. It is exposed through a flat C ABI (`Explo.Native/include/explo_native.h`) that the
-managed side calls through P/Invoke. Target: x64, MSVC, C++20.
+`Explo.Native.dll` — нативный движок хранилища Explo: быстрый сканер диска, плоская модель узлов и
+поиск по именам. Он доступен через плоский C ABI (`Explo.Native/include/explo_native.h`), который
+управляемая часть вызывает через P/Invoke. Платформа: x64, MSVC, C++20.
 
-The engine is ported from **WarpTree 0.3.0** (https://github.com/So2K/WarpTree), copyright (c) 2026
-So2K, MIT License. Every ported file carries an origin header. The upstream license text is at the
-end of this file.
+Движок перенесён из **WarpTree 0.3.0** (https://github.com/So2K/WarpTree), copyright (c) 2026
+So2K, лицензия MIT. В каждом перенесённом файле есть заголовок с указанием происхождения. Текст
+лицензии исходного проекта приведён в конце этого файла.
 
-## Layout
+## Структура
 
 ```
 native/
-  Explo.Native/include/explo_native.h   public C API (version 1.1)
-  Explo.Native/src/common.h             Node (52 bytes), VolScan, ParallelFor, ScanProgress
-  Explo.Native/src/model.h / model.cpp  Model, BuildModel (CSR children, subtree totals, size sort, extensions)
-  Explo.Native/src/scan.cpp             ScanTarget: picks MFT or walk
-  Explo.Native/src/scan_mft.cpp         raw NTFS $MFT reader (read-only, needs elevation)
-  Explo.Native/src/scan_walk.cpp        parallel FileFullDirectoryInfo walker
-  Explo.Native/src/search.cpp           name signature prefilter + parallel substring search
-  Explo.Native/src/engine.h             internal declarations (upstream kept them in app.cpp)
-  Explo.Native/src/explo_api.cpp        C ABI, BFS renumbering, search tables
-  tests/native_smoke.cpp                console smoke test
-  build.ps1                             builds everything into native/build/
+  Explo.Native/include/explo_native.h   публичный C API (версия 1.1)
+  Explo.Native/src/common.h             Node (52 байта), VolScan, ParallelFor, ScanProgress
+  Explo.Native/src/model.h / model.cpp  Model, BuildModel (дочерние узлы в CSR, итоги поддеревьев, сортировка по размеру, расширения)
+  Explo.Native/src/scan.cpp             ScanTarget: выбирает MFT или обход
+  Explo.Native/src/scan_mft.cpp         чтение сырой $MFT NTFS (только чтение, нужны права администратора)
+  Explo.Native/src/scan_walk.cpp        параллельный обход через FileFullDirectoryInfo
+  Explo.Native/src/search.cpp           предфильтр по сигнатурам имён + параллельный поиск подстроки
+  Explo.Native/src/engine.h             внутренние объявления (в исходном проекте они были в app.cpp)
+  Explo.Native/src/explo_api.cpp        C ABI, перенумерация в порядке BFS, таблицы поиска
+  tests/native_smoke.cpp                консольный smoke-тест
+  build.ps1                             собирает всё в native/build/
 ```
 
-## Provenance
+## Происхождение
 
-| Explo file | Upstream (WarpTree 0.3.0) | Changes |
+| Файл Explo | Исходный файл (WarpTree 0.3.0) | Изменения |
 |---|---|---|
-| `src/common.h` | `src/common.h` | `namespace explo`; `WT_VERSION*` replaced by `EXPLO_ENGINE_UPSTREAM_VERSION`; new `ScanProgress` (counter, throttled callback, cancel flag) replaces the bare `std::atomic<uint64_t>*` progress; new `UnixToFileTime`. |
-| `src/model.h`, `src/model.cpp` | same | `namespace explo`; `g_pcName` fixed to `"This PC"` (was set by the UI language in `app.cpp`). Algorithms unchanged. |
-| `src/scan.cpp` | `src/scan.cpp` | Takes `ScanProgress*`; does not fall back to a walk when the MFT pass was cancelled. |
-| `src/scan_walk.cpp` | `src/scan_walk.cpp` | Takes `ScanProgress*`; after cancellation, queued directories are drained without being enumerated. |
-| `src/scan_mft.cpp` | `src/scan_mft.cpp` (incl. `IsElevated`) | Takes `ScanProgress*`; stops between chunks on cancel; env var `WT_MFT_THREADS` renamed to `EXPLO_MFT_THREADS` (read with `getenv_s`). |
-| `src/search.cpp` | `src/search.cpp` | `SearchQuery` moved to `engine.h`. Algorithms unchanged. |
-| `src/engine.h` | declarations at the top of `src/app.cpp` | Internal header. |
-| `src/explo_api.cpp` | `SortedFiles()` from `src/app.cpp` | Otherwise new code. `SortedFiles` orders by logical size, then allocated size, because the API promises size order. Upstream ordered by allocated size first. |
+| `src/common.h` | `src/common.h` | `namespace explo`; `WT_VERSION*` заменены на `EXPLO_ENGINE_UPSTREAM_VERSION`; новый `ScanProgress` (счётчик, callback с ограничением частоты, флаг отмены) заменяет голый `std::atomic<uint64_t>*` для прогресса; новая `UnixToFileTime`. |
+| `src/model.h`, `src/model.cpp` | те же | `namespace explo`; `g_pcName` зафиксирован как `"This PC"` (раньше задавался языком интерфейса в `app.cpp`). Алгоритмы не изменены. |
+| `src/scan.cpp` | `src/scan.cpp` | Принимает `ScanProgress*`; не переходит на обход, если проход по MFT был отменён. |
+| `src/scan_walk.cpp` | `src/scan_walk.cpp` | Принимает `ScanProgress*`; после отмены папки из очереди выбираются без перечисления. |
+| `src/scan_mft.cpp` | `src/scan_mft.cpp` (вкл. `IsElevated`) | Принимает `ScanProgress*`; при отмене останавливается между блоками; переменная окружения `WT_MFT_THREADS` переименована в `EXPLO_MFT_THREADS` (читается через `getenv_s`). |
+| `src/search.cpp` | `src/search.cpp` | `SearchQuery` перенесён в `engine.h`. Алгоритмы не изменены. |
+| `src/engine.h` | объявления в начале `src/app.cpp` | Внутренний заголовок. |
+| `src/explo_api.cpp` | `SortedFiles()` из `src/app.cpp` | В остальном новый код. `SortedFiles` сортирует по логическому размеру, затем по занятому месту, потому что API обещает порядок по размеру. В исходном проекте сортировка шла сначала по занятому месту. |
 
-**Not ported:** `app.cpp` (UI, settings, localisation, deletion UI), `gfx.*`, `views.*`, `slices.cpp`,
+**Не перенесено:** `app.cpp` (интерфейс, настройки, локализация, интерфейс удаления), `gfx.*`, `views.*`, `slices.cpp`,
 `city.*`, `ltree.*`, `demo.cpp`, `bench.cpp`, `crash.cpp`, `updater.cpp`, `res/`, `installer/`,
-`release.ps1`. Still compiled but unused by the C API: `Model::Remove/Reposition/Dominant/VolumeOf/Path`,
-`ExtractScan`, `ExtColor` (used by `BuildModel`), `FormatSize/FormatCount`, `QueryRefines`.
+`release.ps1`. Компилируется, но не используется C API: `Model::Remove/Reposition/Dominant/VolumeOf/Path`,
+`ExtractScan`, `ExtColor` (используется в `BuildModel`), `FormatSize/FormatCount`, `QueryRefines`.
 
-## How the API maps to the engine
+## Как API отображается на движок
 
-- `explo_scan` normalises the path (`GetFullPathNameW`; `"X:"` means the drive root), checks that it
-  exists and is a directory, and then runs `ScanTarget` with `forceWalk = (flags == EXPLO_SCAN_WALK_ONLY)`.
-  AUTO uses the MFT reader only when the target is an NTFS drive root and the process is elevated.
-  Otherwise, or when the MFT pass fails, it uses the walk. The result goes through `BuildModel`.
-- `BuildModel` adds a virtual "This PC" node at index 0 and links children through `Model::kids`.
-  `explo_api.cpp` re-lays the single volume out in BFS order. The scanned root becomes node 0, and
-  each node's children become the contiguous ids `[first_child, first_child + child_count)`. The
-  children keep WarpTree's sort order (allocated size descending, then logical size).
-- Directory `size`/`allocated` are WarpTree's subtree totals. `mtime` is the upstream unix-seconds
-  value converted back to FILETIME ticks, so it has one-second precision. For directories, `mtime`
-  is the newest mtime in the subtree, as in WarpTree.
-- `flags` exposes only `EXPLO_NODE_DIR`. The engine also tracks hidden, system, read-only,
-  compressed, sparse and reparse flags (`NF_*` in `common.h`), which a future API version could expose.
-- `explo_name`: the root's name is the full root path (for example `C:\Data` or `C:\`).
-  `explo_path` joins the names from the root with `\`.
-- `explo_search` matches files only (not folders), as in WarpTree's file list. On first use it
-  builds the size-sorted file list and the 64-bit name signatures, then reuses them. It is
-  thread-safe. The query syntax is the same as upstream: space-separated terms, all of which must
-  occur, case-insensitive (Latin, Latin-1, Cyrillic and Greek folding). `*.ext` filters by extension.
-  An empty query matches every file.
-- Errors: `0` means success, a positive value is a Win32 error (for example 3 for path not found,
-  267 for not a directory, 1223 for cancelled through the progress callback, 87 for invalid
-  arguments, 8 for out of memory), and a negative value is an engine error (-1 the scan failed,
-  -2 no root, -3 internal exception). For a bad id, `explo_name` and `explo_path` return 0 and write
-  an empty string.
-- API 1.1 adds `EXPLO_SCAN_MFT_ONLY` (fails instead of falling back to the walk, so a test can tell
-  whether the MFT reader itself worked), `explo_note(ix, buf, cap)` (why a scan used the method it
-  did, for example "not a drive root: walking") and `explo_last_note(buf, cap)` (the same for a scan
-  that failed, per thread).
-- The progress callback runs on scanner worker threads. It is throttled to about 20 calls per
-  second, and two calls never overlap. Returning a non-zero value cancels the scan.
+- `explo_scan` нормализует путь (`GetFullPathNameW`; `"X:"` означает корень диска), проверяет, что
+  он существует и является папкой, а затем запускает `ScanTarget` с `forceWalk = (flags == EXPLO_SCAN_WALK_ONLY)`.
+  AUTO использует чтение MFT, только если цель — корень NTFS-диска и процесс запущен с правами администратора.
+  В остальных случаях, а также если проход по MFT не удался, используется обход. Результат проходит через `BuildModel`.
+- `BuildModel` добавляет виртуальный узел "This PC" с индексом 0 и связывает дочерние узлы через `Model::kids`.
+  `explo_api.cpp` заново раскладывает единственный том в порядке BFS. Просканированный корень становится узлом 0,
+  а дочерние узлы каждого узла получают идущие подряд id `[first_child, first_child + child_count)`.
+  Дочерние узлы сохраняют порядок сортировки WarpTree (по убыванию занятого места, затем по логическому размеру).
+- `size`/`allocated` у папок — итоги по поддереву из WarpTree. `mtime` — значение исходного проекта в
+  секундах unix, переведённое обратно в тики FILETIME, поэтому точность — одна секунда. Для папок `mtime` —
+  самое позднее mtime в поддереве, как в WarpTree.
+- `flags` отдаёт только `EXPLO_NODE_DIR`. Движок также отслеживает флаги «скрытый», «системный», «только чтение»,
+  «сжатый», «разреженный» и «точка повторного анализа» (`NF_*` в `common.h`), которые может открыть будущая версия API.
+- `explo_name`: имя корня — полный путь к корню (например, `C:\Data` или `C:\`).
+  `explo_path` соединяет имена от корня через `\`.
+- `explo_search` находит только файлы (не папки), как список файлов в WarpTree. При первом вызове он
+  строит отсортированный по размеру список файлов и 64-битные сигнатуры имён, а затем использует их повторно.
+  Функция потокобезопасна. Синтаксис запроса тот же, что в исходном проекте: термы через пробел, все должны
+  встречаться, без учёта регистра (свёртка для латиницы, Latin-1, кириллицы и греческого). `*.ext` фильтрует
+  по расширению. Пустой запрос находит все файлы.
+- Ошибки: `0` — успех, положительное значение — ошибка Win32 (например, 3 — путь не найден,
+  267 — не папка, 1223 — отменено через callback прогресса, 87 — недопустимые аргументы,
+  8 — нехватка памяти), отрицательное — ошибка движка (-1 сканирование не удалось, -2 нет корня,
+  -3 внутреннее исключение). Для неверного id `explo_name` и `explo_path` возвращают 0 и записывают
+  пустую строку.
+- API 1.1 добавляет `EXPLO_SCAN_MFT_ONLY` (завершается ошибкой вместо перехода на обход, чтобы тест мог
+  понять, сработало ли само чтение MFT), `explo_note(ix, buf, cap)` (почему сканирование выбрало свой метод,
+  например "not a drive root: walking") и `explo_last_note(buf, cap)` (то же для неудавшегося
+  сканирования, отдельно для каждого потока).
+- Callback прогресса вызывается в рабочих потоках сканера. Частота вызовов ограничена примерно 20 в секунду,
+  и два вызова никогда не пересекаются. Ненулевое возвращаемое значение отменяет сканирование.
 
-## Build
+## Сборка
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File native\build.ps1          # Release
 powershell -ExecutionPolicy Bypass -File native\build.ps1 -Debug   # Debug
 ```
 
-The script finds `vcvars64.bat` (VS 18 Community path first, then `vswhere`) and imports its
-environment. It then builds `native/build/Explo.Native.dll`, `.lib` and `.pdb`, and
-`native/build/native_smoke.exe`. The flags are the ones in WarpTree's `build.bat`
-(`/O2 /Oi /GL /Gy /W3 /EHsc /std:c++20 /utf-8 /MT /Zi`, LTCG), without `/arch:AVX2`, so the DLL
-runs on any x64 CPU. The static CRT means the DLL depends only on KERNEL32 and ADVAPI32.
+Скрипт находит `vcvars64.bat` (сначала по пути VS 18 Community, затем через `vswhere`) и импортирует его
+окружение. Затем он собирает `native/build/Explo.Native.dll`, `.lib` и `.pdb`, а также
+`native/build/native_smoke.exe`. Флаги взяты из `build.bat` WarpTree
+(`/O2 /Oi /GL /Gy /W3 /EHsc /std:c++20 /utf-8 /MT /Zi`, LTCG), но без `/arch:AVX2`, поэтому DLL
+работает на любом x64-процессоре. Благодаря статической CRT DLL зависит только от KERNEL32 и ADVAPI32.
 
-## Smoke test
+## Smoke-тест
 
 ```
 native\build\native_smoke.exe <folder> [walk|auto|cancel] [query]
 ```
 
-It prints the method, the node count, the root totals and the five largest children of the root,
-then runs a search (default `*.cpp`). It also checks the CSR structure: every child points back to
-its parent, and every directory's totals equal the sum of its children. `cancel` checks that a
-progress callback returning non-zero gives error 1223.
+Он выводит метод, число узлов, итоги по корню и пять самых больших дочерних узлов корня, а затем
+выполняет поиск (по умолчанию `*.cpp`). Он также проверяет структуру CSR: каждый дочерний узел ссылается
+на своего родителя, а итоги каждой папки равны сумме итогов её дочерних узлов. `cancel` проверяет, что
+callback прогресса, вернувший ненулевое значение, приводит к ошибке 1223.
 
-## Known limitations
+## Известные ограничения
 
-- Record mode (Explo): when the volume refuses raw reads and the physical disk cannot stand in, records
-  come from `FSCTL_GET_NTFS_FILE_RECORD` on per-thread handles. Verified elevated on C: (BitLocker,
-  Windows 11 26300): 25 s, 3,939,897 nodes, consistency check clean. The note reads
-  "raw reads refused: MFT records through the file system".
-- Before record mode, the MFT path was unchanged from upstream. It was run elevated, in the smoke test only (not the
-  app), on this machine's C: and failed with "cannot read $MFT record: read=0 err=50": the volume is
-  BitLocker-protected, which blocks raw reads, so AUTO fell back to the walk (3,935,466 nodes in
-  288 s, totals within 0.4 % of the volume's used space). It has not yet been seen to succeed on an
-  unencrypted NTFS volume. A possible path for encrypted volumes is `FSCTL_ENUM_USN_DATA`.
-- Walk node ids use a 27-bit per-thread local index, as in upstream. One worker thread can hold
-  about 134 M entries.
-- Names longer than 65535 characters are truncated (`uint16_t nameLen`), as in upstream.
+- Режим записей (Explo): когда том отказывает в сырых чтениях, а физический диск не может их заменить,
+  записи берутся через `FSCTL_GET_NTFS_FILE_RECORD` на отдельных для каждого потока дескрипторах. Проверено
+  с правами администратора на C: (BitLocker, Windows 11 26300): 25 s, 3,939,897 узлов, проверка
+  согласованности без ошибок. Пояснение гласит "raw reads refused: MFT records through the file system".
+- До режима записей путь через MFT не отличался от исходного проекта. Его запускали с правами администратора,
+  только в smoke-тесте (не в приложении), на диске C: этой машины, и он завершился ошибкой
+  "cannot read $MFT record: read=0 err=50": том защищён BitLocker, который блокирует сырые чтения, поэтому
+  AUTO перешёл на обход (3,935,466 узлов за 288 s, итоги в пределах 0.4 % от занятого места тома). Успешной
+  работы на незашифрованном томе NTFS пока не наблюдалось. Возможный путь для зашифрованных томов —
+  `FSCTL_ENUM_USN_DATA`.
+- id узлов при обходе используют 27-битный локальный индекс для каждого потока, как в исходном проекте.
+  Один рабочий поток может хранить около 134 M записей.
+- Имена длиннее 65535 символов обрезаются (`uint16_t nameLen`), как в исходном проекте.
 
-## WarpTree license
+## Лицензия WarpTree
 
 ```
 MIT License

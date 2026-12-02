@@ -1,61 +1,62 @@
-# Third-party notices
+# Уведомления о сторонних компонентах
 
-Explo is licensed under MIT (see [LICENSE](LICENSE)). It includes or redistributes the components
-below, which stay under their own licenses. Full texts are in [licenses/](licenses/).
+Explo распространяется под лицензией MIT (см. [LICENSE](LICENSE)). Он включает или распространяет
+перечисленные ниже компоненты, которые остаются под собственными лицензиями. Полные тексты лежат в [licenses/](licenses/).
 
-## Upstream projects (source code derived into Explo)
+## Upstream-проекты (исходный код, на основе которого сделан Explo)
 
-| Project | License | Copyright | Text |
+| Проект | Лицензия | Авторские права | Текст |
 |---|---|---|---|
 | Chop 0.5.8 | MIT | Copyright (c) 2026 whostea | `licenses/upstream/Chop-LICENSE.txt` |
 | WarpTree 0.3.0 | MIT | Copyright (c) 2026 So2K | `licenses/upstream/WarpTree-LICENSE.txt` |
 | UltraExplorer 1.3.0 | MIT | Copyright (c) 2026 UltraExplorer contributors | `licenses/upstream/UltraExplorer-LICENSE.txt` |
 
-UltraExplorer's own third-party notice is kept unchanged in
+Собственное уведомление UltraExplorer о сторонних компонентах сохранено без изменений в
 `licenses/upstream/UltraExplorer-THIRD-PARTY-NOTICES.md`.
 
-## Libraries Explo ships with now
+## Библиотеки, которые сейчас поставляются с Explo
 
-Listed from the publish output (Windows x64 and Linux x64) and each package's declared license; texts in
-`licenses/third-party/runtime/`. Files the packages ship (SkiaSharp, HarfBuzzSharp, ANGLE) are copied
-unchanged; for packages that declare "MIT" by expression only, the standard MIT text is given with the
-copyright line the package declares.
+Список составлен по результату publish (Windows x64 и Linux x64) и по заявленной лицензии каждого пакета;
+тексты лежат в `licenses/third-party/runtime/`. Файлы, которые поставляются в пакетах (SkiaSharp,
+HarfBuzzSharp, ANGLE), скопированы без изменений; для пакетов, где «MIT» указана только выражением лицензии,
+приведён стандартный текст MIT со строкой об авторских правах, которую заявляет пакет.
 
-| Component | Version | License | Text |
+| Компонент | Версия | Лицензия | Текст |
 |---|---|---|---|
 | Avalonia (Avalonia, .Base, .Controls, .Desktop, .Skia, .Win32, .X11, .FreeDesktop, .Native, .Themes.Fluent, …) | 11.3.23 | MIT, © The AvaloniaUI Project | `Avalonia-LICENSE.txt` |
 | ANGLE (Avalonia.Angle.Windows.Natives, `av_libglesv2.dll`, Windows) | 2.1.25547 | BSD-3-Clause, © The ANGLE Project Authors | `ANGLE-LICENSE.txt` |
-| SkiaSharp and its native Skia library | 2.88.9 | MIT, © Microsoft; Skia and its bundled libraries under their own licenses | `SkiaSharp-LICENSE.txt`, `SkiaSharp-THIRD-PARTY-NOTICES.txt` |
-| HarfBuzzSharp and its native HarfBuzz library | 8.3.1.1 | MIT, © Microsoft; HarfBuzz ("Old MIT") and others | `HarfBuzzSharp-LICENSE.txt`, `HarfBuzzSharp-THIRD-PARTY-NOTICES.txt` |
+| SkiaSharp и его нативная библиотека Skia | 2.88.9 | MIT, © Microsoft; Skia и входящие в неё библиотеки — под собственными лицензиями | `SkiaSharp-LICENSE.txt`, `SkiaSharp-THIRD-PARTY-NOTICES.txt` |
+| HarfBuzzSharp и его нативная библиотека HarfBuzz | 8.3.1.1 | MIT, © Microsoft; HarfBuzz («Old MIT») и другие | `HarfBuzzSharp-LICENSE.txt`, `HarfBuzzSharp-THIRD-PARTY-NOTICES.txt` |
 | MicroCom.Runtime | 0.11.0 | MIT, © Nikita Tsukanov | `MicroCom.Runtime-LICENSE.txt` |
 | Tmds.DBus.Protocol (Linux) | 0.21.3 | MIT, © Tom Deseyn | `Tmds.DBus.Protocol-LICENSE.txt` |
-| .NET runtime (self-contained packages: inside Explo.exe / Explo and the setup) | 10.0.12 | MIT, © .NET Foundation and Contributors; bundled components under their own licenses | `dotnet-runtime-LICENSE.txt`, `dotnet-runtime-THIRD-PARTY-NOTICES.txt` |
-| Windows Desktop runtime, WinForms (inside the Windows setup program only) | 10.0.12 | MIT, © .NET Foundation and Contributors | `dotnet-windowsdesktop-LICENSE.txt` |
+| Среда выполнения .NET (самодостаточные пакеты: внутри Explo.exe / Explo и установщика) | 10.0.12 | MIT, © .NET Foundation and Contributors; входящие в неё компоненты — под собственными лицензиями | `dotnet-runtime-LICENSE.txt`, `dotnet-runtime-THIRD-PARTY-NOTICES.txt` |
+| Windows Desktop runtime, WinForms (только внутри программы установки для Windows) | 10.0.12 | MIT, © .NET Foundation and Contributors | `dotnet-windowsdesktop-LICENSE.txt` |
 
-The native engine (`Explo.Native.dll`) uses only Windows system libraries and the MSVC static
-runtime. Test-only packages (xUnit, Microsoft.NET.Test.Sdk) are not shipped.
+Нативный движок (`Explo.Native.dll`) использует только системные библиотеки Windows и статическую
+среду выполнения MSVC. Пакеты, нужные только для тестов (xUnit, Microsoft.NET.Test.Sdk), не поставляются.
 
-## Planned (carried over from UltraExplorer when those features land)
+## Запланировано (перейдёт из UltraExplorer, когда появятся соответствующие функции)
 
-| Component | Version | License | Status |
+| Компонент | Версия | Лицензия | Статус |
 |---|---|---|---|
-| AvalonEdit | 6.3.1.120 | MIT | upstream notice |
-| Magick.NET-Q8-x64 / ImageMagick | 14.17.2 | Apache-2.0 / ImageMagick license; see `licenses/third-party/preview/magick-net/Notice.txt` | upstream notice |
-| PDFium (bblanchon.PDFium.Win32) | 157.0.8086 | BSD-style + notices in `licenses/third-party/preview/pdfium/` | upstream notice |
-| F3D (external tool) | 3.5.0 | BSD-3-Clause | upstream notice |
-| mpv (external tool) | 20261006 | GPL-2.0-or-later; must stay a separate optional executable | upstream notice |
-| 7-Zip (external DLL/EXE) | 26.04 | LGPL-2.1-or-later, BSD notices, unRAR restriction | upstream notice |
+| AvalonEdit | 6.3.1.120 | MIT | уведомление upstream |
+| Magick.NET-Q8-x64 / ImageMagick | 14.17.2 | Apache-2.0 / ImageMagick license; см. `licenses/third-party/preview/magick-net/Notice.txt` | уведомление upstream |
+| PDFium (bblanchon.PDFium.Win32) | 157.0.8086 | BSD-style + уведомления в `licenses/third-party/preview/pdfium/` | уведомление upstream |
+| F3D (внешний инструмент) | 3.5.0 | BSD-3-Clause | уведомление upstream |
+| mpv (внешний инструмент) | 20261006 | GPL-2.0-or-later; должен оставаться отдельным необязательным исполняемым файлом | уведомление upstream |
+| 7-Zip (внешние DLL/EXE) | 26.04 | LGPL-2.1-or-later, уведомления BSD, ограничение unRAR | уведомление upstream |
 
-Explo itself ships no 7-Zip code or binary. When a 7-Zip executable (`7z.exe`, or `7zz` / `7z` / `7za`
-elsewhere) is installed, Explo runs it as a separate process to list, extract and test the archive formats
-that .NET does not read (7z, rar, iso, cab…). Zip, tar and gzip are read by .NET itself.
+Сам Explo не поставляет ни кода, ни бинарных файлов 7-Zip. Если установлен исполняемый файл 7-Zip (`7z.exe`,
+а на других системах `7zz` / `7z` / `7za`), Explo запускает его отдельным процессом, чтобы просматривать,
+извлекать и проверять архивы тех форматов, которые .NET не читает (7z, rar, iso, cab…). Zip, tar и gzip
+читает сам .NET.
 
-Git (GPL-2.0) is likewise neither shipped nor linked: when an installed `git` is found, Explo runs it as a
-separate process (`git status`) to show the state of repositories. VS Code and terminals are started the
-same way, only when installed.
+Git (GPL-2.0) точно так же не поставляется и не компонуется: если найден установленный `git`, Explo запускает
+его отдельным процессом (`git status`), чтобы показать состояние репозиториев. VS Code и терминалы
+запускаются так же и только если они установлены.
 
-UltraExplorer's WPF-only packages (Nodify, FlaUI, Vortice D3D interop) are not used by Explo.
+Пакеты UltraExplorer, нужные только для WPF (Nodify, FlaUI, Vortice D3D interop), в Explo не используются.
 
-## Not included
+## Не включено
 
-Chop's audio stack: NAudio, NVorbis, NLayer, SoundTouch.Net, Silk.NET.OpenAL, OpenAL Soft.
+Звуковой стек Chop: NAudio, NVorbis, NLayer, SoundTouch.Net, Silk.NET.OpenAL, OpenAL Soft.

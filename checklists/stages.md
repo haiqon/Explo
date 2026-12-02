@@ -1,240 +1,240 @@
-# Development stages
+# Этапы разработки
 
-Each stage is done when it builds with no warnings, its tests pass, the UI was checked with
-`Explo --shot`, and `PROJECT_STATUS.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md` and `CREDITS.md` say
-what changed. Destructive tests run only in temporary folders.
+Этап считается завершённым, когда он собирается без предупреждений, его тесты проходят, UI проверен через
+`Explo --shot`, а в `PROJECT_STATUS.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md` и `CREDITS.md` описано,
+что изменилось. Разрушающие тесты запускаются только во временных папках.
 
-## 01 First running application: done
+## 01 Первое работающее приложение: готово
 
-- [x] Avalonia + Skia surface, Stage frame loop, headless `--shot`
-- [x] Native engine (WarpTree) behind the C ABI; managed walk fallback; parity test
-- [x] Map, search, info panel, previews, Settings → General / About & Credits
+- [x] Поверхность Avalonia + Skia, цикл кадров Stage, `--shot` без окна
+- [x] Нативный движок (WarpTree) за C ABI; управляемый обход как запасной вариант; тест паритета
+- [x] Карта, поиск, информационная панель, предпросмотр, Settings → General / About & Credits
 
-## 02 File operations + Shell: done
+## 02 Файловые операции + Shell: готово
 
-- [x] Copy, cut, paste, move, rename, duplicate, new folder, new text file
-- [x] Recycle Bin (Windows, with restore) and freedesktop trash; permanent delete behind a confirmation
-- [x] Open, Open with, Windows Properties, in-app Properties
-- [x] Native Shell context menu ("More options (Windows)…"), delete and rename verbs run by Explo
-- [x] Drag and drop in, out and within the map
-- [x] Multiple selection: Ctrl, Shift, box, Ctrl+A
-- [x] Clipboard compatible with Explorer (CF_HDROP + Preferred DropEffect)
-- [x] Background queue, progress panel, cancel, conflict and error dialogs, Skip all
-- [x] Undo of reversible steps (never destroys: undoing a copy trashes it)
-- [x] Index updated in place after each operation; ids, selection and camera kept
-- [x] Tests in temporary folders (16), screenshots of menu and dialogs
-- [ ] Manual QA on the real window: `manual-qa.md`
+- [x] Копирование, вырезание, вставка, перемещение, переименование, дублирование, новая папка, новый текстовый файл
+- [x] Корзина (Windows, с восстановлением) и корзина freedesktop; безвозвратное удаление только после подтверждения
+- [x] Open, Open with, Windows Properties, Properties внутри приложения
+- [x] Нативное контекстное меню Shell ("More options (Windows)…"), команды удаления и переименования выполняет Explo
+- [x] Перетаскивание на карту, с карты и внутри неё
+- [x] Множественный выбор: Ctrl, Shift, рамка, Ctrl+A
+- [x] Буфер обмена, совместимый с Проводником (CF_HDROP + Preferred DropEffect)
+- [x] Фоновая очередь, панель прогресса, отмена, диалоги конфликтов и ошибок, Skip all
+- [x] Undo обратимых шагов (ничего не уничтожает: отмена копирования отправляет копию в корзину)
+- [x] Индекс обновляется на месте после каждой операции; id, выделение и камера сохраняются
+- [x] Тесты во временных папках (16), снимки экрана меню и диалогов
+- [ ] Ручной QA в настоящем окне: `manual-qa.md`
 
-## 03 Live change watching: done
+## 03 Отслеживание изменений на лету: готово
 
-- [x] `IChangeWatcher` / `IChangeWatcherFactory` in shared code; file system events everywhere
-- [x] USN journal on NTFS without elevation (folder handle + unprivileged read), measured and tested
-- [x] Batching (150 ms quiet / 500 ms longest wait), overflow → one rescan
-- [x] Renames and moves keep node ids (journal file ids; delete+create folding for file system events)
-- [x] Changes during a scan are kept and applied when the index lands
-- [x] Folder re-reads spread over frames (4 ms budget), camera and selection preserved
-- [x] Settings switch and status in the header pill
-- [x] End-to-end test: external rename, move, folder rename, create, delete behind a running Stage
+- [x] `IChangeWatcher` / `IChangeWatcherFactory` в общем коде; события файловой системы везде
+- [x] Журнал USN на NTFS без повышения прав (дескриптор папки + чтение без привилегий), измерено и протестировано
+- [x] Пакетирование (150 ms тишины / 500 ms самое долгое ожидание), переполнение → одно пересканирование
+- [x] Переименования и перемещения сохраняют id узлов (id файлов из журнала; сворачивание удаления+создания для событий файловой системы)
+- [x] Изменения во время сканирования сохраняются и применяются, когда индекс готов
+- [x] Перечитывание папок распределяется по кадрам (бюджет 4 ms), камера и выделение сохраняются
+- [x] Переключатель в настройках и статус в плашке заголовка
+- [x] Сквозной тест: внешние переименование, перемещение, переименование папки, создание, удаление за спиной работающего Stage
 
-## 04 WarpTree visualization modes: done
+## 04 Режимы визуализации WarpTree: готово
 
-- [x] Algorithms ported into Explo.Visualization: cushion treemap, circle packing, slices, L-tree, city
-- [x] Classic, Tiles, Bubbles, Sunburst, Flame graph, Tree, City drawn with Skia in Explo's palette
-- [x] Shared index, selection, hover, search filter, cut marks, drop target, focus folder, live updates
-- [x] Glass view switcher (WarpTree's icons), keys 1 to 8, mode saved in the workspace
-- [x] Layout invariant tests per algorithm; click, double-click and live-update tests on a Stage
-- [x] Screenshots of every view at 100 % and 150 %
-- [ ] Hand check of orbit/pan feel in the city and the zoom transitions on a live display
+- [x] Алгоритмы перенесены в Explo.Visualization: cushion treemap, упаковка кругов, срезы, L-дерево, город
+- [x] Classic, Tiles, Bubbles, Sunburst, Flame graph, Tree, City рисуются через Skia в палитре Explo
+- [x] Общие индекс, выделение, наведение, поисковый фильтр, метки вырезания, цель перетаскивания, папка фокуса, обновления на лету
+- [x] Стеклянный переключатель видов (иконки WarpTree), клавиши от 1 до 8, режим сохраняется в рабочем пространстве
+- [x] Тесты инвариантов раскладки для каждого алгоритма; тесты щелчка, двойного щелчка и обновления на лету на Stage
+- [x] Снимки экрана каждого вида при 100 % и 150 %
+- [ ] Ручная проверка ощущения от вращения/панорамирования в городе и переходов масштаба на живом дисплее
 
-## 05 Tabs and Split View: done
+## 05 Вкладки и разделённый вид: готово
 
-- [x] Per-tab state (`Pane`): root, index, watcher, selection, search, camera, view
-- [x] Background results go to the tab that started them; closed tabs drop theirs
-- [x] Tab strip: new, duplicate, close, cycle, drag to reorder, scanning indicator, view icon per tab
-- [x] Split view with a draggable divider; input to the side last used; open a folder on the other side
-- [x] File operations update every tab whose root they touch; hidden tabs stay live
-- [x] Saved and restored with the workspace
-- [x] Tests: per-tab state, duplicate, split input and live updates, reorder, save/restore
-- [ ] Hand check of dragging files between the two sides with the real mouse
+- [x] Состояние на вкладку (`Pane`): корень, индекс, наблюдатель, выделение, поиск, камера, вид
+- [x] Фоновые результаты попадают во вкладку, которая их запустила; закрытые вкладки свои отбрасывают
+- [x] Полоса вкладок: новая, дубликат, закрыть, переключение по кругу, перетаскивание для смены порядка, индикатор сканирования, иконка вида на каждой вкладке
+- [x] Разделённый вид с перетаскиваемым разделителем; ввод идёт в сторону, использованную последней; открытие папки на другой стороне
+- [x] Файловые операции обновляют каждую вкладку, чей корень они затрагивают; скрытые вкладки продолжают обновляться
+- [x] Сохраняется и восстанавливается вместе с рабочим пространством
+- [x] Тесты: состояние на вкладку, дубликат, ввод и обновления на лету в разделённом виде, смена порядка, сохранение/восстановление
+- [ ] Ручная проверка перетаскивания файлов между двумя сторонами настоящей мышью
 
-## 06 Universal Quick Look: done
+## 06 Универсальный Quick Look: готово
 
-- [x] Providers: image, text/code, zip-family archives, hex with signature, Windows thumbnail handlers
-- [x] Overlay: spring from the item, zoom/pan, scrolling, previous/next with the selection following
-- [x] Folder summary; actions Open / Open with / Show in folder / Go there; menu item and Space
-- [x] Tests: each provider on real files, Windows thumbnail of a PNG, keyboard on a Stage
-- [x] Checked by hand on this machine: a video frame comes from the Windows handler; PDF has no
-      thumbnail handler installed here, so it falls back to bytes + "PDF document"
-- [ ] PDF pages and media playback without a Windows handler (needs PDFium / mpv as separate components)
+- [x] Поставщики: изображения, текст/код, архивы семейства zip, hex с сигнатурой, обработчики миниатюр Windows
+- [x] Оверлей: пружинное появление из элемента, масштаб/панорамирование, прокрутка, предыдущий/следующий с выделением, следующим за ними
+- [x] Сводка по папке; действия Open / Open with / Show in folder / Go there; пункт меню и Space
+- [x] Тесты: каждый поставщик на настоящих файлах, миниатюра Windows для PNG, клавиатура на Stage
+- [x] Проверено вручную на этой машине: кадр видео приходит от обработчика Windows; для PDF здесь не
+      установлен обработчик миниатюр, поэтому он откатывается к байтам + "PDF document"
+- [ ] Страницы PDF и воспроизведение медиа без обработчика Windows (нужны PDFium / mpv как отдельные компоненты)
 
-## 07 Archive Manager: done
+## 07 Менеджер архивов: готово
 
-- [x] Formats: zip / tar / tar.gz / gz by .NET; 7z, rar, iso, cab… through an installed 7-Zip process
-- [x] Archive tab: listing as an index (implied folders, sizes), every view, read-only with messages
-- [x] Open / Open with / Quick Look / Copy from inside an archive through a temporary cache; nested archives
-- [x] Extract here, Extract to "name", Extract to… (selection or all), Compress to zip, Test archive
-- [x] Queue: progress, cancel, conflicts, Undo; staging folder; zip-slip and link refusal
-- [x] Zone.Identifier copied onto extracted files (Windows)
-- [x] Tests: formats, unsafe names, index, extract (conflict, picked entries, named folder), zip slip,
-      compress round trip, test good/damaged, tar.gz, cache and nested archives, 7-Zip backend with
-      a password-protected archive, zone mark, read-only tab
-- [ ] Password prompt; writing into archives; drag out of an archive tab
-- [ ] Hand check with the real mouse: double-click an archive, extract by menu, Open with from inside
+- [x] Форматы: zip / tar / tar.gz / gz средствами .NET; 7z, rar, iso, cab… через установленный процесс 7-Zip
+- [x] Вкладка архива: список как индекс (подразумеваемые папки, размеры), все виды, только чтение с сообщениями
+- [x] Open / Open with / Quick Look / Copy изнутри архива через временный кеш; вложенные архивы
+- [x] Extract here, Extract to "name", Extract to… (выделенное или всё), Compress to zip, Test archive
+- [x] Очередь: прогресс, отмена, конфликты, Undo; промежуточная папка; отказ при zip-slip и ссылках
+- [x] Zone.Identifier копируется на распакованные файлы (Windows)
+- [x] Тесты: форматы, небезопасные имена, индекс, распаковка (конфликт, выбранные записи, папка с именем), zip slip,
+      сжатие и распаковка обратно, проверка целого/повреждённого, tar.gz, кеш и вложенные архивы, бэкенд 7-Zip с
+      архивом под паролем, метка зоны, вкладка только для чтения
+- [ ] Запрос пароля; запись в архивы; перетаскивание из вкладки архива
+- [ ] Ручная проверка настоящей мышью: двойной щелчок по архиву, распаковка через меню, Open with изнутри
 
-## 08 Advanced Search: done
+## 08 Расширенный поиск: готово
 
-- [x] Query language ported from UltraExplorer (phrases, patterns, OR, NOT, ext/file/folder/path/wfn)
-- [x] Index filters: size (comparisons, ranges, names), type, depth, regex; values that don't parse are shown
-- [x] On-disk filters for the remaining candidates: dm:/dc: (named spans, last N units, dates, ranges), content:
-- [x] Ranking ported from UltraExplorer's SearchRanking; sort:size|name|date
-- [x] Results panel: chips, highlights, folder, size, keyboard, wheel, progress; recent searches; syntax help
+- [x] Язык запросов перенесён из UltraExplorer (фразы, шаблоны, OR, NOT, ext/file/folder/path/wfn)
+- [x] Фильтры по индексу: размер (сравнения, диапазоны, названия), тип, глубина, regex; значения, которые не разбираются, показываются
+- [x] Фильтры по диску для оставшихся кандидатов: dm:/dc: (именованные промежутки, последние N единиц, даты, диапазоны), content:
+- [x] Ранжирование перенесено из SearchRanking в UltraExplorer; sort:size|name|date
+- [x] Панель результатов: чипы, подсветка, папка, размер, клавиатура, колесо, прогресс; недавние запросы; справка по синтаксису
 - [x] "Search in this folder"
-- [x] Tests: language, index filters, bad values, size/date parsing, dates and contents on disk (block
-      boundary, UTF-16, binary skip), ranking and highlights, panel keys on a Stage
-- [ ] Machine-wide search (an index of every drive, or Everything as an optional backend)
+- [x] Тесты: язык, фильтры по индексу, плохие значения, разбор размеров/дат, даты и содержимое на диске (граница
+      блока, UTF-16, пропуск двоичных), ранжирование и подсветка, клавиши панели на Stage
+- [ ] Поиск по всей машине (индекс всех дисков или Everything как необязательный бэкенд)
 
-## 09 Duplicate Finder: done
+## 09 Поиск дубликатов: готово
 
-- [x] Engine: size groups from the index, SHA-256 of head + tail, SHA-256 of the whole file; progress, cancel
-- [x] Never downloads online-only cloud files; hard links counted once (Windows file IDs)
-- [x] Card: groups by wasted space, marks, keep oldest / newest / shortest path, min size, reveal on the map
-- [x] Recycle Bin through the queue with Undo; never every copy of a group; changed files left alone
-- [x] Tests: identical vs equal-edges-different-middle, empty files, min size, hard links, cancel, the
-      card's trash flow on a Stage (refusal, keep-one, changed file, Undo)
-- [ ] Hash cache between runs; replace copies with hard links
+- [x] Движок: группы по размеру из индекса, SHA-256 начала + конца, SHA-256 всего файла; прогресс, отмена
+- [x] Никогда не скачивает облачные файлы, доступные только онлайн; жёсткие ссылки считаются один раз (file ID Windows)
+- [x] Карточка: группы по занятому впустую месту, отметки, оставить самый старый / самый новый / с самым коротким путём, минимальный размер, показ на карте
+- [x] Корзина через очередь с Undo; никогда не все копии группы; изменившиеся файлы не трогаются
+- [x] Тесты: одинаковые против одинаковых краёв с разной серединой, пустые файлы, минимальный размер, жёсткие ссылки, отмена,
+      сценарий удаления в корзину из карточки на Stage (отказ, оставить одну, изменившийся файл, Undo)
+- [ ] Кеш хешей между запусками; замена копий жёсткими ссылками
 
-## 10 Smart Cleanup: done
+## 10 Умная очистка: готово
 
-- [x] Rules: project-aware build output (node_modules, bin/obj, target, Gradle, web caches, .vs), Python
-      caches, OS junk, Office locks, old temp files and dumps, old logs, old installers in Downloads,
-      large files untouched for a year, empty folders; .git and system folders never offered
-- [x] Card: categories with safety tags and sizes, the picked category's items (reveal on click)
-- [x] Recycle Bin through the queue with Undo; confirmation for rebuildable and review categories
-- [x] Tests: every rule on a temp tree (including what must not match), the card's trash and Undo,
-      the confirmation for node_modules
-- [ ] Browser and app caches outside the open folder (per-app locations)
+- [x] Правила: результаты сборки с учётом проекта (node_modules, bin/obj, target, Gradle, веб-кеши, .vs), кеши
+      Python, мусор ОС, блокировки Office, старые временные файлы и дампы, старые логи, старые установщики в Downloads,
+      большие файлы, не тронутые год, пустые папки; .git и системные папки никогда не предлагаются
+- [x] Карточка: категории с метками безопасности и размерами, элементы выбранной категории (показ по щелчку)
+- [x] Корзина через очередь с Undo; подтверждение для пересобираемых категорий и категорий на проверку
+- [x] Тесты: каждое правило на временном дереве (включая то, что не должно совпасть), удаление в корзину и Undo из карточки,
+      подтверждение для node_modules
+- [ ] Кеши браузеров и приложений вне открытой папки (расположения для каждого приложения)
 
-## 11 Disk Timeline: done
+## 11 Хронология диска: готово
 
-- [x] Snapshots after scans (hourly limit), by hand, retention (first kept), per-root store
-- [x] Diff naming the folder that changed, not every ancestor; no false "gone" for folders under the threshold
-- [x] Card: chart, compared span, change list with bars, reveal on click; setting to turn it off
-- [x] Tests: hourly limit, manual snapshots, diff, retention, scan → snapshot → card on a Stage
-- [x] The test run uses its own state folder (module initializer)
+- [x] Снимки после сканирований (не чаще раза в час), вручную, хранение (первый сохраняется), хранилище на каждый корень
+- [x] Разница называет изменившуюся папку, а не каждого предка; нет ложных "исчезла" для папок ниже порога
+- [x] Карточка: график, сравниваемый промежуток, список изменений с полосами, показ по щелчку; настройка для отключения
+- [x] Тесты: ограничение раз в час, ручные снимки, разница, хранение, сканирование → снимок → карточка на Stage
+- [x] Тестовый прогон использует собственную папку состояния (инициализатор модуля)
 
-## 12 Spatial Workspaces: done
+## 12 Пространственные рабочие пространства: готово
 
-- [x] Named workspaces: tabs (root, view, selection, camera), split; automatic workspace before switching
-- [x] Places with camera: fly back in the tab that has the root, or open one
-- [x] Marks: colour and note by path, on map cards and in the info panel, following Explo's renames/moves and Undo
-- [x] Spaces card (Ctrl+B) with the three lists; "Mark…" and "Pin to places" in the menu
-- [x] Restored tabs keep their camera (was a known gap)
-- [x] Tests: store round trip and mark moves, workspace reopen with split and camera, places in and across
-      tabs, marks through rename and Undo, camera across a restart
-- [ ] Marks in the other views; the shelf
+- [x] Именованные рабочие пространства: вкладки (корень, вид, выделение, камера), разделение; автоматическое рабочее пространство перед переключением
+- [x] Места с камерой: перелёт обратно во вкладке, где открыт этот корень, или открытие новой
+- [x] Метки: цвет и заметка по пути, на карточках карты и в информационной панели, следуют за переименованиями/перемещениями в Explo и Undo
+- [x] Карточка Spaces (Ctrl+B) с тремя списками; "Mark…" и "Pin to places" в меню
+- [x] Восстановленные вкладки сохраняют камеру (было известным пробелом)
+- [x] Тесты: сохранение и загрузка хранилища и перемещение меток, повторное открытие рабочего пространства с разделением и камерой, места внутри вкладки и между
+      вкладками, метки при переименовании и Undo, камера после перезапуска
+- [ ] Метки в остальных видах; полка
 
-## 13 Developer Workspace: done
+## 13 Рабочее пространство разработчика: готово
 
-- [x] git found on PATH or in Program Files, run as a process with optional locks off; porcelain v2 parser
-      (ordinary, renamed, unmerged, untracked; branch, upstream, ahead/behind; non-ASCII paths)
-- [x] Repositories found from the index (.git folders and files) and the folder around the root, max 50
-- [x] Map dots for changed items, folder rings rolled up to the repository; deleted files on their folder
-- [x] Info panel: branch, ahead/behind or "no upstream", the item's change or "changes inside (n)"
-- [x] Refresh after watcher changes (debounced), on the card's Refresh and F5; new .git starts a search
-- [x] Repositories card: branch, change summary, project kinds; Go, Terminal, VS Code
-- [x] "Open terminal here" and "Open in VS Code" (only when installed) in the menus
-- [x] Tests: parser, a real repository (modified, deleted, untracked non-ASCII, not-a-repo), map badges
-      following an edit and a commit on a Stage
-- [ ] Not tested by hand: the terminal and VS Code actually opening from a click (process start only
-      checked by reading the code; no automated check launches them)
+- [x] git находится в PATH или в Program Files, запускается как процесс с отключёнными необязательными блокировками; парсер porcelain v2
+      (обычные, переименованные, неслитые, неотслеживаемые; ветка, upstream, ahead/behind; пути не в ASCII)
+- [x] Репозитории находятся по индексу (папки и файлы .git) и по папке вокруг корня, максимум 50
+- [x] Точки на карте у изменённых элементов, кольца папок сводятся до репозитория; удалённые файлы отображаются на своей папке
+- [x] Информационная панель: ветка, ahead/behind или "no upstream", изменение элемента или "changes inside (n)"
+- [x] Обновление после изменений от наблюдателя (с задержкой), по Refresh в карточке и F5; новый .git запускает поиск
+- [x] Карточка Repositories: ветка, сводка изменений, типы проектов; Go, Terminal, VS Code
+- [x] "Open terminal here" и "Open in VS Code" (только если установлен) в меню
+- [x] Тесты: парсер, настоящий репозиторий (изменённый, удалённый, неотслеживаемый с не-ASCII именем, не репозиторий), значки на карте,
+      следующие за правкой и коммитом на Stage
+- [ ] Не проверено вручную: действительное открытие терминала и VS Code по щелчку (запуск процесса проверен только
+      чтением кода; никакая автоматическая проверка их не запускает)
 
-## 14 Command Palette: done
+## 14 Палитра команд: готово
 
-- [x] Ctrl+K and Ctrl+Shift+P open it over the map; typed text goes to it, not to the search box
-- [x] Every menu and keyboard command, with shortcut and a greyed state when it does not apply
-- [x] Go-to entries: other tabs, workspaces, places, repositories, recent searches, an existing path
-- [x] Fuzzy matching with word-start and run bonuses, multi-word, keywords, highlighted letters
-- [x] Recent commands first (kept in the workspace state), ranked higher while typing
-- [x] Keys (↑ ↓ PgUp PgDn Enter Esc Backspace Ctrl+Backspace), hover, click, click outside closes
-- [x] Tests: matcher ranking, open/filter/run by keys, recent order, Escape, keywords, views, paths
-- [ ] Not tested by hand: the palette with a real keyboard and mouse in the window
+- [x] Ctrl+K и Ctrl+Shift+P открывают её поверх карты; набираемый текст идёт в неё, а не в поле поиска
+- [x] Все команды меню и клавиатуры, с сочетанием клавиш и серым состоянием, когда команда неприменима
+- [x] Записи для перехода: другие вкладки, рабочие пространства, места, репозитории, недавние запросы, существующий путь
+- [x] Нечёткое сопоставление с бонусами за начало слова и непрерывные совпадения, несколько слов, ключевые слова, подсвеченные буквы
+- [x] Недавние команды первыми (хранятся в состоянии рабочего пространства), при наборе ранжируются выше
+- [x] Клавиши (↑ ↓ PgUp PgDn Enter Esc Backspace Ctrl+Backspace), наведение, щелчок, щелчок снаружи закрывает
+- [x] Тесты: ранжирование сопоставителя, открытие/фильтрация/запуск клавишами, порядок недавних, Escape, ключевые слова, виды, пути
+- [ ] Не проверено вручную: палитра с настоящими клавиатурой и мышью в окне
 
-## 15 Automation System: done
+## 15 Система автоматизации: готово
 
-- [x] Rule model and store (rules.json; unreadable file kept aside, never overwritten)
-- [x] Planner: search-language conditions (index terms and on-disk dates/contents), subfolders, skips
-      .git/system folders and reparse points, never re-reads its own destination, at most 20,000 files
-- [x] Destination tokens ({type} {ext} {yyyy} {MM} {dd} {date:…} {parent}) and rename tokens ({name}
-      {ext} {n} {n:000} {date:…} {parent} {type}); checks with readable messages
-- [x] Nothing overwritten: taken destinations and shared names are left alone and listed as such
-- [x] Card: rule list, editor (input dialogs, folder picker, this tab's folder), live preview, Run now,
-      Duplicate, Delete (confirmed); trash runs confirmed
-- [x] Runs through the operation queue (one op per destination folder or rename): progress and Undo
-- [x] Rules that run by themselves: watcher per folder, debounce, files must be settled and unlocked;
-      one process only (exclusive automation.lock);
-      never for trash rules
-- [x] Palette: "Automation…" and "Run rule: …"; menus: "Automation…", "New rule for this folder…"
-- [x] Tests: planning by type/date with skips, own destination excluded, rename counters and clashes,
-      checks, store round trip and unreadable file, run + Undo + confirmed trash on a Stage, a rule
-      running by itself and stopping when switched off
-- [ ] Not tested by hand: editing a rule through the dialogs and the folder picker in the window
+- [x] Модель и хранилище правил (rules.json; нечитаемый файл откладывается в сторону и никогда не перезаписывается)
+- [x] Планировщик: условия на языке поиска (термины индекса и даты/содержимое на диске), подпапки, пропуск
+      .git/системных папок и точек повторного анализа, никогда не перечитывает собственную папку назначения, не более 20,000 файлов
+- [x] Токены назначения ({type} {ext} {yyyy} {MM} {dd} {date:…} {parent}) и токены переименования ({name}
+      {ext} {n} {n:000} {date:…} {parent} {type}); проверки с понятными сообщениями
+- [x] Ничего не перезаписывается: занятые места назначения и совпадающие имена не трогаются и помечаются как таковые в списке
+- [x] Карточка: список правил, редактор (диалоги ввода, выбор папки, папка этой вкладки), живой предпросмотр, Run now,
+      Duplicate, Delete (с подтверждением); запуски с удалением в корзину подтверждаются
+- [x] Выполнение через очередь операций (одна операция на папку назначения или переименование): прогресс и Undo
+- [x] Правила, которые срабатывают сами: наблюдатель на папку, задержка, файлы должны устояться и быть разблокированы;
+      только один процесс (эксклюзивный automation.lock);
+      никогда для правил удаления в корзину
+- [x] Палитра: "Automation…" и "Run rule: …"; меню: "Automation…", "New rule for this folder…"
+- [x] Тесты: планирование по типу/дате с пропусками, исключение собственной папки назначения, счётчики и конфликты переименования,
+      проверки, сохранение и загрузка хранилища и нечитаемый файл, запуск + Undo + подтверждённое удаление в корзину на Stage, правило,
+      срабатывающее само и останавливающееся при выключении
+- [ ] Не проверено вручную: редактирование правила через диалоги и выбор папки в окне
 
-## 16 Linux compatibility: done as far as this machine allows
+## 16 Совместимость с Linux: готово, насколько позволяет эта машина
 
-- [x] `Explo.Platform.Linux`: shell (xdg-open, FileManager1.ShowItems over dbus-send, fallback), file
-      clipboard (wl-clipboard / xclip; gnome-copied-files or uri-list), registered behind IsLinux()
-- [x] Walk skips pseudo filesystems from /proc/self/mountinfo (octal escapes handled)
-- [x] SameVolume from the mount table on Linux (moves across mounts copy then delete; trash refuses them)
-- [x] Path comparisons in new code follow the platform (case-sensitive on Linux)
-- [x] Trash named by platform in every message and command
-- [x] `dotnet publish -r linux-x64` builds; the Windows native DLL is left out of it
-- [x] Tests (on Windows): mountinfo parsing, mount lookup, file URIs, clipboard formats
-- [ ] Run on Linux: not possible here (no Linux machine, VM, WSL or Docker); see manual-qa.md "Linux"
+- [x] `Explo.Platform.Linux`: оболочка (xdg-open, FileManager1.ShowItems через dbus-send, запасной вариант), файловый
+      буфер обмена (wl-clipboard / xclip; gnome-copied-files или uri-list), регистрируется при IsLinux()
+- [x] Обход пропускает псевдофайловые системы из /proc/self/mountinfo (восьмеричные escape-последовательности обрабатываются)
+- [x] SameVolume по таблице монтирования в Linux (перемещение между точками монтирования копирует, затем удаляет; корзина такие отклоняет)
+- [x] Сравнение путей в новом коде следует платформе (с учётом регистра в Linux)
+- [x] Корзина называется по-платформенному в каждом сообщении и команде
+- [x] `dotnet publish -r linux-x64` собирается; нативная DLL для Windows в сборку не попадает
+- [x] Тесты (в Windows): разбор mountinfo, поиск точки монтирования, file URI, форматы буфера обмена
+- [ ] Запуск на Linux: здесь невозможен (нет ни машины с Linux, ни VM, ни WSL, ни Docker); см. раздел "Linux" в manual-qa.md
 
-## 17 Performance optimization: done
+## 17 Оптимизация производительности: готово
 
-- [x] `Explo --bench` (Release): scan, every view settled and flying, `--nodraw` for Explo's own work,
-      KB per frame, collections, search latency, memory
-- [x] Baseline on 1.04 M items; hot spots: per-item SKPaint/SKShader/SKPath, boxed child enumerators,
-      extension substrings, tree layout lists and closures, City buffer copies and box-comparing sort
-- [x] Fixed each; results in docs/PERFORMANCE.md (before/after tables)
-- [x] Pixel comparison with the previous build (map identical; other views within rounding, see doc)
-- [x] PerformanceTests: every view under 400 KB per settled frame (fails on the previous build)
-- [ ] City spatial grid, cached tree layout: measured, not done (docs/PERFORMANCE.md "Not done")
+- [x] `Explo --bench` (Release): сканирование, каждый вид в покое и в полёте, `--nodraw` для собственной работы Explo,
+      KB на кадр, сборки мусора, задержка поиска, память
+- [x] Базовый замер на 1.04 M элементов; горячие точки: SKPaint/SKShader/SKPath на каждый элемент, упакованные перечислители дочерних элементов,
+      подстроки расширений, списки и замыкания раскладки дерева, копии буфера City и сортировка со сравнением коробок
+- [x] Каждая исправлена; результаты в docs/PERFORMANCE.md (таблицы до/после)
+- [x] Попиксельное сравнение с предыдущей сборкой (карта идентична; остальные виды в пределах округления, см. документ)
+- [x] PerformanceTests: каждый вид укладывается в 400 KB на кадр в покое (на предыдущей сборке тест падает)
+- [ ] Пространственная сетка City, кешируемая раскладка дерева: измерено, не сделано (docs/PERFORMANCE.md "Not done")
 
-## 18 Release QA: done
+## 18 Выпускной QA: готово
 
-- [x] Suite stable in Debug and Release; measurement tests run alone (`[Collection("measurements")]`)
-- [x] Real window start and close with a scratch state folder; shots at small size and 2x
-- [x] Attribution audit (CREDITS rows for every file naming an upstream origin)
-- [x] License texts of every shipped library in `licenses/third-party/runtime/`, THIRD-PARTY-NOTICES
-- [x] docs/QA_REPORT.md second part: results, fixes, what could not be tested here
+- [x] Набор тестов стабилен в Debug и Release; измерительные тесты выполняются отдельно (`[Collection("measurements")]`)
+- [x] Запуск и закрытие настоящего окна с временной папкой состояния; снимки в маленьком размере и 2x
+- [x] Аудит атрибуции (строки CREDITS для каждого файла, где указан исходный проект)
+- [x] Тексты лицензий всех поставляемых библиотек в `licenses/third-party/runtime/`, THIRD-PARTY-NOTICES
+- [x] Вторая часть docs/QA_REPORT.md: результаты, исправления, что здесь проверить не удалось
 
-## 19 Installer and portable builds: done
+## 19 Установщик и портативные сборки: готово
 
-- [x] App icon from `icons/` (`Explo --icon assets\explo.ico icons`), on the exe, the window, the setup,
-      the header and About
-- [x] `scripts/package.ps1`: single-file publish, setup, portable zip, Linux tar.gz
-- [x] Setup ported from Chop (`installer/Explo.Setup`): per-user, shortcuts, uninstall entry, silent mode
-- [x] Install manifest; upgrade removes dropped files and renames files in use; zip-slip refused
-- [x] `Explo --uninstall`: only recorded files, own shortcuts and own entry; user files and settings stay
-- [x] Portable mode (`Explo.portable` → `Data` beside the exe)
-- [x] Checked in temporary folders: silent install, reinstall over a running copy, uninstall, portable start
-- [x] Self-contained by default (`-FrameworkDependent` for the small variant); .NET runtime license and
-      notices shipped; checked with every .NET lookup pointed at an empty folder (no installed .NET loaded)
-- [ ] Smaller setup (trimming; the setup reusing Explo's runtime)
-- [ ] Code signing; automatic updates
-- [ ] Install with shortcuts/registry and uninstall from Settings → Apps by hand (manual-qa.md)
+- [x] Иконка приложения из `icons/` (`Explo --icon assets\explo.ico icons`) на exe, окне, установщике,
+      в заголовке и в About
+- [x] `scripts/package.ps1`: публикация в один файл, установщик, портативный zip, Linux tar.gz
+- [x] Установщик перенесён из Chop (`installer/Explo.Setup`): для текущего пользователя, ярлыки, запись для удаления, тихий режим
+- [x] Манифест установки; обновление удаляет исключённые файлы и переименовывает используемые; zip-slip отклоняется
+- [x] `Explo --uninstall`: только записанные файлы, собственные ярлыки и собственная запись; пользовательские файлы и настройки остаются
+- [x] Портативный режим (`Explo.portable` → `Data` рядом с exe)
+- [x] Проверено во временных папках: тихая установка, переустановка поверх запущенной копии, удаление, портативный запуск
+- [x] По умолчанию самодостаточная сборка (`-FrameworkDependent` для маленького варианта); лицензия и
+      уведомления среды выполнения .NET поставляются; проверено, когда все поиски .NET направлены в пустую папку (установленный .NET не загружается)
+- [ ] Уменьшить установщик (обрезка; установщик использует среду выполнения Explo)
+- [ ] Подпись кода; автоматические обновления
+- [ ] Ручная установка с ярлыками/реестром и удаление через Settings → Apps (manual-qa.md)
 
-## 20 Delete animation (shredder): done
+## 20 Анимация удаления (шредер): готово
 
-- [x] See `checklists/SHRED_EFFECT_CHECKLIST.md` (27 tasks) and `docs/SHRED_EFFECT_*.md`
-- [ ] Hands-on check in the real window
+- [x] См. `checklists/SHRED_EFFECT_CHECKLIST.md` (27 задач) и `docs/SHRED_EFFECT_*.md`
+- [ ] Ручная проверка в настоящем окне
 
-## Next
+## Дальше
 
 
 
-- [ ] Quick Look backends (PDF, media)
-- [ ] Release pipeline (CI version stamping, signing, license bundle check)
-- [ ] Linux backend (shell, clipboard, scanner)
+- [ ] Бэкенды Quick Look (PDF, медиа)
+- [ ] Конвейер выпуска (проставление версии в CI, подпись, проверка комплекта лицензий)
+- [ ] Бэкенд Linux (оболочка, буфер обмена, сканер)

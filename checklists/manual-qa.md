@@ -1,65 +1,65 @@
-# Manual QA on the real window
+# Ручная проверка в настоящем окне
 
-What tests and headless screenshots cannot cover: other programs, system dialogs, real mouse and
-keyboard. Run Explo **not** as administrator, on a scratch folder (never on real data):
+То, что не покрывают тесты и снимки без окна: другие программы, системные диалоги, настоящие мышь и
+клавиатура. Запускайте Explo **не** от имени администратора и на временной папке (никогда на настоящих данных):
 
 ```powershell
 mkdir $env:TEMP\explo-qa; dotnet run --project src\Explo.App -- $env:TEMP\explo-qa
 ```
 
-## Clipboard with Explorer
+## Буфер обмена вместе с Проводником
 
-- [ ] Copy files in Explorer, Ctrl+V on a folder in Explo: copied there
-- [ ] Cut in Explorer, paste in Explo: moved; Explorer no longer shows them
-- [ ] Ctrl+C in Explo, paste in Explorer: copied; Ctrl+X in Explo, paste in Explorer: moved
-- [ ] Cut items are dimmed in Explo until something else is copied anywhere
+- [ ] Скопировать файлы в Проводнике, Ctrl+V на папке в Explo: файлы скопированы туда
+- [ ] Вырезать в Проводнике, вставить в Explo: файлы перемещены; Проводник их больше не показывает
+- [ ] Ctrl+C в Explo, вставить в Проводнике: скопированы; Ctrl+X в Explo, вставить в Проводнике: перемещены
+- [ ] Вырезанные элементы в Explo затемнены, пока где-нибудь не будет скопировано что-то другое
 
-## Drag and drop
+## Перетаскивание
 
-- [ ] Drag from Explorer onto a folder card: green outline, "Move/Copy … to …" label, drop works
-- [ ] Shift / Ctrl while dragging change the label and the result
-- [ ] Drag from Explo onto the desktop or an Explorer window
-- [ ] Drag within Explo onto another folder; dropping onto itself or its own subfolder is refused
+- [ ] Перетащить из Проводника на карточку папки: зелёная обводка, подпись «Move/Copy … to …», сброс работает
+- [ ] Shift / Ctrl во время перетаскивания меняют подпись и результат
+- [ ] Перетащить из Explo на рабочий стол или в окно Проводника
+- [ ] Перетащить внутри Explo на другую папку; сброс на саму себя или в собственную подпапку отклоняется
 
-## Shell
+## Оболочка
 
-- [ ] Right-click → More options (Windows)… shows the native menu; its Delete goes to Explo's
-      Recycle Bin flow, its Rename opens Explo's rename dialog
-- [ ] Open with… shows the system chooser; Properties → Windows properties… shows the system sheet
-- [ ] Enter / double-click opens a file in its default app
+- [ ] Правый клик → More options (Windows)… показывает нативное меню; его Delete запускает в Explo сценарий
+      удаления в корзину, его Rename открывает диалог переименования Explo
+- [ ] Open with… показывает системный выбор программы; Properties → Windows properties… показывает системное окно свойств
+- [ ] Enter / двойной клик открывает файл в программе по умолчанию
 
-## Operations
+## Операции
 
-- [ ] Copy a large file (>1 GB) across folders: progress, speed and time left move; ✕ cancels and
-      leaves no partial file; the toast offers "Undo part done"
-- [ ] Paste onto a name that exists: conflict dialog; "Do this for the remaining conflicts" applies
-- [ ] A file open in another program (e.g. a Word document) while moving: error dialog with Skip all
-- [ ] Del → Recycle Bin, then the toast's Undo restores it; Shift+Del asks, and is not undoable
+- [ ] Скопировать большой файл (>1 GB) в другую папку: прогресс, скорость и оставшееся время меняются; ✕ отменяет
+      и не оставляет недописанного файла; всплывающее уведомление предлагает «Undo part done»
+- [ ] Вставить поверх существующего имени: диалог конфликта; «Do this for the remaining conflicts» применяется
+- [ ] Файл открыт в другой программе (например, документ Word) во время перемещения: диалог ошибки со Skip all
+- [ ] Del → корзина, затем Undo во всплывающем уведомлении восстанавливает файл; Shift+Del спрашивает подтверждение и не отменяется
 
-## Live changes
+## Изменения на лету
 
-- [ ] Create, rename, delete files in Explorer: the map follows within about half a second
-- [ ] Rename the selected file in Explorer: it stays selected under its new name
-- [ ] Unzip a large archive into the shown folder: the map keeps drawing smoothly while it updates
-- [ ] Header pill reads "live · USN journal" on NTFS; on a USB stick (FAT/exFAT) "file system events"
+- [ ] Создавать, переименовывать, удалять файлы в Проводнике: карта обновляется примерно за полсекунды
+- [ ] Переименовать выделенный файл в Проводнике: он остаётся выделенным под новым именем
+- [ ] Распаковать большой архив в показанную папку: пока карта обновляется, она продолжает плавно рисоваться
+- [ ] Плашка в заголовке показывает «live · USN journal» на NTFS; на USB-флешке (FAT/exFAT) — «file system events»
 
-## Installer (not yet done: it writes to the machine's Start menu, Desktop and registry)
+## Установщик (ещё не проверено: он пишет в меню «Пуск», на рабочий стол и в реестр машины)
 
-- [ ] Setup with both shortcuts: Start menu and Desktop entries start Explo with its icon
-- [ ] "Explo" in Settings → Apps with version 0.1.0-alpha and a size; Uninstall removes the folder,
-      both shortcuts and the entry; %LOCALAPPDATA%\Explo (settings) is still there
-- [ ] Setup again while Explo is open: installs; the open Explo keeps working until it is closed
-- [ ] SmartScreen on a downloaded (unsigned) setup: "More info → Run anyway" is needed
-- [ ] On a Windows machine without any .NET installed: setup, Explo and the portable zip start
+- [ ] Установка с обоими ярлыками: пункты в меню «Пуск» и на рабочем столе запускают Explo с его значком
+- [ ] «Explo» в «Параметры → Приложения» с версией 0.1.0-alpha и размером; Uninstall удаляет папку,
+      оба ярлыка и запись; %LOCALAPPDATA%\Explo (настройки) остаётся на месте
+- [ ] Повторная установка при открытом Explo: устанавливается; открытый Explo продолжает работать, пока его не закроют
+- [ ] SmartScreen для скачанного (неподписанного) установщика: требуется «More info → Run anyway»
+- [ ] На машине с Windows без какого-либо установленного .NET: запускаются установщик, Explo и портативный zip
 
-## Linux (not yet done: no Linux machine was available)
+## Linux (ещё не проверено: не было машины с Linux)
 
-- [ ] Starts on GNOME (Wayland and X11) and KDE Plasma; text renders with a system font
-- [ ] Scan of / finishes without descending into /proc, /sys, /dev; home folder scan matches `du`
-- [ ] Watching: create, rename, delete in a terminal show on the map
-- [ ] Trash: Del moves to ~/.local/share/Trash (visible in the file manager's Trash), Undo restores
-- [ ] Move a folder to a USB stick or other mount: copied, then removed; Undo brings it back
-- [ ] Copy in Explo, paste in Nautilus / Dolphin; copy there, paste in Explo; cut keeps its meaning
-- [ ] Show in folder selects the item in Nautilus / Dolphin; Open uses the default application
-- [ ] Open terminal here; git badges with the distribution's git; 7z archives with 7zz
-- [ ] A second Explo window does not run automatic rules a second time
+- [ ] Запускается в GNOME (Wayland и X11) и KDE Plasma; текст отображается системным шрифтом
+- [ ] Сканирование / завершается, не заходя в /proc, /sys, /dev; результат сканирования домашней папки совпадает с `du`
+- [ ] Отслеживание: создание, переименование, удаление в терминале видны на карте
+- [ ] Корзина: Del перемещает в ~/.local/share/Trash (видно в корзине файлового менеджера), Undo восстанавливает
+- [ ] Переместить папку на USB-флешку или другую точку монтирования: скопирована, затем удалена; Undo возвращает её
+- [ ] Скопировать в Explo, вставить в Nautilus / Dolphin; скопировать там, вставить в Explo; вырезание сохраняет свой смысл
+- [ ] Show in folder выделяет элемент в Nautilus / Dolphin; Open использует приложение по умолчанию
+- [ ] Open terminal here; значки git с git из дистрибутива; архивы 7z через 7zz
+- [ ] Второе окно Explo не выполняет автоматические правила повторно

@@ -1,167 +1,179 @@
-# Project status
+# Состояние проекта
 
-Updated: 2026-12-02. Version 0.1.0-alpha. Phase: **20, Delete animation** (19 installer and portable builds done).
+Обновлено: 2026-12-02. Версия 0.1.0-alpha. Этап: **20, анимация удаления** (19, установщик и портативные сборки, завершён).
 
-## Decisions
+## Решения
 
-- UI host: **Avalonia 11 + SkiaSharp + .NET 10**, Chop's custom rendering architecture. No WPF.
-  See `docs/ARCHITECTURE.md`.
-- Windows-specific code only in `Explo.Platform.Windows`; WarpTree's engine stays native C++.
+- UI-хост: **Avalonia 11 + SkiaSharp + .NET 10**, архитектура собственной отрисовки из Chop. Без WPF.
+  См. `docs/ARCHITECTURE.md`.
+- Код, специфичный для Windows, находится только в `Explo.Platform.Windows`; движок WarpTree остаётся нативным C++.
 
-## Working now (verified)
+## Что уже работает (проверено)
 
-- `Explo.sln`: 16 .NET projects plus tests; builds with 0 warnings and 0 errors.
-- `native/Explo.Native.dll`: WarpTree's scanner, model and search behind a C ABI. Walk results match
-  PowerShell file counts and byte totals exactly.
-- `Explo.exe`: opens a folder, indexes it (native engine on Windows, managed walk elsewhere) and shows
-  it as a zoomable nested treemap.
-  - Spring-eased zoom at the cursor, pan with inertia, fly-to on double-click.
-  - Glass header, dock and info panel.
-  - Breakdown by file type, image and text preview, name and `*.ext` search with highlighted hits.
-  - Settings → General (preferences) and Settings → About (version, build, commit, upstream project
-    cards, contributors, libraries, licenses, copyright notices).
-  - Workspace saved on exit.
-- `Explo --shot`: renders the real UI headless; the screenshots in `screenshots/` come from it.
-- File operations (stage 02): copy, cut, paste, move, rename, duplicate, new folder / text file,
-  Recycle Bin and permanent delete (confirmed), Open / Open with / Properties (in-app and Windows),
-  Explorer-compatible clipboard, drag and drop, multiple selection, background queue with progress,
-  cancel, conflict and error dialogs, Undo. Tested in temporary folders, including a real Recycle Bin
-  round trip; menu, dialogs and the result of a duplicate checked by headless screenshots.
-- Live change watching (stage 03): USN journal without elevation (verified non-elevated), file system
-  events as the fallback; renames and moves keep ids, the selection follows or falls back to its
-  folder, the camera stays. Verified end to end by a test that changes files behind a running Stage.
-- Visualization modes (stage 04): Map plus WarpTree's Classic, Tiles, Bubbles, Sunburst, Flame graph,
-  Tree and City, switched from the header or with keys 1 to 8. One index, one selection, one search
-  filter and one focus folder for all of them; each follows live changes. Algorithms are ports of
-  WarpTree's (squarified cushion treemap, front-chain circle packing, slices, L-tree, city camera and
-  picking); drawing is Skia on the CPU (the city as back-to-front triangles, up to 30,000 boxes).
-- Tabs and split view (stage 05): every tab its own root, index, watcher, selection, search, camera
-  and view; split view with a divider; tabs saved and restored. Hidden tabs stay live.
-- Quick Look (stage 06): Space previews images, text and code, zip-family archives, raw bytes, folders,
-  and (Windows) anything with a thumbnail handler; ← → walk the folder.
-- Archive manager (stage 07): archives open as read-only tabs in every view; extract (here, to a named
-  folder, picked entries to a chosen folder), compress to zip and test on the operation queue, with
-  Undo; zip/tar/gz by .NET, other formats through an installed 7-Zip process; zip-slip and link
-  protection; Zone.Identifier carried onto extracted files on Windows.
-- Advanced search (stage 08): query language with index filters (name, path, size, type, depth, regex)
-  and on-disk filters (dates, contents), ranking, results panel with keyboard, recent searches.
-- Duplicate finder (stage 09): size → edge hash → full SHA-256; hard links and cloud placeholders
-  handled; marked copies go to the Recycle Bin with Undo; at least one copy always kept.
-- Smart cleanup (stage 10): rule-based categories (safe / rebuildable / review) from the index plus
-  dates for the few that need them; Recycle Bin with Undo; confirmation for rebuildable items.
-- Disk timeline (stage 11): size snapshots per root (hourly after scans, or by hand), chart, and a
-  folder-by-folder comparison of any earlier moment with now.
-- Spaces (stage 12): named workspaces of tabs with cameras and split, places with cameras, marks
-  (colour + note by path) on the map and in the info panel.
-- Developer workspace (stage 13): git status of every repository under the root through an installed
-  git process; dots and rings on the map, branch and ahead/behind in the info panel, refreshed after
-  changes on disk; Repositories card with project kinds, terminal and VS Code.
-- Command palette (stage 14): Ctrl+K / Ctrl+Shift+P, all commands plus tabs, workspaces, places,
-  repositories, recent searches and paths; fuzzy ranking with recent commands first.
-- Automation (stage 15): rules (folder + search-language condition + move/copy/rename/recycle with
-  tokens), previewed, run through the queue with Undo, or by themselves when files arrive.
-- Linux (stage 16): `Explo.Platform.Linux` (xdg-open, FileManager1 reveal, wl-clipboard/xclip file
-  clipboard), pseudo filesystems skipped, mount-aware moves; `dotnet publish -r linux-x64` succeeds.
-- Performance (stage 17): `--bench`; per-item Skia objects, enumerator boxing and extension substrings
-  removed from drawing; collections during the bench 1,196 to 58; see docs/PERFORMANCE.md.
-- Release QA (stage 18): docs/QA_REPORT.md second part; licenses of shipped libraries in
+- `Explo.sln`: 16 проектов .NET плюс тесты; собирается с 0 предупреждений и 0 ошибок.
+- `native/Explo.Native.dll`: сканер, модель и поиск WarpTree за C ABI. Результаты обхода в точности
+  совпадают с количеством файлов и суммой байтов по данным PowerShell.
+- `Explo.exe`: открывает папку, индексирует её (нативным движком в Windows, управляемым обходом в
+  остальных системах) и показывает как масштабируемую вложенную карту-дерево (treemap).
+  - Масштабирование к курсору с пружинной анимацией, панорамирование с инерцией, перелёт по двойному щелчку.
+  - Стеклянные заголовок, док и информационная панель.
+  - Разбивка по типам файлов, предпросмотр изображений и текста, поиск по имени и `*.ext` с подсветкой совпадений.
+  - Settings → General (настройки) и Settings → About (версия, сборка, коммит, карточки исходных
+    проектов, участники, библиотеки, лицензии, уведомления об авторских правах).
+  - Рабочее пространство сохраняется при выходе.
+- `Explo --shot`: отрисовывает настоящий UI без окна; снимки экрана в `screenshots/` сделаны им.
+- Файловые операции (этап 02): копирование, вырезание, вставка, перемещение, переименование,
+  дублирование, новая папка / текстовый файл, Корзина и безвозвратное удаление (с подтверждением),
+  Open / Open with / Properties (внутри приложения и в Windows), буфер обмена, совместимый с
+  Проводником, перетаскивание, множественный выбор, фоновая очередь с прогрессом, отмена, диалоги
+  конфликтов и ошибок, Undo. Проверено во временных папках, включая реальный цикл через Корзину и
+  обратно; меню, диалоги и результат дублирования проверены снимками экрана без окна.
+- Отслеживание изменений на лету (этап 03): журнал USN без повышения прав (проверено без повышения),
+  события файловой системы как запасной вариант; переименования и перемещения сохраняют id, выделение
+  следует за элементом или переходит на его папку, камера остаётся на месте. Проверено сквозным
+  тестом, который меняет файлы за спиной работающего Stage.
+- Режимы визуализации (этап 04): Map плюс Classic, Tiles, Bubbles, Sunburst, Flame graph, Tree и City
+  из WarpTree; переключаются в заголовке или клавишами от 1 до 8. Один индекс, одно выделение, один
+  поисковый фильтр и одна папка фокуса на все режимы; каждый следит за изменениями на лету. Алгоритмы
+  перенесены из WarpTree (squarified cushion treemap, упаковка кругов по фронтальной цепочке, срезы,
+  L-дерево, камера и выбор объектов в городе); отрисовка средствами Skia на CPU (город как
+  треугольники от дальних к ближним, до 30,000 коробок).
+- Вкладки и разделённый вид (этап 05): у каждой вкладки свои корень, индекс, наблюдатель, выделение,
+  поиск, камера и вид; разделённый вид с разделителем; вкладки сохраняются и восстанавливаются.
+  Скрытые вкладки продолжают обновляться.
+- Quick Look (этап 06): Space показывает предпросмотр изображений, текста и кода, архивов семейства zip,
+  сырых байтов, папок и (в Windows) всего, для чего есть обработчик миниатюр; ← → листают папку.
+- Менеджер архивов (этап 07): архивы открываются как вкладки только для чтения во всех видах;
+  распаковка (сюда, в папку с именем, выбранные записи в выбранную папку), сжатие в zip и проверка
+  через очередь операций, с Undo; zip/tar/gz средствами .NET, остальные форматы через установленный
+  процесс 7-Zip; защита от zip-slip и ссылок; Zone.Identifier переносится на распакованные файлы в Windows.
+- Расширенный поиск (этап 08): язык запросов с фильтрами по индексу (имя, путь, размер, тип, глубина,
+  regex) и фильтрами по диску (даты, содержимое), ранжирование, панель результатов с управлением с
+  клавиатуры, недавние запросы.
+- Поиск дубликатов (этап 09): размер → хеш краёв → полный SHA-256; жёсткие ссылки и облачные
+  заглушки учитываются; отмеченные копии уходят в Корзину с Undo; хотя бы одна копия всегда остаётся.
+- Умная очистка (этап 10): категории на основе правил (безопасно / можно пересобрать / проверить) по
+  индексу плюс даты для тех немногих, которым они нужны; Корзина с Undo; подтверждение для
+  пересобираемых элементов.
+- Хронология диска (этап 11): снимки размеров по каждому корню (раз в час после сканирований или
+  вручную), график и сравнение любого прошлого момента с текущим папка за папкой.
+- Пространства (этап 12): именованные рабочие пространства из вкладок с камерами и разделением, места
+  с камерами, метки (цвет + заметка по пути) на карте и в информационной панели.
+- Рабочее пространство разработчика (этап 13): статус git для каждого репозитория под корнем через
+  установленный процесс git; точки и кольца на карте, ветка и ahead/behind в информационной панели,
+  обновление после изменений на диске; карточка Repositories с типами проектов, терминалом и VS Code.
+- Палитра команд (этап 14): Ctrl+K / Ctrl+Shift+P, все команды плюс вкладки, рабочие пространства,
+  места, репозитории, недавние запросы и пути; нечёткое ранжирование, недавние команды первыми.
+- Автоматизация (этап 15): правила (папка + условие на языке поиска + перемещение/копирование/
+  переименование/удаление в корзину с токенами) с предпросмотром; выполняются через очередь с Undo
+  или сами, когда появляются файлы.
+- Linux (этап 16): `Explo.Platform.Linux` (xdg-open, показ через FileManager1, файловый буфер обмена
+  через wl-clipboard/xclip), псевдофайловые системы пропускаются, перемещения учитывают точки
+  монтирования; `dotnet publish -r linux-x64` проходит успешно.
+- Производительность (этап 17): `--bench`; из отрисовки убраны объекты Skia на каждый элемент,
+  упаковка перечислителей и подстроки расширений; сборки мусора за время бенчмарка: с 1,196 до 58;
+  см. docs/PERFORMANCE.md.
+- Выпускной QA (этап 18): вторая часть docs/QA_REPORT.md; лицензии поставляемых библиотек в
   `licenses/third-party/runtime/`.
-- Installer and portable builds (stage 19): `scripts/package.ps1` → per-user setup, portable zip,
-  Linux tar.gz; install, upgrade over a running copy, uninstall and portable mode checked in temporary
-  folders (docs/INSTALL.md).
-- `tests/Explo.Tests`: 117 tests pass (4 for installing and portable mode, 1 allocation guard, 4 for Linux logic, 7 for automation, 3 for the palette, 3 for git, 5 for spaces, 3 for the timeline, 3 for cleanup, 4 for duplicates, 8 for search, 17 for archives, 10 for the views, 5 for tabs, 3 for Quick Look) (storage, parity, search, stats, treemap, springs, 16 file
-  operation tests, 5 watcher tests). Every destructive test works in its own temporary folder.
+- Установщик и портативные сборки (этап 19): `scripts/package.ps1` → установщик для текущего
+  пользователя, портативный zip, Linux tar.gz; установка, обновление поверх запущенной копии,
+  удаление и портативный режим проверены во временных папках (docs/INSTALL.md).
+- `tests/Explo.Tests`: проходят 117 тестов (4 на установку и портативный режим, 1 контроль выделений памяти, 4 на логику Linux, 7 на автоматизацию, 3 на палитру, 3 на git, 5 на пространства, 3 на хронологию, 3 на очистку, 4 на дубликаты, 8 на поиск, 17 на архивы, 10 на виды, 5 на вкладки, 3 на Quick Look) (хранилище, паритет, поиск, статистика, treemap, пружины, 16 тестов файловых
+  операций, 5 тестов наблюдателя). Каждый разрушающий тест работает в собственной временной папке.
 
-- Delete animation (shredder), Settings → General → Delete animation, and the Animation Lab (palette →
-  Developer). 30 tests delete real text files in temporary folders and compare the maths with values measured
-  from the original effect (`docs/SHRED_EFFECT_TESTING.md`).
+- Анимация удаления (шредер), Settings → General → Delete animation и Animation Lab (палитра →
+  Developer). 30 тестов удаляют настоящие текстовые файлы во временных папках и сравнивают расчёты со значениями, измеренными
+  на исходном эффекте (`docs/SHRED_EFFECT_TESTING.md`).
 
 ## QA
 
-`docs/QA_REPORT.md` (2026-12-01): what was tested and how, the issues it found (all fixed), and what
-could not be tested here (the OS drag loop, clicks in system menus and dialogs, live keyboard).
+`docs/QA_REPORT.md` (2026-12-01): что и как проверялось, найденные проблемы (все исправлены) и что
+здесь проверить не удалось (системный цикл перетаскивания, щелчки в системных меню и диалогах, живой ввод с клавиатуры).
 
-## Not verified
+## Не проверено
 
-- MFT scanning in the app itself: the engine's record mode was verified elevated in the native smoke
-  test (C: in 25 s, 3.94 M nodes). Explo is not run as administrator, so the app walks.
-- Linux: built for linux-x64 and its logic unit-tested on Windows, but never run on Linux (no Linux
-  machine, VM or WSL here); `docs/LINUX.md` lists what is untested.
-- Interactive behaviour was checked by headless rendering, tests and launch/close of the window. Not
-  yet exercised by hand: drag and drop with Explorer, the native Shell menu, Open with and Windows
-  Properties dialogs, pasting Explorer's clipboard (see `checklists/manual-qa.md`).
+- Сканирование MFT в самом приложении: режим записей движка проверен с повышенными правами в нативном
+  smoke-тесте (C: за 25 s, 3.94 M узлов). Explo не запускается от имени администратора, поэтому приложение выполняет обход.
+- Linux: собрано под linux-x64, логика покрыта модульными тестами в Windows, но на Linux ни разу не
+  запускалось (здесь нет ни машины с Linux, ни VM, ни WSL); непроверенное перечислено в `docs/LINUX.md`.
+- Интерактивное поведение проверено отрисовкой без окна, тестами и запуском/закрытием окна. Вручную
+  пока не проверялись: перетаскивание с Проводником, нативное меню Shell, диалоги Open with и
+  Properties Windows, вставка из буфера обмена Проводника (см. `checklists/manual-qa.md`).
 
-## Known gaps
+## Известные пробелы
 
-- Delete animation: not checked by hand in the real window yet; plays in the map and the classic list only
-  (other views delete without it); the classic row's picture includes its selection highlight.
+- Анимация удаления: в настоящем окне вручную ещё не проверена; воспроизводится только на карте и в классическом списке
+  (в остальных видах удаление идёт без неё); изображение строки в классическом списке включает подсветку её выделения.
 
-- Packages are self-contained, ReadyToRun and untrimmed: the setup is 101 MB (its own runtime with
-  WinForms, plus Explo with its runtime), the portable zip 53 MB, the Linux tar.gz 52 MB. Not code-signed, so
-  SmartScreen warns on first run. No automatic updates.
-  Installing with shortcuts and the uninstall entry, and uninstalling from Settings → Apps, were not
-  run on this machine (they write to its real Start menu, Desktop and registry): see manual-qa.md.
+- Пакеты самодостаточные, ReadyToRun и без обрезки: установщик весит 101 MB (собственная среда
+  выполнения с WinForms плюс Explo со своей средой), портативный zip 53 MB, Linux tar.gz 52 MB. Без подписи кода, поэтому
+  SmartScreen предупреждает при первом запуске. Автоматических обновлений нет.
+  Установка с ярлыками и записью для удаления, а также удаление через Settings → Apps на этой машине
+  не выполнялись (они пишут в её настоящие меню Пуск, рабочий стол и реестр): см. manual-qa.md.
 
-- Performance: City tests every box against the view each frame (about 20 ms of its own work with a
-  million-item city in view), and Tree lays out the visible plant each frame (about 9 ms); frame times
-  were measured with Skia's CPU rasteriser, not the window's GPU path.
+- Производительность: City в каждом кадре проверяет каждую коробку на попадание в вид (около 20 ms
+  собственной работы при городе из миллиона элементов в кадре), а Tree в каждом кадре раскладывает
+  видимое растение (около 9 ms); время кадра измерялось CPU-растеризатором Skia, а не GPU-путём окна.
 
-- Automation: rules act on files, not folders; they run by themselves only while Explo is open (no
-  background service, no schedule) and only on changes (files already there wait for "Run now");
-  destination folders a run creates are not removed by Undo; no batch rename of a hand-picked
-  selection yet (a rename rule with a condition does the same for a folder).
+- Автоматизация: правила действуют на файлы, не на папки; сами по себе они срабатывают, только пока
+  Explo открыт (нет фоновой службы и расписания), и только на изменения (уже лежащие файлы ждут
+  "Run now"); папки назначения, созданные запуском, Undo не удаляет; пакетного переименования
+  выбранных вручную элементов пока нет (правило переименования с условием делает то же для папки).
 
-- Command palette: shortcuts are fixed (no rebinding); the palette lists commands, not files (file names
-  are found with the search box).
+- Палитра команд: сочетания клавиш фиксированы (переназначить нельзя); палитра показывает команды, а не файлы (имена файлов
+  ищутся через поле поиска).
 
-- Git: status only (no staging, commit, diff, log or blame inside Explo); badges are on the map, not in
-  the other views; a repository is read whole on every refresh (fine for typical repos, seconds for
-  very large ones); at most 50 repositories per tab; submodules show as one changed entry.
+- Git: только статус (внутри Explo нет индексации, коммита, diff, log и blame); значки есть на карте, но не
+  в остальных видах; репозиторий читается целиком при каждом обновлении (для обычных репозиториев это
+  нормально, для очень больших занимает секунды); не более 50 репозиториев на вкладку; подмодули
+  показываются как одна изменённая запись.
 
-- Marks are drawn on the map (and in the info panel), not yet in the other seven views; they follow
-  renames and moves made in Explo, not those made by other programs. UltraExplorer's shelf (a board of
-  dropped items) is not ported.
+- Метки рисуются на карте (и в информационной панели), но пока не в остальных семи видах; они следуют
+  за переименованиями и перемещениями, сделанными в Explo, но не другими программами. Полка
+  UltraExplorer (доска с брошенными на неё элементами) не перенесена.
 
-- Disk timeline: snapshots exist only for roots Explo has scanned, from when this version first ran; folders
-  below 0.05 % of the total (deeper than two levels) are not recorded, so their changes show only once
-  they are large. Comparing two past snapshots (not "now") is possible only by picking the earlier one.
+- Хронология диска: снимки есть только для корней, которые Explo сканировал, начиная с первого запуска этой версии; папки
+  меньше 0.05 % от общего объёма (глубже двух уровней) не записываются, поэтому их изменения видны
+  только когда они становятся крупными. Сравнить два прошлых снимка (не "сейчас") можно, только выбрав более ранний.
 
-- Duplicate finder: hashes are not cached between runs (a second run reads the files again); no
-  replace-with-hard-link option; it searches one tab's root, not several folders at once.
+- Поиск дубликатов: хеши между запусками не кешируются (повторный запуск снова читает файлы); нет
+  варианта замены жёсткой ссылкой; поиск идёт по корню одной вкладки, а не по нескольким папкам сразу.
 
-- Search covers the open tab's root (its index), not the whole machine; dates and contents are read
-  from disk at search time (no date column in the index yet), so `dm:` over hundreds of thousands of
-  items takes seconds. Content search reads text files up to 64 MB (UTF-8, UTF-16 with a mark, or
-  ASCII-compatible code pages); no Office/PDF text extraction.
+- Поиск охватывает корень открытой вкладки (её индекс), а не всю машину; даты и содержимое читаются
+  с диска во время поиска (в индексе пока нет столбца дат), поэтому `dm:` по сотням тысяч элементов
+  занимает секунды. Поиск по содержимому читает текстовые файлы размером до 64 MB (UTF-8, UTF-16 с
+  меткой порядка байтов или ASCII-совместимые кодовые страницы); извлечения текста из Office/PDF нет.
 
-- Archives: no password prompt (encrypted archives are refused with a message); no writing into an
-  archive (add, delete, rename inside); items can't be dragged out of an archive tab (Extract to… or
-  Copy instead); only zip is created. Formats other than zip/tar/gz need 7-Zip installed. 7z, rar and
-  others list through 7-Zip each time a tab opens or is rescanned (no listing cache yet).
+- Архивы: запроса пароля нет (зашифрованные архивы отклоняются с сообщением); записи в архив нет
+  (добавление, удаление, переименование внутри); элементы нельзя вытащить перетаскиванием из вкладки
+  архива (вместо этого Extract to… или Copy); создаётся только zip. Для форматов, кроме zip/tar/gz,
+  нужен установленный 7-Zip. 7z, rar и прочие читаются через 7-Zip каждый раз, когда вкладка
+  открывается или пересканируется (кеша списков пока нет).
 
-- Quick Look shows PDF pages only where a Windows PDF thumbnail handler is installed (none on the
-  development machine), and plays no audio or video (it shows the handler's frame).
+- Quick Look показывает страницы PDF, только если установлен обработчик миниатюр PDF для Windows (на
+  машине разработки его нет), и не воспроизводит аудио и видео (показывает кадр от обработчика).
 
-- Two tabs on the same root keep two indexes and two watchers (a duplicate tab rescans its root).
+- Две вкладки с одним корнем держат два индекса и два наблюдателя (дубликат вкладки пересканирует свой корень).
 
-- City: drawn back to front without a depth buffer, so a near terrace wall can cover the foot of a
-  building behind it; WarpTree's bombs are not ported.
-- Tree: boughs are drawn as round-capped lines, not WarpTree's tapered segments.
+- City: рисуется от дальнего к ближнему без буфера глубины, поэтому ближняя стена террасы может
+  закрыть основание здания за ней; бомбы WarpTree не перенесены.
+- Tree: ветви рисуются линиями со скруглёнными концами, а не сужающимися сегментами, как в WarpTree.
 
-- Folders with more than 400 children show the 400 largest; the rest are only in search.
-- No installer, no updater.
-- Copy/move use Explo's own engine, not the Shell's `IFileOperation`: no Shell copy hooks, and
-  a copy keeps contents, attributes and the modified time, but not alternate data streams, ACLs or
-  the creation time (a moved item within a volume keeps everything: it is a rename).
-- Text fields have no clipboard paste yet (typing only).
-- File system events (non-NTFS volumes) report a cross-folder move as delete + create; it is folded
-  into a move only when one item of that name left and one arrived in the same burst.
+- Папки, в которых больше 400 дочерних элементов, показывают 400 самых крупных; остальные доступны только через поиск.
+- Нет автоматического обновления: новую версию нужно скачать со страницы Releases и поставить поверх.
+- Копирование и перемещение выполняет собственный движок Explo, а не `IFileOperation` из Shell: хуки
+  копирования Shell не срабатывают, а копия сохраняет содержимое, атрибуты и время изменения, но не
+  альтернативные потоки данных, ACL и время создания (элемент, перемещённый в пределах тома,
+  сохраняет всё: это переименование).
+- В текстовые поля пока нельзя вставлять из буфера обмена (только ввод с клавиатуры).
+- События файловой системы (тома не NTFS) сообщают о перемещении между папками как об удалении +
+  создании; в перемещение оно сворачивается, только если в одной пачке событий один элемент с этим
+  именем исчез и один появился.
 
-## Next steps
+## Следующие шаги
 
-1. Manual QA pass from `checklists/manual-qa.md` on the real window, including the views.
-2. Archive Manager.
-3. Quick Look backends: PDF (PDFium), media, archives, as Windows backends.
-4. Release pipeline: Explo.Setup.exe, license bundle check, CI build number and commit.
-5. Run Explo on a Linux desktop (GNOME and KDE, X11 and Wayland) and go through the Linux part of
+1. Ручной проход QA по `checklists/manual-qa.md` в настоящем окне, включая виды.
+2. Бэкенды Quick Look: PDF (PDFium), медиа, архивы как бэкенды для Windows.
+3. Конвейер выпуска в CI: сборка установщика, проверка комплекта лицензий, номер сборки и коммит, подпись.
+4. Запустить Explo на рабочем столе Linux (GNOME и KDE, X11 и Wayland) и пройти Linux-часть
    `checklists/manual-qa.md`.

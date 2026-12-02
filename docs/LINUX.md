@@ -1,42 +1,42 @@
-# Explo on Linux
+# Explo в Linux
 
-Status: **builds for linux-x64; it has not been run on Linux yet.** No Linux machine, VM or WSL was
-available while this was written, so everything below that needs a running Linux desktop is untested.
+Статус: **собирается под linux-x64, но в Linux ещё не запускался.** Пока писался этот документ, не было
+ни машины с Linux, ни VM, ни WSL, поэтому всё, что ниже требует работающего рабочего стола Linux, не проверено.
 
-## What is there
+## Что есть
 
-| Part | Linux implementation | Verified |
+| Часть | Реализация в Linux | Проверено |
 |---|---|---|
-| Window, input, drawing | Avalonia (X11, or XWayland on Wayland) + SkiaSharp; `libSkiaSharp.so` and `libHarfBuzzSharp.so` ship in the publish output | publish only |
-| Scanning | Managed parallel walk; symlinks are listed, not followed; `/proc`, `/sys`, `/dev` and other pseudo filesystems (from `/proc/self/mountinfo`) are listed but not walked | parser tested on Windows |
-| Moves | "Same volume" comes from the mount table (every Linux path has the root `/`), so a move to another mount copies and then deletes instead of failing with a cross-device error | lookup tested on Windows |
-| Trash | freedesktop.org Trash in `$XDG_DATA_HOME/Trash` (`~/.local/share/Trash`), with restore for Undo; items on other mounts can't be trashed (delete permanently instead) | tests run on Windows against a temp trash folder |
-| Watching | .NET `FileSystemWatcher` (inotify) | not on Linux |
-| Open | `xdg-open` | not on Linux |
-| Show in folder | `dbus-send` to `org.freedesktop.FileManager1.ShowItems` (Nautilus, Dolphin, Nemo, Caja, Thunar), else `xdg-open` on the folder | not on Linux |
-| File clipboard | `wl-copy`/`wl-paste` on Wayland, `xclip` on X11; `x-special/gnome-copied-files` (GNOME, Cinnamon, MATE, Xfce) or `text/uri-list` on KDE. Without either tool, Explo keeps its own clipboard | format code tested on Windows |
-| Terminal | `$TERMINAL`, else `x-terminal-emulator`, gnome-terminal, konsole, xfce4-terminal, kitty, alacritty, xterm | not on Linux |
-| git, 7-Zip, VS Code | found on `PATH` (`git`, `7zz`/`7z`/`7za`, `code`) and run as processes | not on Linux |
-| Automation lock | `FileShare.None` on `automation.lock` (an advisory lock between .NET processes on Unix) | not on Linux |
+| Окно, ввод, отрисовка | Avalonia (X11 или XWayland под Wayland) + SkiaSharp; `libSkiaSharp.so` и `libHarfBuzzSharp.so` входят в результат publish | только publish |
+| Сканирование | Управляемый параллельный обход; символические ссылки показываются, но по ним не переходят; `/proc`, `/sys`, `/dev` и другие псевдофайловые системы (из `/proc/self/mountinfo`) показываются, но не обходятся | парсер проверен в Windows |
+| Перемещение | «Тот же том» определяется по таблице монтирования (у любого пути в Linux корень `/`), поэтому перемещение на другую точку монтирования выполняется копированием и удалением, а не завершается ошибкой cross-device | поиск проверен в Windows |
+| Корзина | Корзина freedesktop.org в `$XDG_DATA_HOME/Trash` (`~/.local/share/Trash`) с восстановлением для Undo; элементы на других точках монтирования в корзину не перемещаются (вместо этого их можно удалить безвозвратно) | тесты запускались в Windows на временной папке корзины |
+| Отслеживание изменений | .NET `FileSystemWatcher` (inotify) | не в Linux |
+| Открытие | `xdg-open` | не в Linux |
+| Показать в папке | `dbus-send` к `org.freedesktop.FileManager1.ShowItems` (Nautilus, Dolphin, Nemo, Caja, Thunar), иначе `xdg-open` для папки | не в Linux |
+| Буфер обмена для файлов | `wl-copy`/`wl-paste` под Wayland, `xclip` под X11; `x-special/gnome-copied-files` (GNOME, Cinnamon, MATE, Xfce) или `text/uri-list` в KDE. Если нет ни одного из этих инструментов, Explo использует собственный буфер обмена | код форматов проверен в Windows |
+| Терминал | `$TERMINAL`, иначе `x-terminal-emulator`, gnome-terminal, konsole, xfce4-terminal, kitty, alacritty, xterm | не в Linux |
+| git, 7-Zip, VS Code | ищутся в `PATH` (`git`, `7zz`/`7z`/`7za`, `code`) и запускаются как процессы | не в Linux |
+| Блокировка автоматизации | `FileShare.None` на `automation.lock` (рекомендательная блокировка между процессами .NET в Unix) | не в Linux |
 
-Not available on Linux: the native MFT engine (NTFS only), the Windows Shell menu ("More options"),
-Open with…, the system Properties dialog, Shell thumbnails in Quick Look, Zone.Identifier marks.
+В Linux недоступны: нативный движок MFT (только NTFS), меню оболочки Windows («More options»),
+Open with…, системный диалог свойств, миниатюры оболочки в Quick Look, метки Zone.Identifier.
 
-## Building and running
+## Сборка и запуск
 
 ```
 dotnet publish src/Explo.App/Explo.App.csproj -c Release -r linux-x64 --self-contained false -o out/linux-x64
 out/linux-x64/Explo
 ```
 
-Needs the .NET 10 runtime (the tar.gz from `scripts/package.ps1` is self-contained and carries it), and for Avalonia on X11 the usual libraries
-(libX11, libICE, libSM, fontconfig). Optional: `xclip` or `wl-clipboard`, `dbus-send`, `xdg-open`,
+Нужна среда выполнения .NET 10 (tar.gz из `scripts/package.ps1` самодостаточен и содержит её), а для Avalonia под X11 — обычные библиотеки
+(libX11, libICE, libSM, fontconfig). Необязательно: `xclip` или `wl-clipboard`, `dbus-send`, `xdg-open`,
 `git`, `7zz`.
 
-`scripts/package.ps1` also writes `dist/Explo-<version>-linux-x64.tar.gz` (the same publish, with the
-executable bit set on `Explo`). State goes to `~/.local/share/Explo`, or beside the executable when an
-`Explo.portable` file is there.
+`scripts/package.ps1` также создаёт `dist/Explo-<version>-linux-x64.tar.gz` (тот же результат publish с
+установленным битом исполнения у `Explo`). Состояние хранится в `~/.local/share/Explo` или рядом с
+исполняемым файлом, если там лежит файл `Explo.portable`.
 
-## To check on a real machine
+## Что проверить на настоящей машине
 
-See "Linux" in `checklists/manual-qa.md`.
+См. раздел «Linux» в `checklists/manual-qa.md`.
