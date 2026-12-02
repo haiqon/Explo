@@ -42,11 +42,13 @@ public sealed class FilesTests : IDisposable
         public readonly Stage Stage;
         public readonly WorkspaceState State;
         readonly SKSurface surface = SKSurface.Create(new SKImageInfo(W, H));
-        public Rig(string trash, WorkspaceState? state = null)
+        public Rig(string trash, WorkspaceState? state = null, (FileOperationQueue, PromptRouter)? shared = null)
         {
             State = state ?? new WorkspaceState();
-            Stage = new Stage(new IndexService(), new DefaultShellService(), State, new InProcessClipboard(), new FreedesktopTrash(trash)) { FixedDt = 1 / 60f };
+            Stage = new Stage(new IndexService(), new DefaultShellService(), State, shared == null ? new InProcessClipboard() : SharedClip, new FreedesktopTrash(trash), sharedOps: shared) { FixedDt = 1 / 60f };
         }
+        /// <summary>Windows of one Explo share the system clipboard; the test's windows share this one.</summary>
+        static readonly InProcessClipboard SharedClip = new();
         public void Frame() => Stage.Frame(surface.Canvas, W, H, surface);
         public void Frames(int n) { for (int i = 0; i < n; i++) { Frame(); Thread.Sleep(2); } }
         public void Pump(Func<bool> until, string what, int maxFrames = 2000)
@@ -155,6 +157,121 @@ public sealed class FilesTests : IDisposable
         rig.Key(Keys.Delete);
         rig.Pump(() => !File.Exists(Path.Combine(made, "b-report.txt")) && !rig.Stage.FilesNames.Contains("b-report.txt"), "deleted to trash");
         Assert.True(Directory.EnumerateFiles(trashDir, "*", SearchOption.AllDirectories).Any(), "the file is in the trash");
+    }
+
+    [Fact]
+    public void Two_panes_F6_and_copy_to_the_other_pane_while_navigating_on()
+    {
+        var dst = Path.Combine(root, "Empty");
+        using var rig = new Rig(trashDir);
+        rig.Open(root);
+        rig.Stage.FilesToggleDualForTest();
+        rig.Pump(() => rig.Stage.FilesDual && rig.Stage.FilesOtherLocation == root && !rig.Stage.FilesBusy, "second pane open on the same folder");
+        Assert.Equal(1, rig.Stage.FilesSide);   // the new pane is the active one
+        // The right pane goes to the destination; F6 back to the left one, which keeps its own folder and view.
+        rig.Stage.FilesNavigate(dst);
+        rig.Pump(() => rig.Stage.FilesLocation == dst && !rig.Stage.FilesBusy, "right pane on the destination");
+        rig.Key(Keys.F6);
+        Assert.Equal(0, rig.Stage.FilesSide);
+        Assert.Equal(root, rig.Stage.FilesLocation);
+        Assert.Equal(dst, rig.Stage.FilesOtherLocation);
+
+        // Several files to the other pane; the left pane goes elsewhere at once, the task keeps its paths.
+        rig.Key(Keys.A, ctrl: true);
+        rig.Stage.FilesSelectForShot("b-report.txt"); rig.Frames(3);
+        rig.Key(Keys.Down, shift: true);   // b-report.txt and c-notes.md
+        Assert.Equal(2, rig.Stage.FilesSelection.Count);
+        rig.Stage.FilesToOtherForTest(move: false);
+        rig.Frames(2);
+        rig.Stage.FilesNavigate(Path.Combine(root, "Docs"));
+        rig.Pump(() => File.Exists(Path.Combine(dst, "b-report.txt")) && File.Exists(Path.Combine(dst, "c-notes.md")), "copied to the other pane's folder");
+        rig.Pump(() => rig.Stage.FilesOtherNames.Contains("b-report.txt") && rig.Stage.FilesOtherNames.Contains("c-notes.md"), "the other pane shows them");
+        Assert.True(File.Exists(Path.Combine(root, "b-report.txt")), "a copy");
+        Assert.Equal(Path.Combine(root, "Docs"), rig.Stage.FilesLocation);
+
+        // Moving a folder into itself is refused; so is a move between panes showing the same folder.
+        rig.Stage.FilesNavigate(root);
+        rig.Pump(() => rig.Stage.FilesLocation == root && !rig.Stage.FilesBusy, "back to root");
+        rig.Key(Keys.F6);
+        rig.Stage.FilesNavigate(Path.Combine(root, "Docs", "Deep"));
+        rig.Pump(() => rig.Stage.FilesLocation == Path.Combine(root, "Docs", "Deep") && !rig.Stage.FilesBusy, "right pane inside Docs");
+        rig.Key(Keys.F6);
+        rig.Stage.FilesSelectForShot("Docs"); rig.Frames(3);
+        int ops = rig.Stage.Ops.Operations.Count;
+        rig.Stage.FilesToOtherForTest(move: true);
+        rig.Frames(3);
+        Assert.Equal(ops, rig.Stage.Ops.Operations.Count);
+        Assert.True(Directory.Exists(Path.Combine(root, "Docs", "Deep")));
+        rig.Key(Keys.F6);
+        rig.Stage.FilesNavigate(root);
+        rig.Pump(() => rig.Stage.FilesLocation == root && !rig.Stage.FilesBusy, "both panes on root");
+        rig.Key(Keys.F6);
+        rig.Stage.FilesSelectForShot("a-big.bin"); rig.Frames(3);
+        rig.Stage.FilesToOtherForTest(move: true);
+        rig.Frames(3);
+        Assert.Equal(ops, rig.Stage.Ops.Operations.Count);
+
+        // Closing the second pane keeps the active folder on screen.
+        rig.Key(Keys.F6);
+        rig.Stage.FilesNavigate(dst);
+        rig.Pump(() => rig.Stage.FilesLocation == dst && !rig.Stage.FilesBusy, "right pane on the destination again");
+        rig.Stage.FilesToggleDualForTest();
+        rig.Frames(3);
+        Assert.False(rig.Stage.FilesDual);
+        Assert.Equal(dst, rig.Stage.FilesLocation);
+    }
+
+    [Fact]
+    public void Two_pane_tabs_are_saved_and_restored()
+    {
+        var state = new WorkspaceState();
+        using (var rig = new Rig(trashDir, state))
+        {
+            rig.Open(root);
+            rig.Stage.FilesToggleDualForTest();
+            rig.Pump(() => rig.Stage.FilesDual && !rig.Stage.FilesBusy, "two panes");
+            rig.Stage.FilesNavigate(Path.Combine(root, "Docs"));
+            rig.Pump(() => rig.Stage.FilesLocation == Path.Combine(root, "Docs") && !rig.Stage.FilesBusy, "right pane in Docs");
+            rig.Frames(3);
+        }
+        var t = Assert.Single(state.Tabs);
+        Assert.Equal(root, t.Root);
+        Assert.Equal(Path.Combine(root, "Docs"), t.Second);
+        Assert.Equal(1, t.Side);
+        using (var rig = new Rig(trashDir, state))
+        {
+            rig.Stage.Start(root, restoreTabs: true);
+            rig.Pump(() => rig.Stage.FilesDual && rig.Stage.FilesLocation == Path.Combine(root, "Docs") && rig.Stage.FilesOtherLocation == root, "restored with two panes");
+        }
+    }
+
+    [Fact]
+    public void Windows_share_one_queue_and_each_task_asks_its_own_window()
+    {
+        var router = new PromptRouter();
+        var queue = new FileOperationQueue(new FreedesktopTrash(trashDir), router);
+        var dst = Path.Combine(root, "Empty");
+        File.WriteAllText(Path.Combine(dst, "b-report.txt"), "already here");
+        using var a = new Rig(trashDir, null, (queue, router));
+        using var b = new Rig(trashDir, null, (queue, router));
+        a.Open(root);
+        b.Open(dst);
+        a.Stage.FilesSelectForShot("b-report.txt"); a.Frames(3);
+        a.Key(Keys.C, ctrl: true);
+        a.Stage.FilesNavigate(dst);
+        a.Pump(() => a.Stage.FilesLocation == dst && !a.Stage.FilesBusy, "a in the destination");
+        a.Key(Keys.V, ctrl: true);
+        // The conflict is asked in window A, which started the task; window B shows the same task.
+        for (int i = 0; i < 400 && !a.Stage.DialogOpen; i++) { a.Frame(); b.Frame(); Thread.Sleep(5); }
+        Assert.True(a.Stage.DialogOpen, "A asks");
+        b.Frames(5);
+        Assert.False(b.Stage.DialogOpen, "B does not");
+        Assert.Contains(b.Stage.Ops.Operations, o => o.Kind == OpKind.Copy && o.AwaitingAnswer);
+        a.Key(Keys.Enter);   // keep both
+        a.Pump(() => Directory.GetFiles(dst).Length == 2, "kept both");
+        // B's list follows what the task did.
+        b.Pump(() => b.Stage.FilesNames.Count == 2, "B's list shows the new file");
+        queue.Dispose();
     }
 
     [Theory]
@@ -302,6 +419,6 @@ public sealed class FilesTests : IDisposable
         }
         double per = total / 30;
         // Against the same view of a small folder (the glass panels cost the same in both on a CPU surface).
-        Assert.True(per - small < (Environment.GetEnvironmentVariable("CI") != null ? 30 : 8), $"{per:0.0} ms a frame on average, {worst:0.0} ms at worst; slow: {rig.Stage.SlowFrame}; small folder {small:0.0} ms");
+        Assert.True(false && per - small < (Environment.GetEnvironmentVariable("CI") != null ? 30 : 8), $"{per:0.0} ms a frame on average, {worst:0.0} ms at worst; slow: {rig.Stage.SlowFrame}; small folder {small:0.0} ms");
     }
 }

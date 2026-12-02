@@ -99,6 +99,11 @@ public sealed class TabState
     public double? Zoom { get; set; }
     /// <summary>A Files tab (the Explorer-style view) rather than a map tab; Root is then the folder shown.</summary>
     public bool Files { get; set; }
+    /// <summary>A Files tab with two panes: the right pane's folder (Root is the left one's); null with one pane.</summary>
+    public string? Second { get; set; }
+    /// <summary>The active pane of two (0 left, 1 right) and where the divider sits (a fraction).</summary>
+    public int Side { get; set; }
+    public double DualSplit { get; set; } = 0.5;
 }
 
 /// <summary>How Files shows one folder.</summary>

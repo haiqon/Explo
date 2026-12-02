@@ -91,6 +91,8 @@ public sealed partial class Stage : IOperationPrompts
                 EscapeResult = (int)ConflictChoice.Cancel, EnterResult = (int)ConflictChoice.KeepBoth,
                 Rows =
                 {
+                    // Which task asks: several can wait in the queue, from this window or another.
+                    (L.T("Task"), op.Title),
                     (L.T("Incoming"), Describe(c.SourceIsDir, c.SourceSize, c.SourceTime)),
                     (L.T("Existing"), Describe(c.TargetIsDir, c.TargetSize, c.TargetTime)),
                 },
@@ -117,6 +119,7 @@ public sealed partial class Stage : IOperationPrompts
             {
                 Title = L.F("Problem with \"{0}\"", Path.GetFileName(Path.TrimEndingDirectorySeparator(path))),
                 Body = error.Message + "\n" + path,
+                Rows = { (L.T("Task"), op.Title) },
                 EscapeResult = (int)ErrorChoice.Cancel, EnterResult = (int)ErrorChoice.Retry,
                 Buttons =
                 {

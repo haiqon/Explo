@@ -64,7 +64,7 @@ public sealed partial class Stage
         var target = DropTargetPath;
         dropTarget = NoId; DropTargetPath = null; dragFiles = Array.Empty<string>();
         if (effect == 0 || target == null) return;
-        Ops.Enqueue(effect == 2 ? OpKind.Move : OpKind.Copy, files, target);
+        EnqueueOp(effect == 2 ? OpKind.Move : OpKind.Copy, files, target);
     }
 
     void DrawDragFeedback()

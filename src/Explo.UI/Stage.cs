@@ -48,16 +48,26 @@ public sealed partial class Stage : IDisposable
 
     readonly IChangeWatcherFactory watchers;
 
+    /// <summary>The queue's questions router when the queue is shared by the windows of one Explo; null when this Stage owns its queue.</summary>
+    readonly PromptRouter? opsRouter;
+    readonly Action<FileOperation> opsChanged;
+
+    /// <param name="sharedOps">
+    /// The operation queue of the running Explo, shared by its windows: an operation started in one window runs on
+    /// while another is used, and every window shows it. Null: a queue of this Stage's own (tests, shots).
+    /// </param>
     public Stage(IndexService indexer, IShellService shell, WorkspaceState state, IFileClipboard? clipboard = null, ITrash? trash = null,
-                 IChangeWatcherFactory? watchers = null)
+                 IChangeWatcherFactory? watchers = null, (FileOperationQueue Queue, PromptRouter Router)? sharedOps = null)
     {
         this.indexer = indexer; this.shell = shell; State = state;
         L.Use(state.Language);
         this.watchers = watchers ?? new DefaultChangeWatcherFactory();
         this.clipboard = clipboard ?? new InProcessClipboard();
         InitPanes();
-        Ops = new FileOperationQueue(trash, this);
-        Ops.Changed += op => Later(() => OnOpChanged(op));
+        if (sharedOps is { } so) { Ops = so.Queue; opsRouter = so.Router; opsRouter.Add(this); }
+        else Ops = new FileOperationQueue(trash, this);
+        opsChanged = op => Later(() => OnOpChanged(op));
+        Ops.Changed += opsChanged;
         // Copies taken out of archives for opening and previews are kept a day.
         Task.Run(() => { try { ArchiveCache.Clean(TimeSpan.FromDays(1)); } catch (IOException) { } catch (UnauthorizedAccessException) { } });
     }
@@ -185,7 +195,11 @@ public sealed partial class Stage : IDisposable
             cur = active;
             LayoutPanes();
             // Every tab stays live, shown or not.
-            foreach (var p in tabs.ToArray()) On(p, () => { if (p.files != null) FilesTick(); else { WatchTick(); GitTick(); } });
+            foreach (var p in tabs.ToArray())
+            {
+                if (p.files != null) foreach (var side in p.FilesSides.ToArray()) OnFiles(p, side, FilesTick);
+                else On(p, () => { WatchTick(); GitTick(); });
+            }
             AutomationTick();
             if (time >= nextTabSave && !Secondary) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");

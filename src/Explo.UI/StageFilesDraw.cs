@@ -39,13 +39,20 @@ public sealed partial class Stage
         var list = new SKRect(nav.Right + 8, y, a.Right - (showPreview ? pvW + 8 : 0), status.Top - 8);
         var prev = showPreview ? new SKRect(list.Right + 8, y, a.Right, status.Top - 8) : SKRect.Empty;
 
+        // The task list sits over the window; under it nothing of the tab reacts to the pointer.
+        bool underTasks = tasksOpen && tasksR.Contains(mx, my);
+        bool wasEnabled = ui.Enabled;
+        if (underTasks) { ui.Enabled = false; interactive = false; }
         DrawFilesToolbar(f, toolbar);
         DrawFilesCommands(f, commands);
         DrawFilesNav(f, nav);
-        DrawFilesList(f, list, interactive);
+        if (p.Dual) DrawFilesDual(p, list, interactive);
+        else DrawFilesList(f, list, interactive);
         if (showPreview) DrawFilesPreview(f, prev);
+        ui.Enabled = wasEnabled;
         DrawFilesStatus(f, status);
         // The edges between panes can be dragged.
+        if (underTasks) return;
         FilesSplitter("navsplit", new SKRect(nav.Right, nav.Top, list.Left, nav.Bottom), v => State.NavWidth = Math.Clamp(v - a.Left, 160, a.Width * 0.35f));
         if (showPreview) FilesSplitter("pvsplit", new SKRect(list.Right, prev.Top, prev.Left, prev.Bottom), v => State.PreviewWidth = Math.Clamp(a.Right - v, 220, a.Width * 0.4f));
         if (f.SearchFocus || f.Editing) ui.NextWake = Math.Min(ui.NextWake, 0.5f);
@@ -257,6 +264,10 @@ public sealed partial class Stage
         if (ui.Hot(gear)) Tip(gear, L.T("Settings  Ctrl+,"));
         string pv = L.T("Preview");
         if (ui.Button("f-preview", RB(BW(pv)), pv, on: State.PreviewPane)) State.PreviewPane = !State.PreviewPane;
+        string dual = L.T("Two panes");
+        var dualB = RB(BW(dual));
+        if (ui.Button("f-dual", dualB, dual, on: cur.Dual)) FilesToggleDual();
+        if (ui.Hot(dualB)) Tip(dualB, cur.Dual ? L.T("Close the second pane (the active one stays)  ·  F6 switches panes") : L.T("Show a second folder beside this one"));
         string map = L.T("Disk map");
         if (ui.Button("f-map", RB(BW(map)), map, enabled: !f.IsBin && !AddressBar.IsServer(f.Location))) FilesOpenMap();
         string[] modes = { L.T("Details"), L.T("List"), L.T("Thumbnails") };
@@ -292,6 +303,12 @@ public sealed partial class Stage
             if (Cmd("f-rename", L.T("Rename"), one && writable)) FilesRename();
             if (Cmd("f-delete", L.T("Delete"), any && writable)) FilesDelete(permanent: false);
             Sep();
+            if (cur.Dual)
+            {
+                if (Cmd("f-copyother", L.T("Copy to other pane"), any)) FilesToOther(move: false);
+                if (Cmd("f-moveother", L.T("Move to other pane"), any && writable)) FilesToOther(move: true);
+                Sep();
+            }
         }
         string sortLabel = L.T("Sort") + "  ▾", groupLabel = L.T("Group") + "  ▾", viewLabel = L.T("View") + "  ▾";
         var sortAt = new SKRect(x, y0, x + BW(sortLabel), y1);
@@ -880,8 +897,8 @@ public sealed partial class Stage
             var c = new SKRect(xs[i], r.Top, Math.Min(xs[i + 1], r.Right), r.Bottom);
             if (c.Width < 8) continue;
             bool hot = ui.Hot(c);
-            if (hot) { P.Fill(c, 6, Theme.CtlHot.A(0.6f)); ui.Cursor = 1; if (ui.Pressed) ui.Active = "fcol" + i; }
-            if (ui.Active == "fcol" + i && ui.Released && hot)
+            if (hot) { P.Fill(c, 6, Theme.CtlHot.A(0.6f)); ui.Cursor = 1; if (ui.Pressed) ui.Active = "fcol" + FSide + i; }
+            if (ui.Active == "fcol" + FSide + i && ui.Released && hot)
             {
                 if (f.View.Sort == i) f.View.Descending = !f.View.Descending;
                 else { f.View.Sort = i; f.View.Descending = i is 1 or 3; }
@@ -902,8 +919,8 @@ public sealed partial class Stage
             {
                 var edge = new SKRect(xs[i + 1] - 4, r.Top, xs[i + 1] + 4, r.Bottom);
                 P.Line(xs[i + 1], r.Top + 7, xs[i + 1], r.Bottom - 7, Theme.Line.A(0.7f));
-                if (ui.Hot(edge)) { ui.Cursor = 3; if (ui.Pressed) ui.Active = "fcolw" + i; }
-                if (ui.Active == "fcolw" + i && ui.Down)
+                if (ui.Hot(edge)) { ui.Cursor = 3; if (ui.Pressed) ui.Active = "fcolw" + FSide + i; }
+                if (ui.Active == "fcolw" + FSide + i && ui.Down)
                 {
                     ui.Cursor = 3;
                     while (State.Columns.Count < 4) State.Columns.Add(120);
@@ -987,8 +1004,8 @@ public sealed partial class Stage
         float bw = 110;
         var retry = new SKRect(body.MidX - bw - 4, cy + 46, body.MidX - 4, cy + 78);
         var upb = new SKRect(body.MidX + 4, cy + 46, body.MidX + bw + 4, cy + 78);
-        if (ui.Button("f-retry", retry, L.T("Try again"), primary: true)) FilesLoad();
-        if (ui.Button("f-errup", upb, L.T("Go up"), enabled: AddressBar.Parent(f.Location) != null)) FilesUp();
+        if (ui.Button("f-retry" + FSide, retry, L.T("Try again"), primary: true)) FilesLoad();
+        if (ui.Button("f-errup" + FSide, upb, L.T("Go up"), enabled: AddressBar.Parent(f.Location) != null)) FilesUp();
     }
 
     // ---------- pointer ----------
@@ -1019,7 +1036,7 @@ public sealed partial class Stage
                 f.MarqueeBase = ctrl ? new HashSet<string>(f.Sel, NameRules.PathComparer) : new HashSet<string>(NameRules.PathComparer);
                 if (!ctrl) f.Sel.Clear();
                 f.MarqueeX0 = mx + sx; f.MarqueeY0 = my + sy;
-                ui.Active = "f-marquee";
+                ui.Active = "f-marquee" + FSide;
             }
         }
         if (f.Pressing)
@@ -1237,6 +1254,8 @@ public sealed partial class Stage
 
     void DrawFilesStatus(FilesView f, SKRect r)
     {
+        // The task indicator at the right; the rest of the status stays left of it.
+        r = new SKRect(r.Left, r.Top, DrawTasksIndicator(r), r.Bottom);
         float x = r.Left + 12, cy = r.MidY;
         string count = f.IsBin ? L.P(f.Items.Count, "{0:N0} item|{0:N0} items") : L.P(f.Items.Count, "{0:N0} item|{0:N0} items");
         x += P.Text(count, x, cy, 11.5f, Theme.Dim) + 18;

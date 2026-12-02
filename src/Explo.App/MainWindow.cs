@@ -51,7 +51,7 @@ sealed class MainWindow : Window
         bool secondary = folder != null;
         if (secondary) WindowStartupLocation = WindowStartupLocation.Manual;
         var state = WorkspaceState.Load();
-        var stage = Bootstrap.CreateStage(state);
+        var stage = Bootstrap.CreateWindowStage(state);
         stage.Secondary = secondary;
         if (!secondary) stage.RunRulesByThemselves();   // the first Explo window runs automatic rules; later ones don't
         var surface = new Surface(this, stage);
@@ -354,7 +354,7 @@ sealed class Surface : Control, IHost
         var m = e.KeyModifiers;
         stage.Push(new In { Kind = InKind.Key, Key = Map(e.Key), Ctrl = m.HasFlag(KeyModifiers.Control) || m.HasFlag(KeyModifiers.Meta), Shift = m.HasFlag(KeyModifiers.Shift), Alt = m.HasFlag(KeyModifiers.Alt) });
         // Letters must still produce text input (type-to-search), so only non-text keys are marked handled.
-        e.Handled = e.Key is Key.Tab or Key.Enter or Key.Escape or Key.Back or Key.Delete or Key.F1 or Key.F2 or Key.F5 or Key.F10 or Key.F11
+        e.Handled = e.Key is Key.Tab or Key.Enter or Key.Escape or Key.Back or Key.Delete or Key.F1 or Key.F2 or Key.F5 or Key.F6 or Key.F10 or Key.F11
                     or Key.Home or Key.End or Key.Left or Key.Right or Key.Up or Key.Down or Key.Apps
                     || m.HasFlag(KeyModifiers.Control) || m.HasFlag(KeyModifiers.Alt);
     }
@@ -375,7 +375,7 @@ sealed class Surface : Control, IHost
         Key.X => Keys.X, Key.T => Keys.T, Key.W => Keys.W, Key.B => Keys.B, Key.K => Keys.K, Key.P => Keys.P, Key.L => Keys.L, Key.E => Keys.E, Key.OemPipe or Key.OemBackslash => Keys.Backslash, Key.Y => Keys.Y, Key.Z => Keys.Z, Key.Apps => Keys.Apps, Key.F10 => Keys.F10, Key.OemComma => Keys.Comma, Key.OemQuestion => Keys.Slash, Key.Divide => Keys.Slash,
         Key.D1 or Key.NumPad1 => Keys.D1, Key.D2 or Key.NumPad2 => Keys.D2, Key.D3 or Key.NumPad3 => Keys.D3, Key.D4 or Key.NumPad4 => Keys.D4,
         Key.D5 or Key.NumPad5 => Keys.D5, Key.D6 or Key.NumPad6 => Keys.D6, Key.D7 or Key.NumPad7 => Keys.D7, Key.D8 or Key.NumPad8 => Keys.D8,
-        Key.F1 => Keys.F1, Key.F2 => Keys.F2, Key.F5 => Keys.F5, Key.F11 => Keys.F11,
+        Key.F1 => Keys.F1, Key.F2 => Keys.F2, Key.F5 => Keys.F5, Key.F6 => Keys.F6, Key.F11 => Keys.F11,
         _ => Keys.Other,
     };
 }

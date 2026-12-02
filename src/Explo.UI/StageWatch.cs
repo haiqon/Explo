@@ -259,7 +259,16 @@ public sealed partial class Stage
             thumbCache?.Dispose();
             StopRuleWatches();
             DisposeShreds();
-            Ops.Dispose();
+            Ops.Changed -= opsChanged;
+            if (opsRouter == null) Ops.Dispose();
+            else
+            {
+                // A shared queue goes on for the other windows; this window's questions go to them. With the last
+                // window closed, Explo is ending: its operations stop (a half-written copy is removed).
+                opsRouter.Remove(this);
+                Ops.Reassign(this, null);
+                if (opsRouter.Any == null) Ops.Dispose();
+            }
         }
     }
 

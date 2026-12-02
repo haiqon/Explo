@@ -83,7 +83,7 @@ public sealed partial class Stage
         if (ix == null || ReadOnlyHere()) return;
         if (clipboard.GetFiles() is not { } data || data.Paths.Count == 0) { Toast(L.T("Nothing to paste")); return; }
         var target = ix.PathOf(TargetFolder());
-        Ops.Enqueue(data.Cut ? OpKind.Move : OpKind.Copy, data.Paths, target);
+        EnqueueOp(data.Cut ? OpKind.Move : OpKind.Copy, data.Paths, target);
         if (data.Cut) { cutIds.Clear(); clipboard.SetFiles(Array.Empty<string>(), false); }
     }
 
@@ -91,14 +91,14 @@ public sealed partial class Stage
     {
         if (ReadOnlyHere()) return;
         var paths = SelectedPaths();
-        if (paths.Length > 0) Ops.Enqueue(OpKind.Duplicate, paths);
+        if (paths.Length > 0) EnqueueOp(OpKind.Duplicate, paths);
     }
 
     void Undo()
     {
         var last = Ops.LastUndoable;
         if (last == null) { Toast(L.T("Nothing to undo")); return; }
-        Ops.UndoLast();
+        Ops.UndoLast(this);
     }
 
     /// <summary>What the platform calls its trash: Recycle Bin on Windows, Trash elsewhere.</summary>
@@ -110,7 +110,7 @@ public sealed partial class Stage
         var paths = SelectedPaths();
         if (paths.Length == 0) return;
         if (Ops.Trash == null || !paths.All(Ops.Trash.CanTrash)) { AskDeletePermanently(noTrash: true); return; }
-        DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Trash, ps));
+        DeleteWithEffect(paths, ps => EnqueueOp(OpKind.Trash, ps));
     }
 
     void AskDeletePermanently(bool noTrash = false)
@@ -123,7 +123,7 @@ public sealed partial class Stage
             : L.P(paths.Length, "{0:N0} item will be deleted permanently. This cannot be undone.|{0:N0} items will be deleted permanently. This cannot be undone.");
         Confirm(noTrash ? L.F("This can't go to the {0}", Bin) : L.T("Delete permanently?"),
                 body,
-                L.T("Delete"), danger: true, () => DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Delete, ps)));
+                L.T("Delete"), danger: true, () => DeleteWithEffect(paths, ps => EnqueueOp(OpKind.Delete, ps)));
     }
 
     void BeginRename()
@@ -137,7 +137,7 @@ public sealed partial class Stage
         bool dir = ix.IsDir(id);
         Input(L.T("Rename"), dir ? L.T("Folder name") : L.T("File name"), name, selectStem: !dir,
               n => n == name ? null : NameRules.Validate(n),
-              n => { if (n != name) Ops.Enqueue(OpKind.Rename, new[] { path }, newName: n); });
+              n => { if (n != name) EnqueueOp(OpKind.Rename, new[] { path }, newName: n); });
     }
 
     void NewItem(bool folder)
@@ -149,7 +149,7 @@ public sealed partial class Stage
         Input(folder ? L.T("New folder") : L.T("New text file"), L.F("In {0}", where),
               folder ? L.T("New folder") : L.T("New text file.txt"), selectStem: !folder,
               n => NameRules.Validate(folder ? n.Trim() : NameRules.NoteFileName(n)),
-              n => Ops.Enqueue(folder ? OpKind.NewFolder : OpKind.NewFile, Array.Empty<string>(), target, n));
+              n => EnqueueOp(folder ? OpKind.NewFolder : OpKind.NewFile, Array.Empty<string>(), target, n));
     }
 
     void OpenWith()
@@ -163,28 +163,42 @@ public sealed partial class Stage
 
     static string Items(int n) => L.P(n, "{0:N0} item|{0:N0} items");
 
+    /// <summary>Queues an operation that this window answers questions for (conflicts, errors).</summary>
+    FileOperation EnqueueOp(OpKind kind, IEnumerable<string> sources, string? targetDir = null, string? newName = null, IReadOnlyList<string>? entries = null) =>
+        Ops.Enqueue(kind, sources, targetDir, newName, entries, asker: this);
+
+    /// <summary>The operation was started in this window (or its window has closed and this one is the main one now).</summary>
+    bool MineOp(FileOperation op) => ReferenceEquals(op.Asker, this) || op.Asker == null && (opsRouter == null || ReferenceEquals(opsRouter.Any, this));
+
     // ---------- operation results ----------
 
     void OnOpChanged(FileOperation op)
     {
         if (!op.Finished || !opSynced.Add(op.Id)) return;
         opFinishedAt[op.Id] = time;
+        // Every window brings its maps and folder lists up to date; only the one that started it tells about it.
         foreach (var p in tabs.ToArray()) On(p, () => { if (ix != null) SyncAfter(op); });
         FilesAfterOp(op);
+        if (!MineOp(op)) return;
         MarksAfter(op);
+        if (op.HasFailures && op.Kind is OpKind.Copy or OpKind.Move)
+        {
+            Toast(L.P(op.FailureCount, "{1}: {0} item failed|{1}: {0} items failed", op.Title), L.T("Retry failed"), () => Ops.RetryFailed(op, this));
+            return;
+        }
         switch (op.State)
         {
             case OpState.Done:
                 string msg = op.Skipped > 0 ? L.P(op.Skipped, "{1} ({0} skipped)|{1} ({0} skipped)", op.Title) : op.Title;
                 if (op.Kind == OpKind.TestArchive) Toast(L.F("{0}: no errors found", op.Title));
                 else if (op.Kind == OpKind.Undo) Toast(L.F("Undone: {0}", op.Reverses?.Title));
-                else if (op.CanUndo) Toast(msg, L.T("Undo"), () => { if (op.CanUndo && Ops.LastUndoable == op) Ops.UndoLast(); else Toast(L.T("Only the most recent operation can be undone")); });
+                else if (op.CanUndo) Toast(msg, L.T("Undo"), () => { if (op.CanUndo && Ops.LastUndoable == op) Ops.UndoLast(this); else Toast(L.T("Only the most recent operation can be undone")); });
                 else Toast(msg);
                 if (op.Irreversible) Toast(L.F("A replaced item could not go to the {0} and was deleted.", Bin));
                 break;
             case OpState.Failed: Toast(L.F("{0} failed: {1}", op.Title, op.Error)); break;
             case OpState.Cancelled:
-                if (op.CanUndo) Toast(L.F("{0} cancelled", op.Title), L.T("Undo part done"), () => { if (Ops.LastUndoable == op) Ops.UndoLast(); });
+                if (op.CanUndo) Toast(L.F("{0} cancelled", op.Title), L.T("Undo part done"), () => { if (Ops.LastUndoable == op) Ops.UndoLast(this); });
                 else Toast(L.F("{0} cancelled", op.Title));
                 break;
         }
@@ -294,6 +308,9 @@ public sealed partial class Stage
 
     void DrawOps()
     {
+        // A Files tab shows its operations in the task list (the status bar's indicator opens it).
+        if (active.files != null) { opsR = SKRect.Empty; DrawTasks(); return; }
+        tasksR = SKRect.Empty;
         var list = Ops.Operations.Where(o => !o.Finished || (opFinishedAt.TryGetValue(o.Id, out var t) && time - t < 2)).TakeLast(4).ToArray();
         opsR = SKRect.Empty;
         if (list.Length == 0) return;

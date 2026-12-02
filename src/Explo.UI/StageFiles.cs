@@ -24,7 +24,25 @@ public sealed partial class Stage
     /// <summary>Type column text by extension ("\u0001" for folders), filled off the render thread.</summary>
     static readonly ConcurrentDictionary<string, string> typeNames = new(StringComparer.OrdinalIgnoreCase);
 
-    FilesView? fv => cur.files;
+    /// <summary>
+    /// The side being worked on: while one side of a two-pane tab is drawn or its background work lands, that side
+    /// (<see cref="OnFiles"/>); otherwise the active side, which commands, the address bar and the preview use.
+    /// </summary>
+    FilesView? filesCtx;
+    FilesView? fv => filesCtx ?? cur.files;
+
+    /// <summary>Runs <paramref name="a"/> for one side of a Files tab.</summary>
+    void OnFiles(Pane p, FilesView f, Action a)
+    {
+        On(p, () =>
+        {
+            filesCtx = f;
+            try { a(); } finally { filesCtx = null; }
+        });
+    }
+
+    /// <summary>Like <see cref="Later(Pane, Action)"/>, for one side (dropped if that side or its tab was closed).</summary>
+    void LaterF(Pane p, FilesView f, Action a) => Later(() => { if (tabs.Contains(p) && p.HasFiles(f)) OnFiles(p, f, a); });
 
     /// <summary>Same path, by the platform's case rule (no normalising: Files keeps full paths, and some are pseudo paths).</summary>
     static bool SamePath(string? a, string? b) => a != null && b != null && NameRules.PathComparer.Equals(a, b);
@@ -195,14 +213,14 @@ public sealed partial class Stage
                 if (loc == Places.RecycleBin)
                 {
                     var bin = recycleBin?.List() ?? Array.Empty<BinItem>();
-                    Later(pane, () => { if (f.Gen != gen) return; f.Bin = bin; f.All.Clear(); f.Loading = false; f.Dirty = true; FilesAfterLoad(); });
+                    LaterF(pane, f, () => { if (f.Gen != gen) return; f.Bin = bin; f.All.Clear(); f.Loading = false; f.Dirty = true; FilesAfterLoad(); });
                     return;
                 }
                 if (AddressBar.IsServer(loc))
                 {
                     var shares = places.SharesOf(loc, cts.Token);
                     var items = shares.Select(s => new FileItem(s, loc + "\\" + s, true, 0, default, default, FileAttributes.Directory)).ToList();
-                    Later(pane, () =>
+                    LaterF(pane, f, () =>
                     {
                         if (f.Gen != gen) return;
                         f.All.Clear(); f.All.AddRange(items); f.Loading = false; f.Dirty = true;
@@ -222,7 +240,7 @@ public sealed partial class Stage
                         }
                     var copy = batch.ToArray();
                     bool isFirst = first; first = false;
-                    Later(pane, () =>
+                    LaterF(pane, f, () =>
                     {
                         if (f.Gen != gen) return;
                         if (isFirst) { fresh.Clear(); }
@@ -232,7 +250,7 @@ public sealed partial class Stage
                         f.Dirty = true;
                     });
                 }, cts.Token);
-                Later(pane, () =>
+                LaterF(pane, f, () =>
                 {
                     if (f.Gen != gen) return;
                     f.Loading = false; f.Error = res.Error; f.ErrorText = res.Message;
@@ -242,7 +260,7 @@ public sealed partial class Stage
                 });
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { Later(pane, () => { if (f.Gen == gen) { f.Loading = false; f.Error = FolderError.Other; f.ErrorText = ex.Message; f.Dirty = true; } }); }
+            catch (Exception ex) { LaterF(pane, f, () => { if (f.Gen == gen) { f.Loading = false; f.Error = FolderError.Other; f.ErrorText = ex.Message; f.Dirty = true; } }); }
         });
     }
 
@@ -398,7 +416,7 @@ public sealed partial class Stage
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite | NotifyFilters.Attributes,
                 InternalBufferSize = 64 * 1024,
             };
-            void Changed() => Later(pane, () => { if (pane.files == f) { f.ChangePending = true; f.ChangedAt = time; } });
+            void Changed() => LaterF(pane, f, () => { f.ChangePending = true; f.ChangedAt = time; });
             w.Created += (_, _) => Changed();
             w.Deleted += (_, _) => Changed();
             w.Renamed += (_, _) => Changed();
@@ -412,7 +430,11 @@ public sealed partial class Stage
 
     void FilesClose(Pane p)
     {
-        if (p.files is not { } f) return;
+        foreach (var f in p.FilesSides) FilesCloseSide(f);
+    }
+
+    static void FilesCloseSide(FilesView f)
+    {
         f.LoadCts?.Cancel(); f.SearchCts?.Cancel(); f.PreviewCts?.Cancel();
         f.Watcher?.Dispose(); f.Watcher = null;
         f.Preview?.Dispose(); f.Preview = null;
@@ -536,7 +558,7 @@ public sealed partial class Stage
         if (f.SearchMode && into == null) { Toast(L.T("Open a folder to paste into")); return; }
         if (clipboard.GetFiles() is not { } data || data.Paths.Count == 0) { Toast(L.T("Nothing to paste")); return; }
         var target = into ?? f.Location;
-        var op = Ops.Enqueue(data.Cut ? OpKind.Move : OpKind.Copy, data.Paths, target);
+        var op = EnqueueOp(data.Cut ? OpKind.Move : OpKind.Copy, data.Paths, target);
         filesOps[op.Id] = cur;
         if (data.Cut) { filesCut.Clear(); clipboard.SetFiles(Array.Empty<string>(), false); }
     }
@@ -551,7 +573,7 @@ public sealed partial class Stage
         var pane = cur;
         Input(L.T("New folder"), L.F("In {0}", f.Title), L.T("New folder"), selectStem: false,
               n => NameRules.Validate(n.Trim()),
-              n => { filesOps[Ops.Enqueue(OpKind.NewFolder, Array.Empty<string>(), target, n.Trim()).Id] = pane; });
+              n => { filesOps[EnqueueOp(OpKind.NewFolder, Array.Empty<string>(), target, n.Trim()).Id] = pane; });
     }
 
     void FilesNewTextFile()
@@ -562,7 +584,7 @@ public sealed partial class Stage
         var pane = cur;
         Input(L.T("New text file"), L.F("In {0}", f.Title), L.T("New text file.txt"), selectStem: true,
               n => NameRules.Validate(NameRules.NoteFileName(n)),
-              n => { filesOps[Ops.Enqueue(OpKind.NewFile, Array.Empty<string>(), target, n).Id] = pane; });
+              n => { filesOps[EnqueueOp(OpKind.NewFile, Array.Empty<string>(), target, n).Id] = pane; });
     }
 
     void FilesRename()
@@ -578,7 +600,7 @@ public sealed partial class Stage
               n =>
               {
                   if (n == it.Name) return;
-                  filesOps[Ops.Enqueue(OpKind.Rename, new[] { it.Path }, newName: n).Id] = pane;
+                  filesOps[EnqueueOp(OpKind.Rename, new[] { it.Path }, newName: n).Id] = pane;
                   var parent = AddressBar.Parent(it.Path);
                   if (parent != null) On(pane, () => { if (pane.files is { } pf) { pf.SelectWhenLoaded.Clear(); pf.SelectWhenLoaded.Add(Path.Combine(parent, n)); } });
               });
@@ -592,12 +614,12 @@ public sealed partial class Stage
         var paths = FilesSelectedPaths();
         if (paths.Length == 0) return;
         bool canTrash = Ops.Trash != null && paths.All(Ops.Trash.CanTrash);
-        if (!permanent && canTrash) { DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Trash, ps)); return; }
+        if (!permanent && canTrash) { DeleteWithEffect(paths, ps => EnqueueOp(OpKind.Trash, ps)); return; }
         string body = paths.Length == 1
             ? L.F("\"{0}\" will be deleted permanently. This cannot be undone.", Path.GetFileName(paths[0]))
             : L.P(paths.Length, "{0:N0} item will be deleted permanently. This cannot be undone.|{0:N0} items will be deleted permanently. This cannot be undone.");
         Confirm(!permanent ? L.F("This can't go to the {0}", Bin) : L.T("Delete permanently?"), body, L.T("Delete"), danger: true,
-                () => DeleteWithEffect(paths, ps => Ops.Enqueue(OpKind.Delete, ps)));
+                () => DeleteWithEffect(paths, ps => EnqueueOp(OpKind.Delete, ps)));
     }
 
     void FilesProperties()
@@ -642,7 +664,7 @@ public sealed partial class Stage
         if (recycleBin == null) return;
         var items = FilesSelectedBin().ToList();
         if (items.Count == 0) return;
-        var pane = cur;
+        var pane = cur; var f = fv!;
         Task.Run(() =>
         {
             var errors = new List<string>();
@@ -652,11 +674,11 @@ public sealed partial class Stage
                 try { restored.Add(recycleBin.Restore(b)); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { errors.Add(ex.Message); }
             }
-            Later(pane, () =>
+            LaterF(pane, f, () =>
             {
                 if (restored.Count > 0) Toast(L.P(restored.Count, "Restored {0:N0} item|Restored {0:N0} items"), L.T("Show"), () => ShowInFiles(restored[0]));
                 foreach (var e in errors.Take(3)) Toast(e);
-                if (pane.files is { IsBin: true }) FilesLoad();
+                if (f.IsBin) FilesLoad();
                 FilesReloadShowing(restored);
             });
         });
@@ -667,7 +689,7 @@ public sealed partial class Stage
         if (recycleBin == null) return;
         var items = FilesSelectedBin().ToList();
         if (items.Count == 0) return;
-        var pane = cur;
+        var pane = cur; var f = fv!;
         string body = items.Count == 1 ? L.F("\"{0}\" will be deleted permanently. This cannot be undone.", items[0].Name)
             : L.P(items.Count, "{0:N0} item will be deleted permanently. This cannot be undone.|{0:N0} items will be deleted permanently. This cannot be undone.");
         Confirm(L.T("Delete permanently?"), body, L.T("Delete"), danger: true, () => Task.Run(() =>
@@ -678,7 +700,7 @@ public sealed partial class Stage
                 try { recycleBin.Delete(b); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { errors.Add(ex.Message); }
             }
-            Later(pane, () => { foreach (var e in errors.Take(3)) Toast(e); if (pane.files is { IsBin: true }) FilesLoad(); });
+            LaterF(pane, f, () => { foreach (var e in errors.Take(3)) Toast(e); if (f.IsBin) FilesLoad(); });
         }));
     }
 
@@ -699,8 +721,9 @@ public sealed partial class Stage
     {
         var folders = paths.Select(p => AddressBar.Parent(p)).Where(p => p != null).Select(p => p!).ToList();
         foreach (var t in tabs)
-            if (t.files is { SearchMode: false } tf && folders.Any(d => SamePath(d, tf.Location)))
-                On(t, FilesLoad);
+            foreach (var tf in t.FilesSides.ToArray())
+                if (!tf.SearchMode && folders.Any(d => SamePath(d, tf.Location)))
+                    OnFiles(t, tf, FilesLoad);
     }
 
     // ---------- after operations ----------
@@ -713,12 +736,13 @@ public sealed partial class Stage
         foreach (var r in op.Results) if (AddressBar.Parent(r) is { } d) touched.Add(d);
         filesOps.Remove(op.Id, out var origin);
         foreach (var t in tabs)
+        foreach (var tf in t.FilesSides.ToArray())
         {
-            if (t.files is not { } tf) continue;
-            bool mine = origin == t;
+            // The side the operation was started from, and the other side it was sent to, select what it made.
+            bool mine = origin == t && (op.Kind is OpKind.NewFolder or OpKind.NewFile or OpKind.Rename ? ReferenceEquals(tf, t.files) : true);
             bool shows = !tf.SearchMode && (tf.IsBin ? op.Kind is OpKind.Trash or OpKind.Undo : touched.Any(d => SamePath(d, tf.Location)));
             if (!shows && !mine) continue;
-            On(t, () =>
+            OnFiles(t, tf, () =>
             {
                 // New items made from this tab are selected, as in Explorer (a new folder, a paste, a rename).
                 if (mine && op.State == OpState.Done && op.Results.Count > 0 && op.Kind is OpKind.Copy or OpKind.Move or OpKind.NewFolder or OpKind.NewFile or OpKind.Duplicate or OpKind.Rename)
@@ -756,7 +780,7 @@ public sealed partial class Stage
             void Flush()
             {
                 var copy = batch.ToArray(); batch.Clear();
-                Later(pane, () => { if (f.SearchCts != cts) return; f.Found.AddRange(copy); f.Dirty = true; });
+                LaterF(pane, f, () => { if (f.SearchCts != cts) return; f.Found.AddRange(copy); f.Dirty = true; });
             }
             try
             {
@@ -766,9 +790,9 @@ public sealed partial class Stage
                     if (batch.Count >= 200 || Environment.TickCount64 - last > 150) { Flush(); last = Environment.TickCount64; }
                 }
                 Flush();
-                Later(pane, () => { if (f.SearchCts == cts) { f.Searching = false; f.Dirty = true; } });
+                LaterF(pane, f, () => { if (f.SearchCts == cts) { f.Searching = false; f.Dirty = true; } });
             }
-            catch (OperationCanceledException) { Later(pane, () => { if (f.SearchCts == cts) f.Searching = false; }); }
+            catch (OperationCanceledException) { LaterF(pane, f, () => { if (f.SearchCts == cts) f.Searching = false; }); }
         });
     }
 
@@ -803,7 +827,7 @@ public sealed partial class Stage
                 case Keys.Back: if (f.Query.Length > 0) { f.Query = ctrl ? "" : f.Query[..^1]; if (f.Query.Length == 0) FilesStopSearch(clear: false); else FilesStartSearch(); } return true;
                 case Keys.Down: f.SearchFocus = false; if (f.Items.Count > 0) FilesSelectPath(f.Items[0].Path, true); return true;
             }
-            if (!ctrl && !alt && k is not (Keys.F5 or Keys.F2 or Keys.Tab)) return true;   // letters are text
+            if (!ctrl && !alt && k is not (Keys.F5 or Keys.F2 or Keys.F6 or Keys.Tab)) return true;   // letters are text
         }
         if (ctrl && k is Keys.T or Keys.W or Keys.Tab or Keys.Backslash) return false;   // tab keys
         switch (k)
@@ -819,6 +843,7 @@ public sealed partial class Stage
             case Keys.F when ctrl:
                 f.SearchFocus = true; return true;
             case Keys.F5: if (f.SearchMode) FilesStartSearch(); else FilesLoad(); RefreshPlaces(); return true;
+            case Keys.F6: FilesSwitchSide(); return true;
             case Keys.A when ctrl: FilesSelectAll(); return true;
             case Keys.C when ctrl && shift: FilesCopyPaths(); return true;
             case Keys.C when ctrl: FilesToClipboard(cut: false); return true;
@@ -840,7 +865,8 @@ public sealed partial class Stage
             case Keys.Apps:
             case Keys.F10 when shift: FilesMenuAtFocus(); return true;
             case Keys.Escape:
-                if (f.SearchMode) FilesStopSearch(clear: true);
+                if (tasksOpen) tasksOpen = false;
+                else if (f.SearchMode) FilesStopSearch(clear: true);
                 else if (filesCut.Count > 0) filesCut.Clear();
                 else { f.Sel.Clear(); }
                 return true;
@@ -1084,6 +1110,11 @@ public sealed partial class Stage
             Add(L.T("Cut"), "Ctrl+X", () => FilesToClipboard(cut: true), any);
             Add(L.T("Copy"), "Ctrl+C", () => FilesToClipboard(cut: false), any);
             if (dir) { var p = items[0].Path; Add(L.T("Paste into folder"), "", () => FilesPaste(p), CanPasteFiles); }
+            if (cur.Dual)
+            {
+                Add(L.T("Copy to other pane"), "", () => FilesToOther(move: false), any);
+                Add(L.T("Move to other pane"), "", () => FilesToOther(move: true), any);
+            }
             Add(L.T("Rename"), "F2", FilesRename, one);
             list.Add(MenuItem.Line);
             if (Ops.Trash != null) Add(L.F("Move to {0}", Ops.Trash.DisplayName), "Del", () => FilesDelete(false), any);
@@ -1105,8 +1136,8 @@ public sealed partial class Stage
 
     void FilesSystemMenu(string[] paths, bool background, float x, float y, bool extended)
     {
-        var pane = cur;
-        Host?.ShowSystemMenu(paths, background, x, y, extended, verb => Later(pane, () =>
+        var pane = cur; var f = fv!;
+        Host?.ShowSystemMenu(paths, background, x, y, extended, verb => LaterF(pane, f, () =>
         {
             if (verb == "delete") FilesDelete(permanent: false);
             else if (verb == "rename") FilesRename();

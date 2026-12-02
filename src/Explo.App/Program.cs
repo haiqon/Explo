@@ -142,6 +142,20 @@ static class Bootstrap
     public static Stage CreateStage(WorkspaceState state) =>
         new(IndexService.FromPlatform(), PlatformServices.Get<IShellService>() ?? new DefaultShellService(), state,
             PlatformServices.Get<IFileClipboard>(), PlatformServices.Get<ITrash>(), PlatformServices.Get<IChangeWatcherFactory>());
+
+    static (FileOperationQueue, PromptRouter)? sharedOps;
+
+    /// <summary>A window's Stage: every window of this Explo shares one operation queue.</summary>
+    public static Stage CreateWindowStage(WorkspaceState state)
+    {
+        if (sharedOps == null)
+        {
+            var router = new PromptRouter();
+            sharedOps = (new FileOperationQueue(PlatformServices.Get<ITrash>(), router), router);
+        }
+        return new(IndexService.FromPlatform(), PlatformServices.Get<IShellService>() ?? new DefaultShellService(), state,
+                   PlatformServices.Get<IFileClipboard>(), PlatformServices.Get<ITrash>(), PlatformServices.Get<IChangeWatcherFactory>(), sharedOps);
+    }
 }
 
 static class Shot
@@ -276,6 +290,33 @@ static class Shot
             Draw();
             do { Draw(); Thread.Sleep(10); } while (stage.FilesBusy && DateTime.UtcNow < deadline);
         }
+        // --fdual folder: a second pane on that folder (the left one stays active). --fsel2 "a;b": select those
+        // in the left pane, --fto copy|move: send them to the other pane through the task queue. --tasks: the task list.
+        if (Arg("--fdual", "") is { Length: > 0 } second)
+        {
+            stage.FilesToggleDualForTest();
+            Draw();
+            stage.FilesNavigate(second);
+            do { Draw(); Thread.Sleep(10); } while ((stage.FilesLocation != second || stage.FilesBusy) && DateTime.UtcNow < deadline);
+            if (int.TryParse(Arg("--fmode2", ""), out var m2)) stage.FilesViewForShot(m2, int.TryParse(Arg("--fsize", ""), out var fs2) ? fs2 : 0);
+            stage.Push(new In { Kind = InKind.Key, Key = Keys.F6 });
+            Draw(); Draw();
+        }
+        if (Arg("--fsel2", "") is { Length: > 0 } many)
+        {
+            foreach (var (n, i) in many.Split(';').Select((n, i) => (n, i)))
+            {
+                if (i == 0) stage.FilesSelectForShot(n); else stage.FilesAddToSelectionForShot(n);
+                Draw();
+            }
+        }
+        if (Arg("--fto", "") is { Length: > 0 } to)
+        {
+            stage.FilesToOtherForTest(to == "move");
+            var until = DateTime.UtcNow.AddSeconds(30);
+            do { Draw(); Thread.Sleep(20); } while (stage.Ops.Operations.Any(o => !o.Finished) && DateTime.UtcNow < until);
+        }
+        if (args.Contains("--tasks")) stage.OpenTasksForShot();
         if (Arg("--fselect", "") is { Length: > 0 } sel) stage.FilesSelectForShot(sel);
         for (int i = 0; i < 40; i++) { Draw(); Thread.Sleep(25); }   // icons, thumbnails and the preview land
         if (args.Contains("--quicklook")) { stage.QuickLookForShot(); for (int i = 0; i < 40; i++) { Draw(); Thread.Sleep(25); } }

@@ -130,13 +130,13 @@ public sealed partial class Stage
         }
         if (Ops.Trash != null && go.All(Ops.Trash.CanTrash))
         {
-            Ops.Enqueue(OpKind.Trash, go);
+            EnqueueOp(OpKind.Trash, go);
             Toast(L.P(go.Length, "Moving {0:N0} item ({1}) to the {2}|Moving {0:N0} items ({1}) to the {2}", Theme.Bytes((ulong)freed), Ops.Trash.DisplayName));
             Done();
         }
         else
             Confirm(L.T("Delete duplicates permanently?"), L.P(go.Length, "{0:N0} item ({1}) can't go to the {2} and will be deleted permanently. This cannot be undone.|{0:N0} items ({1}) can't go to the {2} and will be deleted permanently. This cannot be undone.", Theme.Bytes((ulong)freed), Bin),
-                    L.T("Delete"), danger: true, () => { Ops.Enqueue(OpKind.Delete, go); Done(); });
+                    L.T("Delete"), danger: true, () => { EnqueueOp(OpKind.Delete, go); Done(); });
     }
 
     bool DupesKey(Keys k)

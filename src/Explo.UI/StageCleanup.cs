@@ -92,8 +92,8 @@ public sealed partial class Stage
         ulong bytes = 0; foreach (var i in ids) bytes += index.Size[i];
         void Go()
         {
-            if (Ops.Trash != null && paths.All(Ops.Trash.CanTrash)) Ops.Enqueue(OpKind.Trash, paths);
-            else Ops.Enqueue(OpKind.Delete, paths);
+            if (Ops.Trash != null && paths.All(Ops.Trash.CanTrash)) EnqueueOp(OpKind.Trash, paths);
+            else EnqueueOp(OpKind.Delete, paths);
             foreach (var k in chosen) { k.Items.Clear(); k.Bytes = 0; }
             c.On.Clear();
         }

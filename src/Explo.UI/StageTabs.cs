@@ -42,10 +42,11 @@ public sealed partial class Stage
     /// <summary>Runs with another pane current.</summary>
     void On(Pane p, Action a)
     {
-        var old = cur;
+        var old = cur; var oldSide = filesCtx;
         cur = p;
+        filesCtx = null;   // inside another pane, Files work goes to that pane's active side
         try { a(); }
-        finally { cur = old; }
+        finally { cur = old; filesCtx = oldSide; }
     }
 
     /// <summary>Like <see cref="Later(Action)"/>, for work that belongs to one pane (dropped if the tab was closed).</summary>

@@ -22,8 +22,26 @@ sealed class Pane
     /// <summary>Where the pane draws (it may run under the glass panels) and the part of it not covered by them.</summary>
     public SKRect Clip, Area;
 
-    /// <summary>A Files tab (the Explorer-style view) instead of a map tab; null for map tabs.</summary>
-    public FilesView? files;
+    /// <summary>
+    /// A Files tab (the Explorer-style view) instead of a map tab; null for map tabs. With two panes it is the active
+    /// side: the address bar, commands, search and preview work on it.
+    /// </summary>
+    public FilesView? files
+    {
+        get => side == 1 && files2 != null ? files2 : filesA;
+        set => filesA = value;
+    }
+    /// <summary>The left (or only) side of a Files tab, and the right side when the tab shows two panes.</summary>
+    public FilesView? filesA, files2;
+    /// <summary>Which side is active (0 left, 1 right).</summary>
+    public int side;
+    /// <summary>Where the divider between the two panes sits (a fraction of the list area).</summary>
+    public float dualSplit = 0.5f;
+    public bool Dual => files2 != null && filesA != null;
+    /// <summary>The side that is not active (two panes only).</summary>
+    public FilesView? FilesOther => !Dual ? null : side == 1 ? filesA : files2;
+    public bool HasFiles(FilesView f) => ReferenceEquals(filesA, f) || ReferenceEquals(files2, f);
+    public IEnumerable<FilesView> FilesSides { get { if (filesA != null) yield return filesA; if (files2 != null) yield return files2; } }
 
     // index
     public StorageIndex? ix;

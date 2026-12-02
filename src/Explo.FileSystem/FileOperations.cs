@@ -26,6 +26,23 @@ public interface IOperationPrompts
     Task<ErrorChoice> ResolveError(FileOperation op, string path, Exception error);
 }
 
+/// <summary>
+/// The questions of a queue shared by several windows: each operation asks the window that started it
+/// (<see cref="FileOperation.Asker"/>); one whose window has closed asks the most recently opened window still open.
+/// </summary>
+public sealed class PromptRouter : IOperationPrompts
+{
+    readonly List<IOperationPrompts> live = new();
+    public void Add(IOperationPrompts p) { lock (live) live.Add(p); }
+    public void Remove(IOperationPrompts p) { lock (live) live.Remove(p); }
+    public IOperationPrompts? Any { get { lock (live) return live.Count > 0 ? live[^1] : null; } }
+
+    public Task<(ConflictChoice Choice, bool ForAll)> ResolveConflict(FileOperation op, Conflict conflict) =>
+        Any?.ResolveConflict(op, conflict) ?? Task.FromResult((ConflictChoice.Cancel, false));
+    public Task<ErrorChoice> ResolveError(FileOperation op, string path, Exception error) =>
+        Any?.ResolveError(op, path, error) ?? Task.FromResult(ErrorChoice.Cancel);
+}
+
 /// <summary>One step that reverses part of a finished operation.</summary>
 public abstract record UndoStep;
 /// <summary>Something the operation created: undone by sending it to the trash (never destroyed outright).</summary>
@@ -35,6 +52,9 @@ public sealed record UndoMoved(string From, string To) : UndoStep;
 /// <summary>Something the operation sent to the trash: undone by restoring it.</summary>
 public sealed record UndoTrashed(TrashToken Token) : UndoStep;
 
+/// <summary>An item a copy or move could not handle, with where it was going (a retry sends it there again).</summary>
+public sealed record OpFailure(string Source, string TargetDir, string Error);
+
 /// <summary>One queued or running file operation, observed by the UI.</summary>
 public sealed class FileOperation
 {
@@ -43,6 +63,28 @@ public sealed class FileOperation
     public OpKind Kind { get; init; }
     public IReadOnlyList<string> Sources { get; init; } = Array.Empty<string>();
     public string? TargetDir { get; init; }
+    /// <summary>
+    /// A copy or move whose items go to different folders (a retry of failed items, which sat at different depths):
+    /// each source with its own destination folder. Null: every source goes to <see cref="TargetDir"/>.
+    /// </summary>
+    public IReadOnlyList<(string Source, string TargetDir)>? Pairs { get; init; }
+    /// <summary>The operation this one retries (its failed items).</summary>
+    public FileOperation? RetryOf { get; init; }
+    /// <summary>Who answers this operation's questions (the window that started it); null: the queue's default.</summary>
+    public IOperationPrompts? Asker { get; internal set; }
+    /// <summary>The operation is waiting for an answer to a conflict or an error.</summary>
+    public bool AwaitingAnswer { get; internal set; }
+    readonly List<OpFailure> failures = new();
+    readonly List<string> completed = new();
+    /// <summary>Items that failed (skipped after an error, or not reached because the operation failed).</summary>
+    public IReadOnlyList<OpFailure> Failures { get { lock (failures) return failures.ToArray(); } }
+    public int FailureCount { get { lock (failures) return failures.Count; } }
+    internal void AddFailure(OpFailure f) { lock (failures) failures.Add(f); }
+    /// <summary>Top-level items that were completely handled (shown when an operation is cancelled part way).</summary>
+    public IReadOnlyList<string> Completed { get { lock (completed) return completed.ToArray(); } }
+    internal void AddCompleted(string s) { lock (completed) completed.Add(s); }
+    /// <summary>Finished, but some items failed: they can be retried.</summary>
+    public bool HasFailures => Finished && FailureCount > 0;
     public string? NewName { get; init; }
     /// <summary>For Extract: the entries to take out of the archive (all when null), '/'-separated.</summary>
     public IReadOnlyList<string>? Entries { get; init; }
@@ -109,23 +151,60 @@ public sealed class FileOperationQueue : IDisposable
 
     public IReadOnlyList<FileOperation> Operations { get { lock (all) return all.ToArray(); } }
 
-    public FileOperation Enqueue(OpKind kind, IEnumerable<string> sources, string? targetDir = null, string? newName = null, IReadOnlyList<string>? entries = null)
+    public FileOperation Enqueue(OpKind kind, IEnumerable<string> sources, string? targetDir = null, string? newName = null, IReadOnlyList<string>? entries = null,
+                                 IOperationPrompts? asker = null)
     {
-        var op = new FileOperation { Kind = kind, Sources = sources.ToArray(), TargetDir = targetDir, NewName = newName, Entries = entries };
-        op.TitleOf = () => Describe(op);
+        // The paths are fixed now: what the user picked and where to, whatever the window shows later.
+        var op = new FileOperation { Kind = kind, Sources = sources.ToArray(), TargetDir = targetDir, NewName = newName, Entries = entries, Asker = asker };
+        return Add(op);
+    }
+
+    FileOperation Add(FileOperation op)
+    {
+        op.TitleOf ??= () => Describe(op);
         lock (all) { all.Add(op); if (all.Count > 200) all.RemoveAll(o => o.Finished && all.IndexOf(o) < all.Count - 100); }
         channel.Writer.TryWrite(op);
         Changed?.Invoke(op);
         return op;
     }
 
+    /// <summary>
+    /// Queues the items of a copy or move that failed, each to the folder it was going to. They are checked again
+    /// when the retry runs (source still there, destination reachable). Null when there is nothing to retry.
+    /// </summary>
+    public FileOperation? RetryFailed(FileOperation failed, IOperationPrompts? asker = null)
+    {
+        if (!failed.HasFailures || failed.Kind is not (OpKind.Copy or OpKind.Move)) return null;
+        var pairs = failed.Failures.Select(f => (f.Source, f.TargetDir)).Distinct().ToArray();
+        var op = new FileOperation
+        {
+            Kind = failed.Kind, Sources = pairs.Select(p => p.Source).ToArray(), Pairs = pairs,
+            TargetDir = pairs.Select(p => p.TargetDir).Distinct(NameRules.PathComparer).Count() == 1 ? pairs[0].TargetDir : failed.TargetDir,
+            RetryOf = failed, Asker = asker ?? failed.Asker,
+        };
+        op.TitleOf = () => L.F("Retry: {0}", Describe(op));
+        return Add(op);
+    }
+
+    /// <summary>Forgets finished operations (the task list's "Clear"); those that can still be undone are kept.</summary>
+    public void RemoveFinished()
+    {
+        lock (all) all.RemoveAll(o => o.Finished && !o.CanUndo && !o.HasFailures);
+    }
+
+    /// <summary>Operations a window asked about go to another one (or the default) when that window closes.</summary>
+    public void Reassign(IOperationPrompts from, IOperationPrompts? to)
+    {
+        lock (all) foreach (var o in all) if (ReferenceEquals(o.Asker, from)) o.Asker = to;
+    }
+
     /// <summary>Queues the reversal of the most recent operation that can be undone.</summary>
-    public FileOperation? UndoLast()
+    public FileOperation? UndoLast(IOperationPrompts? asker = null)
     {
         FileOperation? last;
         lock (all) last = all.LastOrDefault(o => o.CanUndo);
         if (last == null) return null;
-        var op = new FileOperation { Kind = OpKind.Undo, Reverses = last };
+        var op = new FileOperation { Kind = OpKind.Undo, Reverses = last, Asker = asker };
         op.TitleOf = () => L.F("Undo: {0}", last.Title);
         last.Undone = true;
         lock (all) all.Add(op);
@@ -284,8 +363,13 @@ public sealed class FileOperationQueue : IDisposable
 
     // ---------- error handling ----------
 
-    /// <summary>Runs an action, asking Retry / Skip / Cancel when it fails. Returns false when skipped.</summary>
-    async Task<bool> Guard(Ctx c, string path, Action action)
+    IOperationPrompts PromptsFor(FileOperation op) => op.Asker ?? prompts;
+
+    /// <summary>
+    /// Runs an action, asking Retry / Skip / Cancel when it fails. Returns false when skipped. A skipped
+    /// <paramref name="item"/> (source and destination folder of a copy or move) is kept for "Retry failed".
+    /// </summary>
+    async Task<bool> Guard(Ctx c, string path, Action action, (string Source, string TargetDir)? item = null)
     {
         while (true)
         {
@@ -293,13 +377,22 @@ public sealed class FileOperationQueue : IDisposable
             try { action(); return true; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && ex is not OperationCanceledException)
             {
-                if (c.SkipAllErrors) { c.Op.Skipped++; return false; }
+                if (c.SkipAllErrors) { Failed(ex); return false; }
                 c.Op.Current = path;
-                var choice = await prompts.ResolveError(c.Op, path, ex);
+                ErrorChoice choice;
+                c.Op.AwaitingAnswer = true; c.Progress(true);
+                try { choice = await PromptsFor(c.Op).ResolveError(c.Op, path, ex); }
+                finally { c.Op.AwaitingAnswer = false; c.Progress(true); }
                 if (choice == ErrorChoice.SkipAll) c.SkipAllErrors = true;
-                if (choice is ErrorChoice.Skip or ErrorChoice.SkipAll) { c.Op.Skipped++; return false; }
+                if (choice is ErrorChoice.Skip or ErrorChoice.SkipAll) { Failed(ex); return false; }
                 if (choice == ErrorChoice.Cancel) { c.Op.Cts.Cancel(); throw new OperationCanceledException(); }
             }
+        }
+
+        void Failed(Exception ex)
+        {
+            c.Op.Skipped++;
+            if (item is { } i) c.Op.AddFailure(new OpFailure(i.Source, i.TargetDir, ex.Message));
         }
     }
 
@@ -310,24 +403,28 @@ public sealed class FileOperationQueue : IDisposable
         var si = sd ? (FileSystemInfo)new DirectoryInfo(src) : new FileInfo(src);
         var ti = td ? (FileSystemInfo)new DirectoryInfo(dst) : new FileInfo(dst);
         var conflict = new Conflict(src, dst, sd, sd ? 0 : ((FileInfo)si).Length, si.LastWriteTime, td, td ? 0 : ((FileInfo)ti).Length, ti.LastWriteTime);
-        var (choice, forAll) = await prompts.ResolveConflict(c.Op, conflict);
+        (ConflictChoice choice, bool forAll) answer;
+        c.Op.AwaitingAnswer = true; c.Progress(true);
+        try { answer = await PromptsFor(c.Op).ResolveConflict(c.Op, conflict); }
+        finally { c.Op.AwaitingAnswer = false; c.Progress(true); }
+        var (choice, forAll) = answer;
         if (forAll) c.AllConflicts = choice;
         if (choice == ConflictChoice.Cancel) { c.Op.Cts.Cancel(); throw new OperationCanceledException(); }
         return choice;
     }
 
     /// <summary>Gets an existing item out of the way: to the trash when possible (undo restores it), else deleted.</summary>
-    async Task<bool> Displace(Ctx c, string target)
+    async Task<bool> Displace(Ctx c, string target, (string, string)? item = null)
     {
         if (trash != null && trash.CanTrash(target))
         {
             TrashToken? token = null;
-            if (!await Guard(c, target, () => token = trash.MoveToTrash(target))) return false;
+            if (!await Guard(c, target, () => token = trash.MoveToTrash(target), item)) return false;
             c.Op.UndoSteps.Add(new UndoTrashed(token!));
             return true;
         }
         c.Op.Irreversible = true;
-        return await Guard(c, target, () => DeleteTree(target, c.Ct));
+        return await Guard(c, target, () => DeleteTree(target, c.Ct), item);
     }
 
     // ---------- copy / move ----------
@@ -335,37 +432,79 @@ public sealed class FileOperationQueue : IDisposable
     async Task Transfer(Ctx c, bool move)
     {
         var op = c.Op;
-        var target = op.TargetDir ?? throw new IOException(L.T("No destination folder."));
-        if (!Directory.Exists(target)) throw new DirectoryNotFoundException(L.F("The destination folder \"{0}\" does not exist.", target));
-        var sources = move ? NameRules.WithoutNested(op.Sources) : op.Sources.Distinct(NameRules.PathComparer).ToArray();
-        foreach (var s in sources)
+        (string Source, string TargetDir)[] pairs;
+        if (op.Pairs != null) pairs = op.Pairs.ToArray();
+        else
         {
-            if (!NameRules.Exists(s)) throw new FileNotFoundException(L.T("The item is no longer there; nothing was changed."), s);
-            if (Directory.Exists(s) && NameRules.IsInside(target, s) && !(move && NameRules.PathsEqual(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(s))!, target)))
-                throw new IOException(L.F("\"{0}\" cannot be put inside itself.", Path.GetFileName(s)));
+            var target = op.TargetDir ?? throw new IOException(L.T("No destination folder."));
+            var sources = move ? NameRules.WithoutNested(op.Sources) : op.Sources.Distinct(NameRules.PathComparer).ToArray();
+            pairs = sources.Select(s => (s, target)).ToArray();
         }
-        MeasureAll(c, sources);
-        foreach (var s in sources)
+        bool retry = op.Pairs != null;
+        try
         {
-            c.Ct.ThrowIfCancellationRequested();
-            var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(s));
-            var dst = Path.Combine(target, name);
-            if (NameRules.PathsEqual(s, dst))
+            // Everything is checked before anything changes: the destinations are reachable, the sources still there
+            // (a retry skips the ones that went and keeps them as failed), nothing goes inside itself.
+            foreach (var t in pairs.Select(p => p.TargetDir).Distinct(NameRules.PathComparer))
+                if (!Directory.Exists(t)) throw new DirectoryNotFoundException(L.F("The destination folder \"{0}\" is not available.", t));
+            var ready = new List<(string Source, string TargetDir)>();
+            foreach (var (s, target) in pairs)
             {
-                if (move) { op.DoneItems++; continue; }             // moved into the folder it is in: nothing to do
-                dst = NameRules.DuplicatePath(s);                  // copied beside itself, as Explorer does
-                await CopyTop(c, s, dst);
-                continue;
+                if (!NameRules.Exists(s))
+                {
+                    if (!retry) throw new FileNotFoundException(L.T("The item is no longer there; nothing was changed."), s);
+                    op.AddFailure(new OpFailure(s, target, L.T("The item is no longer there.")));
+                    continue;
+                }
+                if (Directory.Exists(s) && NameRules.IsInside(target, s) && !(move && NameRules.PathsEqual(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(s))!, target)))
+                    throw new IOException(L.F("\"{0}\" cannot be put inside itself.", Path.GetFileName(s)));
+                ready.Add((s, target));
             }
-            if (move) await MoveTop(c, s, dst); else await CopyTop(c, s, dst);
+            pairs = ready.ToArray();
+        }
+        catch (Exception ex) when (ex is IOException)
+        {
+            // Nothing was done: every item stays to be retried once the problem is fixed (a drive plugged back in).
+            foreach (var (s, t) in pairs) op.AddFailure(new OpFailure(s, t, ex.Message));
+            throw;
+        }
+        MeasureAll(c, pairs.Select(p => p.Source));
+        for (int i = 0; i < pairs.Length; i++)
+        {
+            var (s, target) = pairs[i];
+            c.Ct.ThrowIfCancellationRequested();
+            int failedBefore = op.FailureCount;
+            try
+            {
+                var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(s));
+                var dst = Path.Combine(target, name);
+                string? done;
+                if (NameRules.PathsEqual(s, dst))
+                {
+                    if (move) { op.DoneItems++; op.AddCompleted(s); continue; }   // moved into the folder it is in: nothing to do
+                    done = await CopyTop(c, s, NameRules.DuplicatePath(s));       // copied beside itself, as Explorer does
+                }
+                else done = move ? await MoveTop(c, s, dst) : await CopyTop(c, s, dst);
+                if (done != null && op.FailureCount == failedBefore) op.AddCompleted(s);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The operation stops here (the destination went away, say): this item and the ones not reached yet
+                // are the failed ones.
+                for (int j = i; j < pairs.Length; j++) op.AddFailure(new OpFailure(pairs[j].Source, pairs[j].TargetDir, ex.Message));
+                throw;
+            }
         }
     }
 
-    async Task CopyTop(Ctx c, string src, string dst)
+    async Task<string?> CopyTop(Ctx c, string src, string dst)
     {
         var result = await CopyItem(c, src, dst, record: true);
         if (result != null) c.Op.Results.Add(result);
+        return result;
     }
+
+    static string ParentOf(string path) => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path)) ?? path;
 
     /// <summary>
     /// Copies a file or folder; returns the path written, or null when skipped. With <paramref name="record"/>,
@@ -376,6 +515,7 @@ public sealed class FileOperationQueue : IDisposable
     {
         c.Ct.ThrowIfCancellationRequested();
         bool srcDir = Directory.Exists(src);
+        var item = (src, ParentOf(dst));
         if (NameRules.Exists(dst))
         {
             bool dstDir = Directory.Exists(dst);
@@ -384,12 +524,12 @@ public sealed class FileOperationQueue : IDisposable
             if (choice == ConflictChoice.KeepBoth) dst = NameRules.Unique(Path.GetDirectoryName(dst)!, Path.GetFileName(dst));
             // Replace a file (or a file with a folder): the old one goes to the trash first.
             // Replace a folder with a folder: merge, each clash inside asked on its own.
-            else if (!(srcDir && dstDir) && !await Displace(c, dst)) return null;
+            else if (!(srcDir && dstDir) && !await Displace(c, dst, item)) return null;
         }
         if (srcDir)
         {
             bool created = !Directory.Exists(dst);
-            if (!await Guard(c, dst, () => Directory.CreateDirectory(dst))) return null;
+            if (!await Guard(c, dst, () => Directory.CreateDirectory(dst), item)) return null;
             if (created && record) c.Op.UndoSteps.Add(new UndoCreated(dst));
             c.Op.DoneItems++;
             foreach (var e in FsReader.List(src))
@@ -401,7 +541,7 @@ public sealed class FileOperationQueue : IDisposable
             return dst;
         }
         c.Op.Current = src;
-        bool ok = await Guard(c, src, () => CopyFile(c, src, dst));
+        bool ok = await Guard(c, src, () => CopyFile(c, src, dst), item);
         if (ok && record) c.Op.UndoSteps.Add(new UndoCreated(dst));
         c.Op.DoneItems++;
         c.Progress();
@@ -443,17 +583,23 @@ public sealed class FileOperationQueue : IDisposable
         }
     }
 
-    async Task MoveTop(Ctx c, string src, string dst)
+    async Task<string?> MoveTop(Ctx c, string src, string dst)
     {
         var moved = await MoveItem(c, src, dst);
         if (moved != null) c.Op.Results.Add(moved);
+        return moved;
     }
 
-    /// <summary>Moves a file or folder: a rename on the same volume, copy then delete across volumes.</summary>
+    /// <summary>
+    /// Moves a file or folder: a rename on the same volume. Across volumes a folder is made at the destination and
+    /// its contents moved one by one, each original deleted only once its own copy is whole; a file that failed or
+    /// was skipped stays where it was, with its folder.
+    /// </summary>
     async Task<string?> MoveItem(Ctx c, string src, string dst)
     {
         c.Ct.ThrowIfCancellationRequested();
         bool srcDir = Directory.Exists(src);
+        var item = (src, ParentOf(dst));
         if (NameRules.Exists(dst))
         {
             bool dstDir = Directory.Exists(dst);
@@ -464,16 +610,16 @@ public sealed class FileOperationQueue : IDisposable
             {
                 // Merge: move each child in, then remove the emptied source folder.
                 foreach (var e in FsReader.List(src)) await MoveItem(c, Path.Combine(src, e.Name), Path.Combine(dst, e.Name));
-                if (!FsReader.List(src).Any()) await Guard(c, src, () => Directory.Delete(src));
+                if (!FsReader.List(src).Any()) await Guard(c, src, () => Directory.Delete(src), item);
                 return dst;
             }
-            else if (!await Displace(c, dst)) return null;
+            else if (!await Displace(c, dst, item)) return null;
         }
         c.Op.Current = src;
         if (NameRules.SameVolume(src, dst))
         {
             long size = srcDir ? 0 : SafeLength(src);
-            bool ok = await Guard(c, src, () => { if (srcDir) Directory.Move(src, dst); else File.Move(src, dst); });
+            bool ok = await Guard(c, src, () => { if (srcDir) Directory.Move(src, dst); else File.Move(src, dst); }, item);
             if (!ok) return null;
             c.Op.UndoSteps.Add(new UndoMoved(src, dst));
             c.Op.AddBytes(srcDir ? Measure(dst, c.Ct).bytes : size);
@@ -481,10 +627,30 @@ public sealed class FileOperationQueue : IDisposable
             c.Progress();
             return dst;
         }
-        // Across volumes: copy, and only once the copy is whole, delete the source.
+        if (srcDir)
+        {
+            bool created = !Directory.Exists(dst);
+            if (!await Guard(c, dst, () => Directory.CreateDirectory(dst), item)) return null;
+            if (created) c.Op.UndoSteps.Add(new UndoCreated(dst));
+            c.Op.DoneItems++;
+            foreach (var e in FsReader.List(src))
+            {
+                if (e.IsLink && e.IsDirectory) continue;   // a junction is never followed; it stays in the source
+                await MoveItem(c, Path.Combine(src, e.Name), Path.Combine(dst, e.Name));
+            }
+            await Guard(c, dst, () => Directory.SetLastWriteTimeUtc(dst, Directory.GetLastWriteTimeUtc(src)));
+            // The source folder goes only when everything in it went.
+            if (!FsReader.List(src).Any()) await Guard(c, src, () => { new DirectoryInfo(src).Attributes = FileAttributes.Directory; Directory.Delete(src); }, item);
+            return dst;
+        }
+        // A file across volumes: copy, and only once the copy is whole, delete the original.
         var copied = await CopyItem(c, src, dst, record: false);
         if (copied == null) return null;
-        if (!await Guard(c, src, () => DeleteTree(src, c.Ct))) return copied;
+        if (!await Guard(c, src, () => { File.SetAttributes(src, File.GetAttributes(src) & ~FileAttributes.ReadOnly); File.Delete(src); }, item))
+        {
+            c.Op.UndoSteps.Add(new UndoCreated(copied));   // the copy stays; the original was not removed
+            return copied;
+        }
         c.Op.UndoSteps.Add(new UndoMoved(src, copied));
         return copied;
     }

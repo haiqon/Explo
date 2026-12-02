@@ -27,14 +27,17 @@ public sealed partial class Stage
 
     // ---------- tabs as data ----------
 
-    List<TabState> CurrentTabs() => tabs.Where(Saveable).Select(p => p.files is { } f ? new TabState
+    List<TabState> CurrentTabs() => tabs.Where(Saveable).Select(p => p.filesA is { } f ? new TabState
     {
-        Root = f.SearchMode ? f.SearchRoot : f.Location, Files = true, Selected = f.Focus, View = p.view,
+        Root = FilesRoot(f), Files = true, Selected = p.files!.Focus, View = p.view,
+        Second = p.files2 is { } f2 ? FilesRoot(f2) : null, Side = p.Dual ? p.side : 0, DualSplit = p.dualSplit,
     } : new TabState
     {
         Root = p.scanRoot!, View = p.view, Selected = SelectedPathOf(p) ?? p.selectOnLoad,
         CamX = p.ix != null ? p.camX : p.cameraOnLoad?.x, CamY = p.ix != null ? p.camY : p.cameraOnLoad?.y, Zoom = p.ix != null ? p.tgtZ : p.cameraOnLoad?.z,
     }).ToList();
+
+    static string FilesRoot(FilesView f) => f.IsBin ? f.Location : f.SearchMode ? f.SearchRoot : f.Location;
 
     /// <summary>Replaces every tab with <paramref name="saved"/> (each indexes its root when first shown).</summary>
     void RestoreTabs(IReadOnlyList<TabState> saved, int activeTab, int splitTab, double splitAtValue)
@@ -54,7 +57,14 @@ public sealed partial class Stage
             {
                 var fp = new Pane { files = new FilesView(), view = t.View };
                 tabs.Add(fp);
-                On(fp, () => FilesGo(t.Root, select: t.Selected));
+                if (t.Second is { Length: > 0 })
+                {
+                    fp.files2 = new FilesView();
+                    fp.dualSplit = (float)Math.Clamp(t.DualSplit, 0.2, 0.8);
+                    fp.side = Math.Clamp(t.Side, 0, 1);
+                }
+                OnFiles(fp, fp.filesA!, () => FilesGo(t.Root, select: fp.side == 0 ? t.Selected : null));
+                if (fp.files2 != null) OnFiles(fp, fp.files2, () => FilesGo(t.Second!, select: fp.side == 1 ? t.Selected : null));
                 continue;
             }
             tabs.Add(new Pane

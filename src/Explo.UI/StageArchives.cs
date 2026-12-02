@@ -96,17 +96,17 @@ public sealed partial class Stage
         var archive = ArchiveRoot;
         var entries = all ? null : SelectedEntries();
         if (entries is { Length: 0 }) entries = null;
-        Host?.PickFolder(dest => Later(() => Ops.Enqueue(OpKind.Extract, new[] { archive }, dest, entries: entries)));
+        Host?.PickFolder(dest => Later(() => EnqueueOp(OpKind.Extract, new[] { archive }, dest, entries: entries)));
     }
 
     /// <summary>Extract an archive on disk: beside it, or into a new folder named after it.</summary>
     void ExtractBeside(string archive, bool ownFolder)
     {
         var parent = Path.GetDirectoryName(archive)!;
-        Ops.Enqueue(OpKind.Extract, new[] { archive }, parent, ownFolder ? ArchiveFormats.StemOf(archive) : null);
+        EnqueueOp(OpKind.Extract, new[] { archive }, parent, ownFolder ? ArchiveFormats.StemOf(archive) : null);
     }
 
-    void TestArchive(string archive) => Ops.Enqueue(OpKind.TestArchive, new[] { archive });
+    void TestArchive(string archive) => EnqueueOp(OpKind.TestArchive, new[] { archive });
 
     void AskCompress()
     {
@@ -119,7 +119,7 @@ public sealed partial class Stage
             : Path.GetFileName(Path.TrimEndingDirectorySeparator(parent)) is { Length: > 0 } n ? n : "Archive";
         Input(L.T("Compress to zip"), L.P(paths.Length, "{0:N0} item into a new zip in {1}|{0:N0} items into a new zip in {1}", P.Fit(parent, 300, 12)), stem + ".zip", selectStem: true,
               NameRules.Validate,
-              name => Ops.Enqueue(OpKind.Compress, paths, parent, name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? name : name + ".zip"));
+              name => EnqueueOp(OpKind.Compress, paths, parent, name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? name : name + ".zip"));
     }
 
     /// <summary>Menu entries for archives: on an archive file, or anywhere inside an archive tab.</summary>

@@ -122,18 +122,18 @@ public sealed partial class Stage
         switch (rule.Action)
         {
             case RuleAction.Trash:
-                Ops.Enqueue(OpKind.Trash, steps.Select(s => s.Source));
+                EnqueueOp(OpKind.Trash, steps.Select(s => s.Source));
                 queued = steps.Count;
                 break;
             case RuleAction.Rename:
-                foreach (var s in steps) { Ops.Enqueue(OpKind.Rename, new[] { s.Source }, newName: Path.GetFileName(s.Destination!)); queued++; }
+                foreach (var s in steps) { EnqueueOp(OpKind.Rename, new[] { s.Source }, newName: Path.GetFileName(s.Destination!)); queued++; }
                 break;
             default:
                 foreach (var g in steps.GroupBy(s => Path.GetDirectoryName(s.Destination!)!, NameRules.PathComparer))
                 {
                     try { Directory.CreateDirectory(g.Key); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Toast(L.F("Could not make \"{0}\": {1}", g.Key, ex.Message)); continue; }
-                    Ops.Enqueue(rule.Action == RuleAction.CopyTo ? OpKind.Copy : OpKind.Move, g.Select(s => s.Source), g.Key);
+                    EnqueueOp(rule.Action == RuleAction.CopyTo ? OpKind.Copy : OpKind.Move, g.Select(s => s.Source), g.Key);
                     queued += g.Count();
                 }
                 break;
