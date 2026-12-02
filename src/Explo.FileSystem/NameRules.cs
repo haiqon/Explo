@@ -10,8 +10,10 @@ namespace Explo.FileSystem;
 /// <summary>Validation and naming shared by every file operation.</summary>
 public static class NameRules
 {
-    public static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-    public static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    // Windows and macOS (APFS and HFS+ as formatted by default) ignore case in names; Linux file systems do not.
+    public static readonly bool CaseInsensitive = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+    public static readonly StringComparison PathComparison = CaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    public static readonly StringComparer PathComparer = CaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
     {

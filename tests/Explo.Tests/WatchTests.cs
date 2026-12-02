@@ -21,24 +21,27 @@ public sealed class WatchTests : IDisposable
     public WatchTests(ITestOutputHelper log) { this.log = log; Directory.CreateDirectory(dir); }
     public void Dispose() { try { Directory.Delete(dir, true); } catch (IOException) { } }
 
-    string P(string rel) => Path.Combine(dir, rel);
+    // Paths in the tests are written Windows-style (a\\b); on macOS and Linux the separator is '/'.
+    string P(string rel) => Path.Combine(dir, rel.Replace('\\', Path.DirectorySeparatorChar));
 
     [Fact]
     public void Fold_drops_duplicates_and_pairs_delete_with_create_as_a_move()
     {
+        string T(string rel) => Path.Combine(Path.GetTempPath(), "t", rel.Replace('\\', Path.DirectorySeparatorChar));
         var raw = new[]
         {
-            new FsChange(ChangeKind.Changed, @"C:\t\a.txt"),
-            new FsChange(ChangeKind.Changed, @"C:\t\A.TXT"),
-            new FsChange(ChangeKind.Deleted, @"C:\t\x\photo.jpg"),
-            new FsChange(ChangeKind.Created, @"C:\t\y\photo.jpg"),
-            new FsChange(ChangeKind.Created, @"C:\t\y\new.txt"),
+            new FsChange(ChangeKind.Changed, T("a.txt")),
+            new FsChange(ChangeKind.Changed, T("A.TXT")),
+            new FsChange(ChangeKind.Deleted, T(@"x\photo.jpg")),
+            new FsChange(ChangeKind.Created, T(@"y\photo.jpg")),
+            new FsChange(ChangeKind.Created, T(@"y\new.txt")),
         };
         var f = ChangeBatcher.Fold(raw);
-        Assert.Single(f, c => c.Kind == ChangeKind.Changed);
+        // The two spellings are one file where names ignore case (Windows, macOS), two on Linux.
+        Assert.Equal(NameRules.CaseInsensitive ? 1 : 2, f.Count(c => c.Kind == ChangeKind.Changed));
         var move = Assert.Single(f, c => c.Kind == ChangeKind.Renamed);
-        Assert.Equal(@"C:\t\x\photo.jpg", move.OldPath);
-        Assert.Equal(@"C:\t\y\photo.jpg", move.Path);
+        Assert.Equal(T(@"x\photo.jpg"), move.OldPath);
+        Assert.Equal(T(@"y\photo.jpg"), move.Path);
         Assert.Single(f, c => c.Kind == ChangeKind.Created);
         Assert.DoesNotContain(f, c => c.Kind == ChangeKind.Deleted);
     }
@@ -47,8 +50,9 @@ public sealed class WatchTests : IDisposable
     public void Batcher_turns_too_many_changes_into_one_rescan()
     {
         var got = new List<IReadOnlyList<FsChange>>();
-        using var b = new ChangeBatcher(@"C:\t", got.Add) { MaxBatch = 10, Quiet = TimeSpan.FromHours(1), MaxDelay = TimeSpan.FromHours(1) };
-        for (int i = 0; i < 25; i++) b.Add(new FsChange(ChangeKind.Created, $@"C:\t\f{i}"));
+        string t = Path.Combine(Path.GetTempPath(), "t");
+        using var b = new ChangeBatcher(t, got.Add) { MaxBatch = 10, Quiet = TimeSpan.FromHours(1), MaxDelay = TimeSpan.FromHours(1) };
+        for (int i = 0; i < 25; i++) b.Add(new FsChange(ChangeKind.Created, Path.Combine(t, $"f{i}")));
         b.Flush();
         var batch = Assert.Single(got);
         var only = Assert.Single(batch);

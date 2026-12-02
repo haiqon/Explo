@@ -40,13 +40,13 @@ public class FileOperationTests : IClassFixture<OpsFixture>
 
     string F(string rel, string text = "x")
     {
-        var p = Path.Combine(dir, rel);
+        var p = Path.Combine(dir, rel.Replace('\\', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(p)!);
         File.WriteAllText(p, text);
         return p;
     }
 
-    string D(string rel) { var p = Path.Combine(dir, rel); Directory.CreateDirectory(p); return p; }
+    string D(string rel) { var p = Path.Combine(dir, rel.Replace('\\', Path.DirectorySeparatorChar)); Directory.CreateDirectory(p); return p; }
 
     static async Task<FileOperation> Done(FileOperation op)
     {
@@ -289,8 +289,9 @@ public class FileOperationTests : IClassFixture<OpsFixture>
         Assert.Null(NameRules.Validate("ok name.txt"));
         Assert.Equal("Plan v2. draft.txt", NameRules.NoteFileName("Plan v2. draft"));
         Assert.Equal("readme.md", NameRules.NoteFileName("readme.md"));
-        Assert.Equal(new[] { @"C:\a" }, NameRules.WithoutNested(new[] { @"C:\a", @"C:\a\b" }));
-        Assert.False(NameRules.IsInside(@"C:\Database", @"C:\Data"));
+        string a = Path.Combine(Path.GetTempPath(), "a"), ab = Path.Combine(a, "b");
+        Assert.Equal(new[] { a }, NameRules.WithoutNested(new[] { a, ab }));
+        Assert.False(NameRules.IsInside(Path.Combine(Path.GetTempPath(), "Database"), Path.Combine(Path.GetTempPath(), "Data")));
     }
 
     [Fact]

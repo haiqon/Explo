@@ -40,6 +40,7 @@ public sealed class InstallTests : IDisposable
     [Fact]
     public void Install_replaces_an_earlier_version_and_uninstall_leaves_the_users_files()
     {
+        if (!OperatingSystem.IsWindows()) return;   // the setup (registry, shortcuts, "rd" clean-up) is Windows only
         var target = Path.Combine(dir, "Programs", "Explo");
         using (var v1 = Zip(("Explo.exe", "v1"), ("old.dll", "gone in v2"), ("licenses/a.txt", "A")))
             Installation.Install(target, v1, "0.1.0", NothingOutside);

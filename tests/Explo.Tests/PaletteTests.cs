@@ -92,7 +92,8 @@ public sealed class PaletteTests : IDisposable
         rig.Pump(() => rig.Stage.Ready, "scan");
         rig.Key(Keys.K, ctrl: true);
         rig.Type("trash");
-        Assert.Contains("Move to Recycle Bin", rig.Stage.PaletteTitles);
+        // The bin's own name: Recycle Bin on Windows, Trash elsewhere.
+        Assert.Contains(rig.Stage.PaletteTitles, t => t is "Move to Recycle Bin" or "Move to Trash");
         rig.Key(Keys.Back, ctrl: true);   // clears
         rig.Type("city");
         Assert.Equal("City view", rig.Stage.PaletteTitles[0]);

@@ -36,7 +36,8 @@ public sealed class ArchiveTests : IDisposable
                 try { Directory.Delete(d, true); } catch (IOException) { }
     }
 
-    string P(string rel) => Path.Combine(dir, rel);
+    // Paths in the tests are written Windows-style (a\\b); on macOS and Linux the separator is '/'.
+    string P(string rel) => Path.Combine(dir, rel.Replace('\\', Path.DirectorySeparatorChar));
 
     /// <summary>docs/readme.md (implied folder, no folder entry), docs/deep/notes.txt, big.bin, empty/ (folder entry).</summary>
     string MakeZip(string name = "sample.zip")
@@ -71,7 +72,7 @@ public sealed class ArchiveTests : IDisposable
         Assert.False(ArchiveFormats.IsBrowsable("x.mp3.001"));
         Assert.False(ArchiveFormats.IsBrowsable("setup.exe"));
         Assert.False(ArchiveFormats.IsBrowsable("report.docx"));
-        Assert.Equal("photos", ArchiveFormats.StemOf(@"C:\x\photos.tar.gz"));
+        Assert.Equal("photos", ArchiveFormats.StemOf(Path.Combine(Path.GetTempPath(), "x", "photos.tar.gz")));
         Assert.Equal("data", ArchiveFormats.StemOf("data.7z.001"));
         Assert.Equal("v1.2", ArchiveFormats.StemOf("v1.2.zip"));
     }
