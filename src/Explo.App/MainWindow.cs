@@ -141,8 +141,25 @@ sealed class Surface : Control, IHost
             if (w <= 0 || h <= 0) return;
             bool more = s.stage.Frame(lease.SkCanvas, w, h, lease.SkSurface);
             if (more && !scheduled) { scheduled = true; RegisterForNextAnimationFrameUpdate(); }
+            // Nothing moves: sleep, but come back for what the Stage has timed (a blink, a notice fading, a refresh).
+            else if (!more && float.IsFinite(s.stage.NextWake)) s.WakeAfter(s.stage.NextWake);
         }
     }
+
+    DispatcherTimer? wakeTimer;
+
+    /// <summary>One frame after <paramref name="seconds"/> (a later request replaces an earlier one).</summary>
+    void WakeAfter(float seconds) => Dispatcher.UIThread.Post(() =>
+    {
+        if (wakeTimer == null)
+        {
+            wakeTimer = new DispatcherTimer(DispatcherPriority.Render);
+            wakeTimer.Tick += (_, _) => { wakeTimer!.Stop(); visual?.SendHandlerMessage(Wake); };
+        }
+        wakeTimer.Stop();
+        wakeTimer.Interval = TimeSpan.FromSeconds(Math.Max(0.001, seconds));
+        wakeTimer.Start();
+    });
 
     // ---------- IHost ----------
 

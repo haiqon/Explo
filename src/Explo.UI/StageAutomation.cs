@@ -196,6 +196,7 @@ public sealed partial class Stage
         }
         foreach (var (id, rw) in ruleWatches)
         {
+            if (rw.Due >= 0 && !rw.Busy && time < rw.Due) WakeAt(rw.Due);
             if (rw.Due < 0 || time < rw.Due || rw.Busy) continue;
             rw.Due = -1;
             if (store.Rules.FirstOrDefault(r => r.Id == id) is not { } rule) continue;
@@ -262,7 +263,8 @@ public sealed partial class Stage
         var spr = ui.Sp("auto", 0, 380, 0.8f);
         spr.T = t.Closing ? 0 : 1;
         float s = spr.Step(dt);
-        if (Math.Abs(spr.X - spr.T) > 0.002f || Math.Abs(spr.V) > 0.01f || t.Planning) Anim.Busy = true;
+        if (Math.Abs(spr.X - spr.T) > 0.002f || Math.Abs(spr.V) > 0.01f) Anim.Busy = true;
+        if (t.Planning) Working();
         if (t.Closing && s < 0.02f) { autoCard = null; return; }
         float a = Math.Clamp(s, 0, 1);
         P.Fill(new SKRect(0, 0, W, H), 0, new SKColor(0, 0, 0, (byte)(120 * a)));

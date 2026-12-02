@@ -233,7 +233,7 @@ public sealed partial class Stage
         if (!searchBusy && cur.searchNote != null && searchHits.Count > 0) count += " · " + cur.searchNote;
         P.Text(P.Fit(count, r.Width - 260, 11), r.Left + 14, fy, 11, Theme.Dim);
         P.Text("↑ ↓  Enter go to  ·  Ctrl+Enter open", r.Right - 14, fy, 11, Theme.Dim.A(0.75f), false, 1);
-        if (searchBusy) Anim.Busy = true;
+        if (searchBusy) Working();
     }
 
     /// <summary>A name with the searched words picked out; returns the width drawn.</summary>

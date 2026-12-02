@@ -22,9 +22,11 @@ $props = Get-Content (Join-Path $root "Directory.Build.props") -Raw
 $version = ([regex]'<VersionPrefix>(.*?)</VersionPrefix>').Match($props).Groups[1].Value
 $suffix = ([regex]'<VersionSuffix>(.*?)</VersionSuffix>').Match($props).Groups[1].Value
 if ($suffix) { $version = "$version-$suffix" }
-# Self-contained single files are compressed (the runtime is most of their size); untrimmed, because
-# Avalonia, COM interop and the setup's shortcut code use reflection.
-$runtime = if ($FrameworkDependent) { @("--self-contained", "false") } else { @("--self-contained", "true", "-p:EnableCompressionInSingleFile=true") }
+# Explo is published ReadyToRun: compiled ahead of time, so it starts without a burst of JIT work.
+# Self-contained single files are not compressed: a compressed bundle is unpacked into memory at every start
+# (measured: 213 MB private memory instead of 142), and the zip and the setup compress them anyway. Untrimmed,
+# because Avalonia, COM interop and the setup's shortcut code use reflection.
+$runtime = if ($FrameworkDependent) { @("--self-contained", "false") } else { @("--self-contained", "true") }
 Write-Host ("Explo $version, " + $(if ($FrameworkDependent) { "framework-dependent" } else { "self-contained" }))
 
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
@@ -40,7 +42,7 @@ function Publish([string]$rid, [string]$out) {
     # One Explo executable holding the managed code; native libraries (Skia, HarfBuzz, ANGLE, the storage
     # engine) and the license texts stay beside it as files.
     dotnet publish (Join-Path $root "src\Explo.App\Explo.App.csproj") -c Release -r $rid @runtime `
-        -p:PublishSingleFile=true -p:DebugType=none -p:GenerateDocumentationFile=false -nologo -v q -o $out
+        -p:PublishSingleFile=true -p:PublishReadyToRun=true -p:DebugType=none -p:GenerateDocumentationFile=false -nologo -v q -o $out
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish $rid failed" }
 }
 
@@ -53,7 +55,9 @@ if (-not (Test-Path (Join-Path $win "Explo.Native.dll"))) { Write-Warning "Explo
 $payload = Join-Path $work "payload.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($win, $payload, [IO.Compression.CompressionLevel]::Optimal, $false)
 $setupOut = Join-Path $work "setup"
-dotnet publish (Join-Path $root "installer\Explo.Setup\Explo.Setup.csproj") -c Release -r win-x64 @runtime `
+# The setup runs for a few seconds: its own bundle stays compressed (smaller download, memory doesn't matter).
+$setupRuntime = if ($FrameworkDependent) { $runtime } else { $runtime + "-p:EnableCompressionInSingleFile=true" }
+dotnet publish (Join-Path $root "installer\Explo.Setup\Explo.Setup.csproj") -c Release -r win-x64 @setupRuntime `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none "-p:ExploPayload=$payload" -nologo -v q -o $setupOut
 if ($LASTEXITCODE -ne 0) { throw "Setup publish failed" }
 $setup = Join-Path $dist "Explo-$version-win-x64-setup.exe"

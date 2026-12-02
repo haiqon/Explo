@@ -296,7 +296,7 @@ public sealed partial class Stage
             ViewIcon(p.view, r.Left + 16, r.MidY, Theme.Mix(Theme.Dim, Theme.AccentHot, o));
             float tw = w - 64;
             P.Text(P.Fit(p.Title, tw, 12.5f, on), r.Left + 32, r.MidY, 12.5f, on ? Theme.Text : Theme.Mix(Theme.Dim, Theme.Text, hot ? 0.6f : 0.3f), on);
-            if (p.scanning) { P.Circle(r.Right - 15, r.MidY, 3 + 1.2f * MathF.Sin(time * 6), Theme.Warn); Anim.Busy = true; }
+            if (p.scanning) { P.Circle(r.Right - 15, r.MidY, 3 + 1.2f * MathF.Sin(time * 6), Theme.Warn); WakeIn(1 / 20f); }
             else if (tabs.Count > 1 && (hot || on))
             {
                 if (closeHot) P.Fill(cr, 9, Theme.CtlHot);

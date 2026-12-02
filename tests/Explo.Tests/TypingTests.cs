@@ -20,7 +20,7 @@ public sealed class TypingTests
         public SKBitmap Frame(string text, bool caret = false, string? save = null)
         {
             s.Canvas.Clear(new SKColor(21, 23, 29));
-            Ui.P.C = s.Canvas; Ui.Dt = 1 / 60f;
+            Ui.P.C = s.Canvas; Ui.Dt = 1 / 60f; Ui.Now += Ui.Dt;   // the Stage sets the clock; here the test does
             Ui.BeginFrame();
             float w = Ui.TypedText("f", text, X, Cy, Size, SKColors.White);
             if (caret) Ui.Caret("f", X + w + 2, Cy, 18, new SKColor(255, 130, 172));
@@ -88,7 +88,8 @@ public sealed class TypingTests
         // On the first frame after the jump the caret is still on its way: no caret pixels at the target yet.
         static bool CaretAt(SKBitmap b, float x) { var c = b.GetPixel((int)MathF.Round(x), (int)Cy); return c.Red > 150 && c.Blue > 100 && c.Green < 170; }
         Assert.False(CaretAt(next, target));
-        for (int i = 0; i < 40; i++) rig.Frame("a long word", caret: true, save: "caret").Dispose();
+        // Settled after about 0.2 s; checked at 0.33 s, while the caret is still solid (it blinks after 0.5 s at rest).
+        for (int i = 0; i < 20; i++) rig.Frame("a long word", caret: true, save: "caret").Dispose();
         using var settled = rig.Frame("a long word", caret: true);
         Assert.True(CaretAt(settled, target) || CaretAt(settled, target - 1) || CaretAt(settled, target + 1));
     }

@@ -315,7 +315,11 @@ public sealed partial class Stage
             P.Text(P.Fit(op.Title, row.Width - 40, 12.5f, true), row.Left, row.Top + 14, 12.5f, Theme.Text.A(a), true);
             if (!op.Finished && ui.Button("cancel" + op.Id, new SKRect(row.Right - 26, row.Top + 3, row.Right, row.Top + 25), "✕", size: 11)) op.Cancel();
 
-            float f = ui.Sp("opf" + op.Id, 0, 260, 1).To((float)op.Fraction, dt);
+            // While it runs the bar shows the fraction as it is (it changes ten times a second); easing it would
+            // keep the window drawing every frame for the whole copy.
+            var fs = ui.Sp("opf" + op.Id, 0, 260, 1);
+            float f = op.State == OpState.Running ? (float)op.Fraction : fs.To((float)op.Fraction, dt);
+            if (op.State == OpState.Running) fs.Snap(f);
             var bar = new SKRect(row.Left, row.Top + 28, row.Right, row.Top + 33);
             P.Fill(bar, 2.5f, Theme.Ctl.A(a));
             var col = op.State == OpState.Failed ? Theme.Warn : op.State == OpState.Done ? Theme.Ok : Theme.Accent;
@@ -324,7 +328,7 @@ public sealed partial class Stage
             {
                 float t0 = time * 1.4f % 1;   // indeterminate while measuring
                 P.Fill(new SKRect(bar.Left + bar.Width * t0 * 0.8f, bar.Top, bar.Left + bar.Width * (t0 * 0.8f + 0.2f), bar.Bottom), 2.5f, col.A(0.7f * a));
-                Anim.Busy = true;
+                WakeIn(1 / 30f);
             }
 
             string detail;
@@ -341,6 +345,7 @@ public sealed partial class Stage
             P.Text(P.Fit(detail, row.Width, 11), row.Left, row.Top + 47, 11, (op.State == OpState.Failed ? Theme.Warn : Theme.Dim).A(a));
             y += rowH;
         }
-        Anim.Busy = true;
+        // Finished rows fade out over their last moments; running ones refresh with Working() (Stage.Frame).
+        if (opFinishedAt.Count > 0) WakeIn(1 / 30f);
     }
 }

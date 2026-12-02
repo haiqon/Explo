@@ -37,11 +37,13 @@ public sealed class Ui
     /// <summary>Marks a panel as UI so clicks on it don't reach the canvas.</summary>
     public void Block(SKRect r) { if (r.Contains(Mx, My)) PointerOverUi = true; }
 
-    public void BeginFrame() { PointerOverUi = false; Cursor = 0; }
-    public void EndFrame() { if (!Down) Active = null; Now += Dt; }
+    public void BeginFrame() { PointerOverUi = false; Cursor = 0; NextWake = float.PositiveInfinity; }
+    public void EndFrame() { if (!Down) Active = null; }
 
-    /// <summary>Seconds of UI time (the sum of the frames' Dt): the clock of the typing animations.</summary>
+    /// <summary>Seconds on the Stage's clock, set every frame: the clock of the typing animations.</summary>
     public float Now;
+    /// <summary>Seconds until a widget needs the next frame (the caret's next blink); infinity when none does.</summary>
+    public float NextWake;
 
     // ---------- typing ----------
 
@@ -92,6 +94,7 @@ public sealed class Ui
         foreach (var b in t.Born) if (Now - b < TypeIn) { moving = true; break; }
         if (!moving) return P.Text(text, x, cy, size, color, bold);
 
+
         Explo.Animation.Anim.Busy = true;
         for (int i = 0; i < text.Length; i++)
         {
@@ -117,10 +120,18 @@ public sealed class Ui
         t.CaretTarget = x;
         t.LastSeen = Now;
         float cx = sp.To(x, Dt);
+        // Solid while typing; then on and off every 0.53 s. Each edge of the blink is one timed frame, so a field
+        // waiting for input costs two frames a second, not sixty.
         float rest = Now - t.LastEdit;
-        float a = rest < 0.5f ? 1 : 0.55f + 0.45f * MathF.Cos((rest - 0.5f) * MathF.PI * 2 / 1.1f);
+        float a = 1, next = 0.5f - rest;
+        if (rest >= 0.5f)
+        {
+            float phase = (rest - 0.5f) % 1.06f;
+            a = phase < 0.53f ? 0.15f : 1;
+            next = (phase < 0.53f ? 0.53f : 1.06f) - phase;
+        }
+        NextWake = Math.Min(NextWake, Math.Max(0.01f, next));
         P.Line(cx, cy - height / 2, cx, cy + height / 2, c.A(a), 1.5f);
-        Explo.Animation.Anim.Busy = true;   // the blink
     }
 
     /// <summary>

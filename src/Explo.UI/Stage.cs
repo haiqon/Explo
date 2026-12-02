@@ -68,6 +68,20 @@ public sealed partial class Stage : IDisposable
     /// <summary>Runs on the render thread at the start of the next frame.</summary>
     public void Later(Action a) { lock (later) later.Add(a); Host?.Frame(); }
 
+    float wake = float.PositiveInfinity;
+    /// <summary>
+    /// Seconds until the Stage needs its next frame for something timed (a notice that starts to fade, the caret's
+    /// blink, a refresh that comes due, progress text); infinity when nothing is due. The window sleeps until then
+    /// when <see cref="Frame"/> returns false.
+    /// </summary>
+    public float NextWake { get; private set; } = float.PositiveInfinity;
+    /// <summary>Asks for a frame in <paramref name="seconds"/> (the earliest request of a frame wins).</summary>
+    void WakeIn(float seconds) { if (seconds < wake) wake = Math.Max(0.001f, seconds); }
+    /// <summary>Something works in the background and shows its progress: a frame every tenth of a second.</summary>
+    void Working() => WakeIn(0.1f);
+    /// <summary>A timed job due at <paramref name="at"/> (Stage time).</summary>
+    void WakeAt(float at) => WakeIn(at - time);
+
     void RunLater()
     {
         Action[] run;
@@ -150,10 +164,16 @@ public sealed partial class Stage : IDisposable
         lock (Sync)
         {
             double now = clock.Elapsed.TotalSeconds;
-            dt = FixedDt ?? (float)Math.Clamp(now - lastTime, 0.0005, 0.05); lastTime = now; time += dt;
+            dt = FixedDt ?? (float)Math.Clamp(now - lastTime, 0.0005, 0.05); lastTime = now;
+            // Time is the real clock: the window sleeps between frames when nothing moves, and timed things (a
+            // notice's life, a caret blink, "refresh git 0.8 s after a change") must still come due. Shots and
+            // tests step a fixed amount per frame.
+            time = FixedDt != null ? time + dt : (float)now;
+            wake = float.PositiveInfinity;
             W = w; H = h;
             Anim.Busy = false;
-            P.C = c; P.Surface = surface; ui.Dt = dt;
+            P.C = c; P.Surface = surface; ui.Dt = dt; ui.Now = time;
+            P.NewLayer();
             ui.BeginFrame();
             prof.Restart(); profAt = 0;
 
@@ -178,34 +198,38 @@ public sealed partial class Stage : IDisposable
             DrawDivider();
             Mark("canvas");
             DrawDragFeedback();
-            DrawPanels(); Mark("panels");
+            P.NewLayer(); DrawPanels(); Mark("panels");
             DrawOps(); Mark("ops");
             // Notices sit with the operations panel, under the cards and dialogs: drawn last, they covered the
             // buttons along the bottom of the Duplicates and Automation cards.
             DrawToasts();
             ui.Enabled = dialogs.Count == 0 && !settingsOpen && menu == null;
-            DrawQuickLook();
-            DrawDuplicates();
-            DrawCleanup();
-            DrawTimeline();
-            DrawSpaces();
-            DrawRepos();
-            DrawAutomation();
-            DrawPalette();
+            P.NewLayer(); DrawQuickLook();
+            P.NewLayer(); DrawDuplicates();
+            P.NewLayer(); DrawCleanup();
+            P.NewLayer(); DrawTimeline();
+            P.NewLayer(); DrawSpaces();
+            P.NewLayer(); DrawRepos();
+            P.NewLayer(); DrawAutomation();
+            P.NewLayer(); DrawPalette();
             ui.Enabled = !modal;
-            DrawMenu();
+            P.NewLayer(); DrawMenu();
             ui.Enabled = dialogs.Count == 0;
-            DrawSettings();
+            P.NewLayer(); DrawSettings();
             ui.Enabled = true;
-            DrawDialogs();
+            P.NewLayer(); DrawDialogs();
             Mark("overlays");
             if (prof.Elapsed.TotalMilliseconds > SlowFrameMs) SlowFrame = $"{prof.Elapsed.TotalMilliseconds:0} ms: " + string.Join(", ", profParts);
             profParts.Clear();
             ui.EndFrame();
             Host?.SetCursor(ui.Cursor);
             P.Surface = null;
-            return Anim.Busy || tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || queue.Count > 0 || toasts.Count > 0 || mode != Mode.None || searchBusy || previewBusy
-                || OpsActive || dialogs.Count > 0 || menu != null || dragOver || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null || autoCard != null;
+            // Work in the background shows progress ten times a second; its results wake the window anyway (Later).
+            if (tabs.Any(p => p.scanning || p.searchBusy || p.previewBusy) || searchBusy || previewBusy || OpsActive) Working();
+            WakeIn(ui.NextWake);
+            NextWake = wake;
+            // Every frame only while something moves. A card, menu, dialog or notice that just sits there costs nothing.
+            return Anim.Busy || queue.Count > 0 || mode != Mode.None || dragOver;
         }
     }
 
@@ -362,7 +386,7 @@ public sealed partial class Stage : IDisposable
     sealed class ToastItem
     {
         public string Text = "";
-        public float T;
+        public float T, Born = -1;
         public string? ActionLabel;
         public Action? Action;
         public SKRect R;
@@ -370,9 +394,13 @@ public sealed partial class Stage : IDisposable
 
     readonly List<ToastItem> toasts = new();
 
+    /// <summary>Notices on screen (tests).</summary>
+    public int ToastCount { get { lock (Sync) return toasts.Count; } }
+
     public void Toast(string s, string? actionLabel = null, Action? action = null)
     {
-        toasts.Add(new ToastItem { Text = s, ActionLabel = actionLabel, Action = action });
+        toasts.Add(new ToastItem { Text = s, ActionLabel = actionLabel, Action = action, Born = -1 });
+        Host?.Frame();
         if (toasts.Count > 4) toasts.RemoveAt(0);
     }
 }

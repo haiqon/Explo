@@ -89,8 +89,8 @@ could not be tested here (the OS drag loop, clicks in system menus and dialogs, 
 
 ## Known gaps
 
-- Packages are self-contained and untrimmed: the setup is 87 MB (its own runtime with WinForms, plus
-  Explo with its runtime), the portable zip 40 MB, the Linux tar.gz 39 MB. Not code-signed, so
+- Packages are self-contained, ReadyToRun and untrimmed: the setup is 101 MB (its own runtime with
+  WinForms, plus Explo with its runtime), the portable zip 53 MB, the Linux tar.gz 52 MB. Not code-signed, so
   SmartScreen warns on first run. No automatic updates.
   Installing with shortcuts and the uninstall entry, and uninstalling from Settings → Apps, were not
   run on this machine (they write to its real Start menu, Desktop and registry): see manual-qa.md.

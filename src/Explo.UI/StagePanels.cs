@@ -164,7 +164,6 @@ public sealed partial class Stage
             float w = ui.TypedText("search", P.Fit(query, right - tx, 12.5f), tx, cy, 12.5f, Theme.Text);
             if (searchFocus) ui.Caret("search", tx + w + 2, cy, 15, Theme.AccentHot);
         }
-        if (searchFocus) Anim.Busy = true; // caret blink
     }
 
     void DrawInfo()
@@ -230,7 +229,6 @@ public sealed partial class Stage
                 });
             }
             P.Text("Counting…", x, y + 4, 11.5f, Theme.Dim);
-            Anim.Busy = true;
             return;
         }
         ulong total = Math.Max(1UL, ix!.Size[id]);
@@ -313,10 +311,15 @@ public sealed partial class Stage
         for (int i = toasts.Count - 1; i >= 0; i--)
         {
             var t = toasts[i];
-            // A toast with an action (Undo) stays longer, and does not fade while the pointer is on it.
+            // A toast with an action (Undo) stays longer, and does not fade while the pointer is on it. Its age comes
+            // from the clock (the window sleeps while it just sits there).
             float life = t.Action != null ? 8 : 4;
-            if (!(t.Action != null && t.R.Contains(ui.Mx, ui.My))) t.T += dt;
-            if (t.T > life) toasts.RemoveAt(i);
+            if (t.Born < 0) t.Born = time;
+            if (t.Action != null && t.R.Contains(ui.Mx, ui.My)) t.Born = Math.Min(time, t.Born + dt);
+            t.T = time - t.Born;
+            if (t.T > life) { toasts.RemoveAt(i); continue; }
+            if (t.T < 0.2f || t.T > life - 0.5f) Anim.Busy = true;     // fading
+            else WakeIn(life - 0.5f - t.T);
         }
         float y = dockR.Top - 16;
         if (resultsR.Width > 0) y = resultsR.Top - 10;

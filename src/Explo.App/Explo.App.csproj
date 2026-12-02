@@ -6,7 +6,10 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\explo.ico</ApplicationIcon>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <TieredPGO>true</TieredPGO>
+    <!-- No dynamic PGO: it instruments code at start and recompiles it on background threads afterwards, which
+         showed as 40-70 % of a core for seconds after every start with nothing on screen moving. Release packages
+         are ReadyToRun (scripts/package.ps1), so the code starts out compiled and optimized. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 
   <ItemGroup>

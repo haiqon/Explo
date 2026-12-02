@@ -3,6 +3,14 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Explo draws only while something moves (docs/PERFORMANCE.md, "Idle and system load"): an open card,
+  menu, dialog, notice or focused field no longer redraws the window 60+ times a second (it cost most of
+  a CPU core). Timed things wake the window once, when they come due; background work shows progress ten
+  times a second. A frame costs 2.5 ms instead of 9.3 (one blurred backdrop per layer of glass instead of
+  one per panel; the dot grid is one draw call). No dynamic PGO, ReadyToRun packages and an uncompressed
+  bundle: no background recompiling after start, 142 MB private memory instead of 213.
+- Fix: git status refresh after changes on disk and rules that run by themselves no longer wait for the
+  next mouse move when the window is idle (the clock advanced only while frames were drawn).
 - Typing animation in every text field (search, command palette, rename and the other dialog fields):
   typed characters rise and fade in, the caret glides to its new place, stays solid while typing and
   blinks softly at rest. A field that opens shows its text at once; only typing animates.

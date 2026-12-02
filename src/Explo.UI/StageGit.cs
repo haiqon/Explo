@@ -94,6 +94,7 @@ public sealed partial class Stage
     void GitTick()
     {
         if (cur.gitDue >= 0 && time >= cur.gitDue) RefreshGit(cur);
+        else if (cur.gitDue >= 0) WakeAt(cur.gitDue);
     }
 
     /// <summary>Changes on disk: a repository's state is read again once they settle (a new .git starts a search).</summary>
@@ -268,7 +269,8 @@ public sealed partial class Stage
         var spr = ui.Sp("repos", 0, 380, 0.8f);
         spr.T = t.Closing ? 0 : 1;
         float s = spr.Step(dt);
-        if (Math.Abs(spr.X - spr.T) > 0.002f || Math.Abs(spr.V) > 0.01f || t.Pane.gitBusy) Anim.Busy = true;
+        if (Math.Abs(spr.X - spr.T) > 0.002f || Math.Abs(spr.V) > 0.01f) Anim.Busy = true;
+        if (t.Pane.gitBusy) Working();
         if (t.Closing && s < 0.02f) { reposCard = null; return; }
         float a = Math.Clamp(s, 0, 1);
         P.Fill(new SKRect(0, 0, W, H), 0, new SKColor(0, 0, 0, (byte)(120 * a)));

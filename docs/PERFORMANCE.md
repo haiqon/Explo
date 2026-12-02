@@ -66,6 +66,63 @@ for a regex. Search runs off the render thread, so it does not stall drawing. Th
 cold file cache and 3.9 s with a warm one on the same folder; scan times are only comparable on the same
 cache state. Memory after the run: 198 MB managed, about 500 MB working set for 1.04 M items.
 
+## Idle and system load (2026-12-02)
+
+Measured in the real window (Release, 12-core Windows 11 machine, a folder of 11 files) with a per-second
+count of drawn frames and the process's CPU time. The temporary counters were removed afterwards;
+`tests/Explo.Tests/IdleTests.cs` keeps the main result from coming back.
+
+**Frames.** Explo drew every frame while anything was open or shown: a notice, a card, a menu, a
+dialog, or a focused text field (for the caret blink). An unchanging screen cost 64-75 frames a second,
+90-170 % of one core.
+- The Stage now asks for frames only while something moves. Anything timed (a notice that starts to
+  fade, the caret's blink, git refreshing 0.8 s after a change, a rule's settle time, progress text) asks
+  for one frame at the right moment (`Stage.NextWake`), and the window sets a one-shot timer.
+- Time is the real clock. It used to advance at most 0.05 s per drawn frame, so timed work (git refresh,
+  rules that run by themselves) waited for the next mouse move when the window was idle.
+- Background work (search, duplicates, cleanup, timeline, git, file operations, scanning) refreshes its
+  progress 10 times a second instead of every frame. The caret blinks on and off (two frames a second)
+  instead of fading continuously.
+
+| A 4 s notice after a scan | Before | After |
+|---|---|---|
+| Frames drawn | about 280 | 19 |
+| Frames while it just sits there | 64-75 a second | 0 |
+
+Every card, menu and dialog now settles after its opening animation (21-34 frames) and then draws
+nothing (IdleTests).
+
+**Cost of a frame** (warm code, `Stage.Frame` only):
+
+| | Before | After |
+|---|---|---|
+| Whole frame | 9.3 ms | 2.5 ms |
+| Glass panels | 5.6 ms | 1.8 ms |
+| Map canvas | 2.4 ms | 0.4 ms |
+
+- Glass: every panel copied its backdrop off the surface, flushed the GPU and blurred it: six panels,
+  six round trips a frame. Now one copy per layer, blurred once at half resolution, shared by the panels
+  of that layer (`Painter.NewLayer`, `Backdrop`). A card, menu or dialog starts a new layer.
+- The background dot grid was up to 8,000 separate circles a frame; it is one rectangle filled with a
+  repeating one-dot tile (`Painter.DotGrid`).
+
+**Start-up and memory.**
+- `TieredPGO` is off. It instrumented code at start and recompiled it on background threads, which
+  showed as 40-70 % of a core for seconds after every start with nothing moving.
+- Release packages are ReadyToRun (compiled ahead of time) and no longer compress the single file: a
+  compressed bundle is unpacked into memory at every start.
+
+| Packaged Explo, window minimized | Compressed bundle | Not compressed (now) |
+|---|---|---|
+| Private memory at idle | 213 MB | 142 MB |
+| Working set at idle | 196 MB | 137 MB |
+| CPU at idle | 0.0-0.16 % of a core | 0.0-0.5 % of a core |
+
+The USN watcher (polling the volume's journal every 250 ms) was measured on its own: about 0.6 % of a
+core or less, the same at a 1 s poll, so it was left as it is.
+
+Not measured: GPU time (only CPU time is visible from inside the process), and other machines.
+
 ## Not done
 
 - City still tests every box against the view each frame (19.6 ms on this tree when the whole city is

@@ -241,10 +241,7 @@ public sealed partial class Stage
         float a = (float)Math.Clamp((px - 18) / 30, 0, 1);
         double x0 = Math.Floor(camX / step) * step, y0 = Math.Floor(camY / step) * step;
         var col = Theme.GridMajor.A(0.5f + 0.5f * a);
-        int n = 0;
-        for (double wy = y0; Sy(wy) < H && n < 8000; wy += step)
-            for (double wx = x0; Sx(wx) < W && n < 8000; wx += step, n++)
-                P.Circle(Sx(wx), Sy(wy), 1.1f, col);
+        P.DotGrid(new SKRect(0, 0, W, H), (float)px, Sx(x0), Sy(y0), 1.1f, col);
     }
 
     void DrawCanvas()
@@ -369,7 +366,7 @@ public sealed partial class Stage
             float t = time * 2.2f % 1;
             P.Fill(new SKRect(cx - 120, cy + 66, cx + 120, cy + 70), 2, Theme.Ctl);
             P.Fill(new SKRect(cx - 120 + 200 * t, cy + 66, cx - 80 + 200 * t, cy + 70), 2, Theme.Accent);
-            Anim.Busy = true;
+            WakeIn(1 / 30f);
         }
         else if (scanError != null)
         {

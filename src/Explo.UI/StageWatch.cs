@@ -34,6 +34,8 @@ public sealed partial class Stage
             uint s = clipboard.Sequence;
             if (s != seenClipboard) { seenClipboard = s; if (s != cutSequence) cutIds.Clear(); }
         }
+        if (cutIds.Count > 0) WakeAt(nextClipboardCheck);
+        if (dirtyFolders.Count > 0 && !readingDirty) WakeIn(0.05f);   // more folders to re-read than one pass takes
         DrainDirty();
     }
 

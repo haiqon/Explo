@@ -11,7 +11,9 @@ Packages come from `powershell -File scripts\package.ps1` and land in `dist\`:
 All three are **self-contained**: they carry the .NET 10 runtime (10.0.12), and the setup program also
 carries the Windows Desktop runtime it is written with, so nothing has to be installed first. They are
 not trimmed (Avalonia, COM interop and the shortcut code use reflection); the single files are
-compressed. Sizes: setup 87 MB, portable zip 40 MB, Linux tar.gz 39 MB.
+not compressed inside (a compressed bundle is unpacked into memory at every start: 70 MB more); the zip
+and the setup compress them. Explo is ReadyToRun (compiled ahead of time). Sizes: setup 101 MB, portable
+zip 53 MB, Linux tar.gz 52 MB.
 
 `scripts\package.ps1 -FrameworkDependent` makes the earlier, smaller variant instead (setup 10 MB, zip
 10 MB, tar.gz 8 MB), which needs the .NET 10 Runtime installed (and the .NET 10 Desktop Runtime for the

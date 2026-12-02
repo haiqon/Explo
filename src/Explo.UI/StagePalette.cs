@@ -273,7 +273,6 @@ public sealed partial class Stage
         if (p.Query.Length == 0) P.Text("Type a command, a tab, a place, a repository or a path", tx, inp.MidY, 13.5f, Theme.Dim.A(0.85f));
         float qw = ui.TypedText("palette", P.Fit(p.Query, inp.Width - 90, 14), tx, inp.MidY, 14, Theme.Text);
         ui.Caret("palette", tx + qw + (p.Query.Length > 0 ? 2 : 0), inp.MidY, 17, Theme.AccentHot);
-        Anim.Busy = true;   // caret blink
         P.Text($"{p.Shown.Count}", inp.Right - 12, inp.MidY, 11, Theme.Dim, false, 1);
 
         var list = new SKRect(r.Left + 8, inp.Bottom + 8, r.Right - 8, r.Bottom - 8);

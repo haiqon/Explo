@@ -113,7 +113,8 @@ public sealed partial class Stage
         var spr = ui.Sp("cleanup", 0, 380, 0.8f);
         spr.T = c.Closing ? 0 : 1;
         float t = spr.Step(dt);
-        if (Math.Abs(spr.X - spr.T) > 0.002f || Math.Abs(spr.V) > 0.01f || c.Busy) Anim.Busy = true;
+        if (Math.Abs(spr.X - spr.T) > 0.002f || Math.Abs(spr.V) > 0.01f) Anim.Busy = true;
+        if (c.Busy) Working();
         if (c.Closing && t < 0.02f) { cleanup = null; return; }
         float a = Math.Clamp(t, 0, 1);
         P.Fill(new SKRect(0, 0, W, H), 0, new SKColor(0, 0, 0, (byte)(120 * a)));

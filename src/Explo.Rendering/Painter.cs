@@ -164,6 +164,37 @@ public sealed class Painter
         return w;
     }
 
+    SKImage? dotTile; int dotTileSize; float dotTileRadius; SKColor dotTileColor;
+
+    /// <summary>
+    /// A grid of dots <paramref name="spacing"/> px apart, one of them at (<paramref name="originX"/>, <paramref name="originY"/>),
+    /// over <paramref name="area"/>: one tile with a dot, repeated by a shader. Drawing every dot as its own circle
+    /// cost up to 8,000 draw calls a frame.
+    /// </summary>
+    public void DotGrid(SKRect area, float spacing, float originX, float originY, float radius, SKColor color)
+    {
+        if (spacing < 2) return;
+        int t = (int)MathF.Ceiling(spacing);
+        var solid = color.WithAlpha(255);
+        if (dotTile == null || dotTileSize != t || dotTileRadius != radius || dotTileColor != solid)
+        {
+            dotTile?.Dispose();
+            using var tile = SKSurface.Create(new SKImageInfo(t, t, SKColorType.Rgba8888, SKAlphaType.Premul));
+            tile.Canvas.Clear(SKColors.Transparent);
+            using (var dot = new SKPaint { IsAntialias = true, Color = solid })
+                tile.Canvas.DrawCircle(t / 2f, t / 2f, radius * t / spacing, dot);
+            dotTile = tile.Snapshot();
+            dotTileSize = t; dotTileRadius = radius; dotTileColor = solid;
+        }
+        // The tile is a whole number of pixels; the matrix stretches it to the exact spacing and puts a dot on the origin.
+        float k = spacing / t;
+        var m = SKMatrix.CreateScale(k, k).PostConcat(SKMatrix.CreateTranslation(originX - spacing / 2, originY - spacing / 2));
+        using var sh = dotTile.ToShader(SKShaderTileMode.Repeat, SKShaderTileMode.Repeat, m);
+        p.Style = SKPaintStyle.Fill; p.Color = SKColors.White.WithAlpha(color.Alpha); p.Shader = sh; p.MaskFilter = null;
+        C.DrawRect(area, p);
+        p.Shader = null;
+    }
+
     public void Stroke(SKRect r, float rad, SKColor c, float w = 1)
     {
         r = Visible(r, rad + w + 4);
@@ -187,8 +218,8 @@ public sealed class Painter
         if (glow) Halo(cx, cy, size * 0.95f, Theme.Mix(Theme.Accent, Theme.AccentTo, 0.45f), 0.38f);
         if (LogoImage is { } art)
         {
-            // The artwork's rounded square fills 77 % of the image (the rest is margin), so the image is drawn
-            // larger to give the mark the size asked for.
+            // The artwork's rounded square fills most of the image (the rest is margin and its shadow), so the
+            // image is drawn a little larger to give the mark the size asked for.
             float s = size / LogoFill;
             using var paint = new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.High };
             C.DrawImage(art, new SKRect(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2), paint);
@@ -211,7 +242,7 @@ public sealed class Painter
     }
 
     /// <summary>The share of the icon image taken by the rounded square (measured on icons/icon_512x512.png).</summary>
-    public const float LogoFill = 0.77f;
+    public const float LogoFill = 0.94f;
 
     /// <summary>The app icon artwork, decoded once; null if the resource is missing (the logo is then drawn).</summary>
     public static SKImage? LogoImage => logoImage.Value;
@@ -491,46 +522,69 @@ public sealed class Painter
         Stroke(r, rad, new SKColor(255, 255, 255, (byte)(22 * alpha)));
     }
 
-    readonly SKPaint glassPaint = new() { IsAntialias = true, FilterQuality = SKFilterQuality.Low };
+    readonly SKPaint glassPaint = new() { IsAntialias = true, FilterQuality = SKFilterQuality.Medium };
+    SKImage? backdrop; float backdropSigma; bool backdropValid; int backdropW, backdropH;
+
+    /// <summary>
+    /// Starts a new layer of glass: the next <see cref="Glass"/> takes a fresh copy of what is drawn so far. Panels
+    /// that sit side by side (header, dock, info panel) share one copy; a card, menu or dialog drawn over them
+    /// starts a new layer so it frosts the panels too.
+    /// </summary>
+    public void NewLayer() => backdropValid = false;
+
+    /// <summary>
+    /// The frame so far, blurred once for the whole layer at half resolution (it is blurred anyway, and a quarter of
+    /// the pixels blur four times faster). Each glass panel used to copy, flush and blur its own part: six panels,
+    /// six round trips to the GPU per frame.
+    /// </summary>
+    SKImage? Backdrop(float sigma)
+    {
+        if (backdropValid && backdropSigma == sigma) return backdrop;
+        backdrop?.Dispose(); backdrop = null;
+        backdropValid = true; backdropSigma = sigma;
+        C.Flush();
+        using var snap = Surface!.Snapshot();
+        if (snap == null) return null;
+        backdropW = snap.Width; backdropH = snap.Height;
+        var info = new SKImageInfo(Math.Max(1, snap.Width / 2), Math.Max(1, snap.Height / 2), SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var half = Surface.Context is GRRecordingContext gpu ? SKSurface.Create(gpu, false, info) : SKSurface.Create(info);
+        if (half == null) return null;
+        if (glassBlur == null || glassSigma != sigma / 2) { glassBlur?.Dispose(); glassBlur = SKImageFilter.CreateBlur(sigma / 2, sigma / 2, SKShaderTileMode.Clamp); glassSigma = sigma / 2; }
+        using (var paint = new SKPaint { ImageFilter = glassBlur, FilterQuality = SKFilterQuality.Medium })
+            half.Canvas.DrawImage(snap, new SKRect(0, 0, info.Width, info.Height), paint);
+        backdrop = half.Snapshot();
+        return backdrop;
+    }
+
     SKImageFilter? glassBlur; float glassSigma;
 
     /// <summary>
-    /// Frosted glass: what is already drawn under r is copied off the surface, blurred and drawn back clipped to
-    /// the rounded rect, then tinted, given a top sheen and a hairline outline. Without a surface it falls back
-    /// to a translucent fill.
+    /// Frosted glass: the layer's blurred backdrop (see <see cref="Backdrop"/>) drawn clipped to the rounded rect,
+    /// then tinted, given a top sheen and a hairline outline. Without a surface it falls back to a translucent fill.
     /// </summary>
     public void Glass(SKRect r, float rad, float alpha = 1, SKColor? outline = null)
     {
         if (alpha <= 0.01f || r.Width < 2 || r.Height < 2) return;
         var c = C;
-        Glow(r, rad, 36, 12, new SKColor(0, 0, 0, (byte)(150 * alpha)));
         bool blurred = false;
+        SKImage? img = null;
         if (Surface != null)
         {
             var m = c.TotalMatrix;
             float scale = MathF.Sqrt(Math.Abs(m.ScaleX * m.ScaleY - m.SkewX * m.SkewY));
-            float sigma = 18 * Math.Max(0.5f, scale);
-            var dev = m.MapRect(r);
-            dev.Inflate(sigma * 2, sigma * 2);
-            var ir = SKRectI.Intersect(SKRectI.Round(dev), c.DeviceClipBounds);
-            if (ir.Width > 2 && ir.Height > 2)
-            {
-                c.Flush();
-                using var img = Surface.Snapshot(ir);
-                if (img != null)
-                {
-                    if (glassBlur == null || glassSigma != sigma) { glassBlur?.Dispose(); glassBlur = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp); glassSigma = sigma; }
-                    c.Save();
-                    ClipCard(r, rad);
-                    c.ResetMatrix();
-                    glassPaint.ImageFilter = glassBlur;
-                    glassPaint.Color = SKColors.White.WithAlpha((byte)(255 * alpha));
-                    c.DrawImage(img, ir.Left, ir.Top, glassPaint);
-                    glassPaint.ImageFilter = null;
-                    c.Restore();
-                    blurred = true;
-                }
-            }
+            // Rounded so a card that scales in doesn't rebuild the layer for every new sigma.
+            img = Backdrop(MathF.Round(18 * Math.Max(0.5f, scale)));
+        }
+        Glow(r, rad, 36, 12, new SKColor(0, 0, 0, (byte)(150 * alpha)));
+        if (img != null)
+        {
+            c.Save();
+            ClipCard(r, rad);
+            c.ResetMatrix();
+            glassPaint.Color = SKColors.White.WithAlpha((byte)(255 * alpha));
+            c.DrawImage(img, new SKRect(0, 0, backdropW, backdropH), glassPaint);
+            c.Restore();
+            blurred = true;
         }
         Fill(r, rad, new SKColor(24, 26, 34, (byte)((blurred ? 120 : 235) * alpha)));
         using (var sh = SKShader.CreateLinearGradient(new SKPoint(0, r.Top), new SKPoint(0, r.Top + Math.Min(r.Height, 60)),

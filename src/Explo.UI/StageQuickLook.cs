@@ -157,7 +157,7 @@ public sealed partial class Stage
         float t = spr.Step(dt);
         if (Math.Abs(spr.X - spr.T) > 0.002f || Math.Abs(spr.V) > 0.01f) Anim.Busy = true;
         if (q.Closing && t < 0.02f) { q.Result?.Dispose(); ql = null; return; }
-        if (q.Busy) Anim.Busy = true;
+        if (q.Busy) Working();
         float a = Math.Clamp(t, 0, 1);
 
         P.Fill(new SKRect(0, 0, W, H), 0, new SKColor(0, 0, 0, (byte)(120 * a)));
