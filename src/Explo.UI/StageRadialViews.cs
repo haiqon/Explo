@@ -73,6 +73,8 @@ public sealed partial class Stage
         var ix = this.ix!;
         if (bCamS <= 0) BubblesFit(true);
         bDrawn.Clear(); bLabels.Clear();
+        bHoverPath.Clear();
+        for (uint a = hover; a != NoId && ix.IsAlive(a); a = a == 0 ? NoId : ix.Parent[a]) bHoverPath.Add(a);
         bBudget = 400; bNeedMore = false;
         BubbleWalk(0, 0, 0, 1, 0);
         if (bNeedMore) Anim.Busy = true;   // more folders get packed next frame
@@ -91,13 +93,24 @@ public sealed partial class Stage
             string name = l.id == 0 ? ix.RootPath : ix.Name[l.id];
             if (l.dir)
             {
-                float fs = Math.Clamp(l.r * 0.09f, 10, 15);
-                float y = l.y - l.r + fs * 1.6f;
+                // Folder: name and size near the top of the ring, inside it.
+                float fs = Math.Clamp(l.r * 0.085f, 10, 16);
+                float y = l.y - l.r + fs * 1.7f;
                 float w = (float)Math.Sqrt(Math.Max(0, l.r * l.r - (l.y - y) * (l.y - y))) * 1.7f;
                 if (w < 40) continue;
                 var t = P.Fit(name, w, fs, true);
                 if (!LabelRoom(l.x, y, P.Measure(t, fs, true), fs, 0)) continue;
-                P.Text(t, l.x, y, fs, Theme.Text.A(0.92f), true, 0);
+                bool hot = bHoverPath.Contains(l.id);
+                P.Text(t, l.x + 0.8f, y + 0.8f, fs, new SKColor(0, 0, 0, 160), true, 0);
+                P.Text(t, l.x, y, fs, (hot ? SKColors.White : Theme.Text).A(Dimmed(l.id) ? 0.45f : 0.95f), true, 0);
+                if (l.r > 70)
+                {
+                    float ss = fs * 0.78f;
+                    string size = Theme.Bytes(ix.Size[l.id]);
+                    float sy = y + (fs + ss) * 0.72f + 2;
+                    if (LabelRoom(l.x, sy, P.Measure(size, ss), ss, 0))
+                        P.Text(size, l.x, sy, ss, Theme.Dim.A(0.95f), false, 0);
+                }
             }
             else
             {
@@ -108,7 +121,15 @@ public sealed partial class Stage
                 P.Text(P.Fit(name, l.r * 1.6f, fs), l.x, l.y, fs, SKColors.White.A(Dimmed(l.id) ? 0.4f : 0.95f), false, 0);
             }
         }
+        var va = ViewArea;
+        P.Text(L.T("Area = size · rings = folders, deeper ones more violet · balls = files, coloured by type · double-click a ring to fly in"),
+               va.Left + 8, va.Bottom - 12, 11, Theme.Dim.A(0.8f));
     }
+
+    readonly HashSet<uint> bHoverPath = new();
+
+    /// <summary>A folder's bubble colour: blue at the top level, turning violet as folders nest deeper.</summary>
+    static SKColor FolderTint(int depth) => Rgb(Colors.Hsl(0.56 + 0.032 * Math.Min(depth, 9), 0.55, 0.66));
 
     void BubbleWalk(uint node, double wx, double wy, double wr, int depth)
     {
@@ -129,15 +150,18 @@ public sealed partial class Stage
             bool isSel = sel.Contains(node), isHover = node == hover, dim = Dimmed(node), isDrop = dragOver && node == dropTarget;
             if (dir)
             {
-                var col = Rgb(Colors.Depth(depth));
-                float fade = (float)Math.Min(1.0, depth * 0.12);
-                P.Circle(fx, fy, fr, col.A(0.10f + 0.06f * (1 - fade) + (isHover ? 0.06f : 0)));
-                float rimW = (float)Math.Clamp(sr / 120.0, 1.0, 3.0);
-                P.C.DrawCircle(fx, fy, fr, P.Stroker(rimW, col.A(dim ? 0.25f : 0.75f)));
+                // Folders are clear bubbles in one calm blue-to-violet family that deepens with nesting, so colour
+                // on the map means file type (the balls) and nothing else.
+                var col = FolderTint(depth);
+                bool onPath = bHoverPath.Contains(node);
+                P.Bubble(fx, fy, fr, col, dim ? 0.5f : isHover ? 1.7f : onPath ? 1.25f : 1);
+                float rimW = (float)Math.Clamp(sr / 140.0, 0.8, 2.6) * (isHover ? 1.6f : 1);
+                P.C.DrawCircle(fx, fy, fr, P.Stroker(rimW, col.A(dim ? 0.22f : isHover ? 0.95f : onPath ? 0.85f : 0.6f)));
                 if (fr > 30)
                 {
                     // Gloss along the top edge.
-                    P.C.DrawArc(new SKRect(fx - fr * 0.93f, fy - fr * 0.93f, fx + fr * 0.93f, fy + fr * 0.93f), 205, 50, false, P.Stroker(rimW * 1.6f, SKColors.White.A(0.10f), SKStrokeCap.Round));
+                    P.C.DrawArc(new SKRect(fx - fr * 0.93f, fy - fr * 0.93f, fx + fr * 0.93f, fy + fr * 0.93f), 205, 50, false, P.Stroker(rimW * 1.8f, SKColors.White.A(0.13f), SKStrokeCap.Round));
+                    P.C.DrawArc(new SKRect(fx - fr * 0.96f, fy - fr * 0.96f, fx + fr * 0.96f, fy + fr * 0.96f), 30, 40, false, P.Stroker(rimW, SKColors.White.A(0.05f), SKStrokeCap.Round));
                 }
             }
             else
@@ -168,8 +192,9 @@ public sealed partial class Stage
             {
                 double ssx = (cwx - bCamX) * bCamS + cx, ssy = (cwy - bCamY) * bCamS + cy, ssr = cwr * bCamS;
                 if (ssr < 0.55 || ssx + ssr < v.Left || ssx - ssr > v.Right || ssy + ssr < v.Top || ssy - ssr > v.Bottom) continue;
-                // Everything too small for a bubble of its own, as one grey cluster.
-                P.Circle((float)ssx, (float)ssy, (float)ssr, Rgb(0x707880, 0.35f));
+                // Everything too small for a bubble of its own, as one speckled grey cluster.
+                P.Circle((float)ssx, (float)ssy, (float)ssr, Rgb(0x707880, 0.22f));
+                if (ssr > 6) P.C.DrawCircle((float)ssx, (float)ssy, (float)ssr, P.Stroker(1, Rgb(0x9098A0, 0.35f)));
                 bDrawn.Add((node, (float)ssx, (float)ssy, (float)ssr));
                 continue;
             }

@@ -25,6 +25,8 @@ public sealed class WorkspaceState
     public int DeleteAnimation { get; set; }
     /// <summary>Interface language (a code from L.Languages); empty follows the system.</summary>
     public string Language { get; set; } = "";
+    /// <summary>Windows: ask for administrator rights at every start (fast NTFS scan of whole drives).</summary>
+    public bool RunAsAdmin { get; set; } = true;
     /// <summary>The visualization shown: 0 map, 1 classic, 2 tiles, 3 bubbles, 4 sunburst, 5 flame graph, 6 tree, 7 city.</summary>
     public int View { get; set; }
 

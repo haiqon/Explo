@@ -30,6 +30,9 @@ public interface IShellService
 
     /// <summary>The desktop asks apps for less motion (Windows: "Animation effects" off; GNOME: animations off).</summary>
     bool PrefersReducedMotion => false;
+
+    /// <summary>Explo runs with administrator rights (Windows: elevated by UAC).</summary>
+    bool IsElevated => false;
 }
 
 public readonly record struct ShellMenuResult(bool Shown, string? InterceptedVerb);

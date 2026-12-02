@@ -21,8 +21,17 @@ public sealed class WindowsShellService : IShellService
     /// <summary>Settings → Accessibility → Visual effects → "Animation effects" off.</summary>
     public bool PrefersReducedMotion => SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, out int on, 0) && on == 0;
 
+    public bool IsElevated => Elevation.IsElevated;
+
     public void Open(string path)
     {
+        // With administrator rights, files open through Explorer, which starts them with the user's normal rights:
+        // a document or program opened from Explo does not run as administrator too.
+        if (Elevation.IsElevated)
+        {
+            try { Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, ArgumentList = { path } }); return; }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }
+        }
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }
     }

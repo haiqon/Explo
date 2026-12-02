@@ -27,6 +27,8 @@ Explo показывает папку или диск как один масшт
 | Солнечные лучи (sunburst) | Пузыри |
 | ![Город](screenshots/readme-city.png) | ![Шредер](screenshots/23-shred.png) |
 | 3D-город | Анимация удаления «шредер» |
+| ![Дерево](screenshots/readme-ltree.png) | |
+| Дерево: толщина ветки — размер папки, плоды — файлы | |
 
 Снимки сделаны `Explo --shot` на демонстрационной папке (22 ГБ разреженных файлов).
 
@@ -34,9 +36,11 @@ Explo показывает папку или диск как один масшт
 
 Готовые сборки — на странице [Releases](https://github.com/haiqon/Explo/releases).
 
-Windows: запустите `Explo-<версия>-win-x64-setup.exe` (ставится для текущего пользователя, права
-администратора не нужны) или распакуйте portable-архив в любую папку. Linux: распакуйте tar.gz и
-запустите `./Explo`. Пакеты содержат собственную среду .NET, больше ничего устанавливать не нужно.
+Windows: запустите `Explo-<версия>-win-x64-setup.exe` (ставится для текущего пользователя) или распакуйте
+portable-архив в любую папку. При запуске Explo просит права администратора, чтобы быстрый движок NTFS читал
+диски целиком; это выключается в Settings → General → Run as administrator. macOS: распакуйте
+`Explo-<версия>-macos-arm64.zip` (Apple Silicon) или `-macos-x64.zip` (Intel) и перенесите Explo.app в
+«Программы»; первый запуск — docs/MACOS.md. Linux: распакуйте tar.gz и запустите `./Explo`. Пакеты содержат собственную среду .NET, больше ничего устанавливать не нужно.
 Собрать пакеты: `powershell -File scripts\package.ps1`, подробнее в docs/INSTALL.md.
 
 ## Языки
@@ -54,7 +58,8 @@ español, português (Brasil), italiano, Nederlands, polski, čeština, svenska,
 ## Платформы
 
 В первую очередь Windows 11 x64. Интерфейс, отрисовка, поиск и аналитика кроссплатформенные
-(Avalonia + SkiaSharp + .NET 10); сборка для Linux есть, но на Linux ещё не запускалась (docs/LINUX.md).
+(Avalonia + SkiaSharp + .NET 10). Сборка для macOS (Apple Silicon и Intel) собирается и проверяется на Mac в
+GitHub Actions (docs/MACOS.md). Сборка для Linux есть, но на Linux ещё не запускалась (docs/LINUX.md).
 Функции, специфичные для Windows, находятся в `Explo.Platform.Windows`.
 
 ## Сборка и запуск

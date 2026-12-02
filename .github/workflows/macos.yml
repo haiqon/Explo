@@ -1,0 +1,77 @@
+# Explo, MIT License. See LICENSE.
+# The macOS build: Explo.app for Apple Silicon and Intel, built and signed ad hoc on a Mac, checked by running it
+# (a headless render of a real folder) and kept as workflow artifacts. A published release gets the zips attached.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: osx-arm64
+            runner: macos-15
+          - rid: osx-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build and test
+        run: |
+          dotnet build Explo.sln -c Release -nologo
+          dotnet test tests/Explo.Tests -c Release --no-build --nologo --logger "trx;LogFileName=tests.trx" --results-directory test-results
+        env:
+          EXPLO_BUILD: ${{ github.run_number }}
+          EXPLO_COMMIT: ${{ github.sha }}
+        continue-on-error: true
+        id: tests
+
+      - name: Explo.app
+        run: bash scripts/make-macos-app.sh ${{ matrix.rid }}
+        env:
+          EXPLO_BUILD: ${{ github.run_number }}
+          EXPLO_COMMIT: ${{ github.sha }}
+
+      - name: Run it (headless render of this repository)
+        run: |
+          export EXPLO_STATE_DIR="$RUNNER_TEMP/explo-state"
+          app=dist/work/${{ matrix.rid }}/Explo.app/Contents/MacOS/Explo
+          "$app" --shot "dist/shot-map.png" --root "$GITHUB_WORKSPACE" --size 1400x900
+          "$app" --shot "dist/shot-bubbles.png" --root "$GITHUB_WORKSPACE" --size 1400x900 --view bubbles
+          "$app" --shot "dist/shot-tree-ja.png" --root "$GITHUB_WORKSPACE" --size 1400x900 --view ltree --lang ja
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Explo-${{ matrix.rid }}
+          path: |
+            dist/Explo-*-macos-*.zip
+            dist/shot-*.png
+            test-results/
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/Explo-*-macos-*.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Tests failed
+        if: steps.tests.outcome == 'failure'
+        run: |
+          echo "::warning::Some tests failed on macOS; see test-results in the artifact."

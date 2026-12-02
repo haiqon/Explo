@@ -30,6 +30,9 @@ public sealed class LTreeLayout
     public readonly List<HitItem> Hits = new();
     public readonly record struct Label(uint Node, float X, float Y, float Size, bool Fruit);
     public readonly List<Label> Labels = new();
+    /// <summary>Where the trunk stands (screen pixels) and its half width; the crown's bounds. Valid after Frame.</summary>
+    public float BaseX, BaseY, BaseR;
+    public float CrownL, CrownT, CrownR, CrownB;
     readonly Dictionary<uint, (double x, double y, double len)> placed = new();
 
     float S = 1;
@@ -91,16 +94,24 @@ public sealed class LTreeLayout
         vl = left; vt = top; vr = right; vb = bottom;
         cx = (left + right) / 2; cy = (top + bottom) / 2;
         Grow(Root, 0, 0, 0, 1.35, 0.16, 0, index.Size[Root], 1e9, -1.95, 1.95);
+        BaseX = (float)((0 - CamX) * CamS + cx); BaseY = (float)((0 - CamY) * CamS + cy); BaseR = (float)(0.08 * CamS);
+        CrownL = CrownT = float.MaxValue; CrownR = CrownB = float.MinValue;
+        foreach (var s in Segs)
+        {
+            CrownL = Math.Min(CrownL, Math.Min(s.X0, s.X1)); CrownR = Math.Max(CrownR, Math.Max(s.X0, s.X1));
+            CrownT = Math.Min(CrownT, Math.Min(s.Y0, s.Y1)); CrownB = Math.Max(CrownB, Math.Max(s.Y0, s.Y1));
+        }
         // Parents last: a thicker bough's round end covers its children's bases, so forks read as one knot.
         Segs.Reverse();
         Labels.Sort((a, b) => b.Size.CompareTo(a.Size));
         if (Labels.Count > 300) Labels.RemoveRange(300, Labels.Count - 300);
     }
 
-    static uint Bark(int depth)
+    /// <summary>Wood: a warm walnut trunk that turns to sage-green twigs (dark enough that fine twigs stay calm).</summary>
+    public static uint Bark(int depth)
     {
-        double t = Math.Min(1.0, depth / 10.0);
-        return Colors.Hsl(0.09 - 0.02 * t, 0.10 + 0.06 * t, 0.62 + 0.30 * t);
+        double t = Math.Min(1.0, depth / 9.0);
+        return Colors.Hsl(0.075 + 0.17 * t, 0.26 - 0.04 * t, 0.47 + 0.06 * t);
     }
 
     bool Off(double sx, double sy, double reach) => sx + reach < vl || sx - reach > vr || sy + reach < vt || sy - reach > vb;
@@ -126,7 +137,7 @@ public sealed class LTreeLayout
         Segs.Add(sg);
         Hits.Add(new HitItem(node, sg.X0, sg.Y0, sg.X1, sg.Y1, Math.Max(sg.R0, 3f), false));
         placed[node] = (ex, ey, len);
-        if (len * CamS > 110 * S && sw > 2.5 * S) Labels.Add(new Label(node, (float)((spx + sx) / 2), (float)((spy + sy) / 2), (float)(len * CamS), false));
+        if (len * CamS > 70 * S && sw > 2.5 * S) Labels.Add(new Label(node, (float)((spx + sx) / 2), (float)((spy + sy) / 2), (float)(len * CamS), false));
         if (!ix.IsDir(node)) return;
         var k = ix.ChildIds(node);
         if (k.Count == 0) return;

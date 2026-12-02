@@ -16,6 +16,7 @@
     <ProjectReference Include="..\Explo.UI\Explo.UI.csproj" />
     <ProjectReference Include="..\Explo.Platform.Windows\Explo.Platform.Windows.csproj" />
     <ProjectReference Include="..\Explo.Platform.Linux\Explo.Platform.Linux.csproj" />
+    <ProjectReference Include="..\Explo.Platform.Mac\Explo.Platform.Mac.csproj" />
   </ItemGroup>
 
   <ItemGroup>

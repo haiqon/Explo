@@ -47,17 +47,48 @@ public sealed partial class Stage
         }
         P.C.Save();
         P.C.ClipRect(v);
+        DrawTreeGround(v);
+
+        // The way from the trunk to what is under the pointer (and to the selection) lights up, so it reads which
+        // boughs a folder sits on; the rest of the crown steps back a little while something is pointed at.
+        ltHoverPath.Clear(); ltSelPath.Clear();
+        for (uint n = hover; n != NoId && ix.IsAlive(n); n = n == 0 ? NoId : ix.Parent[n]) ltHoverPath.Add(n);
+        for (uint n = selected; n != NoId && n != 0 && ix.IsAlive(n); n = ix.Parent[n]) ltSelPath.Add(n);
+        bool pointing = ltHoverPath.Count > 1;
         using (var p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round })
         {
             foreach (var s in ltree.Segs)
             {
                 var c = Rgb(s.Color);
-                if ((s.Flags & 16) != 0 || (dragOver && s.Node == dropTarget && s.Node != NoId)) c = (s.Flags & 16) != 0 ? Theme.Accent : Theme.Ok;
-                else if ((s.Flags & 32) != 0) c = Theme.Mix(c, SKColors.White, 0.35f);
+                float w = Math.Max(0.6f, s.R0 + s.R1);
+                bool onHover = s.Node != NoId && s.Node != 0 && ltHoverPath.Contains(s.Node);
+                bool onSel = s.Node != NoId && ltSelPath.Contains(s.Node);
+                if (dragOver && s.Node == dropTarget && s.Node != NoId) c = Theme.Ok;
+                else if (onSel) { c = Theme.Mix(c, Theme.Accent, (s.Flags & 16) != 0 ? 0.95f : 0.6f); w += 0.8f; }
+                else if (onHover) { c = Theme.Mix(c, SKColors.White, 0.55f); w += 0.8f; }
                 else if (s.Node != NoId && cutIds.Contains(s.Node)) c = c.A(0.35f);
-                p.Color = c;
-                p.StrokeWidth = Math.Max(0.6f, s.R0 + s.R1);
-                P.C.DrawLine(s.X0, s.Y0, s.X1, s.Y1, p);
+                else if (pointing) c = c.A(0.62f);
+                // Fine twigs fade out instead of drawing a hairline net.
+                if (w < 1.4f && !onHover && !onSel) c = c.A(0.45f + 0.4f * Math.Clamp((w - 0.6f) / 0.8f, 0, 1));
+                if (w > 5)
+                {
+                    // A rounded bough: a darker rim under it and a soft light along its upper-left side.
+                    p.StrokeWidth = w + 2.2f; p.Color = Mul(c, 0.45f).WithAlpha(c.Alpha);
+                    P.C.DrawLine(s.X0, s.Y0, s.X1, s.Y1, p);
+                    p.StrokeWidth = w; p.Color = c;
+                    P.C.DrawLine(s.X0, s.Y0, s.X1, s.Y1, p);
+                    float dx = s.X1 - s.X0, dy = s.Y1 - s.Y0, len = MathF.Max(1e-3f, MathF.Sqrt(dx * dx + dy * dy));
+                    float nx = -dy / len, ny = dx / len;
+                    if (nx + ny > 0) { nx = -nx; ny = -ny; }   // towards the upper left
+                    float o = w * 0.22f;
+                    p.StrokeWidth = w * 0.26f; p.Color = SKColors.White.A(0.16f * c.Alpha / 255f);
+                    P.C.DrawLine(s.X0 + nx * o, s.Y0 + ny * o, s.X1 + nx * o, s.Y1 + ny * o, p);
+                }
+                else
+                {
+                    p.StrokeWidth = w; p.Color = c;
+                    P.C.DrawLine(s.X0, s.Y0, s.X1, s.Y1, p);
+                }
             }
         }
         foreach (var f in ltree.Fruits)
@@ -70,21 +101,72 @@ public sealed partial class Stage
                 P.C.DrawCircle(f.X, f.Y, f.R + 1, P.Stroker((f.Flags & 16) != 0 ? 2.2f : 1.4f, (f.Flags & 16) != 0 ? Theme.Accent : SKColors.White.A(0.8f)));
             if (drawn.Count < 4000) drawn.Add((f.Node, new SKRect(f.X - f.R, f.Y - f.R, f.X + f.R, f.Y + f.R)));
         }
+        // The trunk's own label stands at its foot: the root and its total size.
+        if (ltree.BaseY > v.Top && ltree.BaseY < v.Bottom + 40 && ltree.BaseX > v.Left && ltree.BaseX < v.Right)
+            TreeTag(ix.RootPath, Theme.Bytes(ix.Size[0]), ltree.BaseX, Math.Min(ltree.BaseY, v.Bottom) - 64, 13, true, Theme.Accent);
         foreach (var l in ltree.Labels)
         {
-            string name = l.Node == 0 ? ix.RootPath : ix.Name[l.Node];
-            float fs = l.Fruit ? Math.Clamp(l.Size * 0.3f, 9, 13) : 11.5f;
-            float room = l.Fruit ? l.Size * 1.7f : Math.Min(220, l.Size * 0.8f);
-            var t = P.Fit(name, room, fs, !l.Fruit);
-            if (t.Length < 2 || !LabelRoom(l.X, l.Y, P.Measure(t, fs, !l.Fruit), fs, 0)) continue;
-            P.Text(t, l.X + 0.8f, l.Y + 0.8f, fs, new SKColor(0, 0, 0, 170), !l.Fruit, 0);
-            P.Text(t, l.X, l.Y, fs, SKColors.White.A(0.92f), !l.Fruit, 0);
+            if (l.Node == 0) continue;
+            string name = ix.Name[l.Node];
+            if (l.Fruit)
+            {
+                float fs = Math.Clamp(l.Size * 0.3f, 9, 13);
+                var t = P.Fit(name, l.Size * 1.7f, fs);
+                if (t.Length < 2 || !LabelRoom(l.X, l.Y, P.Measure(t, fs), fs, 0)) continue;
+                P.Text(t, l.X + 0.8f, l.Y + 0.8f, fs, new SKColor(0, 0, 0, 170), false, 0);
+                P.Text(t, l.X, l.Y, fs, SKColors.White.A(0.95f), false, 0);
+                if (l.Size > 34) P.Text(Theme.Bytes(ix.Size[l.Node]), l.X, l.Y + fs + 2, fs - 1.5f, SKColors.White.A(0.7f), false, 0);
+            }
+            else TreeTag(name, Theme.Bytes(ix.Size[l.Node]), l.X, l.Y, 11.5f, false,
+                         ltSelPath.Contains(l.Node) ? Theme.Accent : ltHoverPath.Contains(l.Node) ? SKColors.White : null);
         }
         P.C.Restore();
+        P.Text(L.T("Thickness = folder size · fruit = files, coloured by type · wheel zooms, drag pans, double-click flies in"),
+               v.Left + 8, v.Bottom - 12, 11, Theme.Dim.A(0.8f));
         if (v.Contains(mx, my))
         {
             uint h = ltree.Hit(mx, my);
             if (h != NoId) { hoverDraw = h; hoverDirDraw = ix.IsDir(h) ? h : ix.Parent[h]; }
+        }
+    }
+
+    readonly HashSet<uint> ltHoverPath = new(), ltSelPath = new();
+
+    /// <summary>A bough's name and size in a small dark pill, centred on (x, cy); skipped where it would overlap another.</summary>
+    void TreeTag(string name, string size, float x, float cy, float fs, bool big, SKColor? mark)
+    {
+        var t = P.Fit(name, big ? 320 : 200, fs, true);
+        if (t.Length < 2) return;
+        float nw = P.Measure(t, fs, true), sw = P.Measure(size, fs - 1.5f);
+        float w = nw + sw + (mark != null ? 40 : 30), h = fs + (big ? 14 : 10);
+        if (!LabelRoom(x, cy, w, h / 1.4f, 0)) return;
+        var r = new SKRect(x - w / 2, cy - h / 2, x + w / 2, cy + h / 2);
+        P.Fill(r, h / 2, new SKColor(12, 14, 20, 205));
+        P.Stroke(r, h / 2, mark is { } m ? m.A(0.7f) : SKColors.White.A(0.10f));
+        float tx = r.Left + 11;
+        if (mark is { } mc) { P.Circle(tx + 1, cy, 3, mc); tx += 10; }
+        P.Text(t, tx, cy, fs, Theme.Text, true);
+        P.Text(size, r.Right - 11, cy, fs - 1.5f, Theme.Dim, false, 1);
+    }
+
+    /// <summary>A soft glow behind the crown and a shadow where the trunk meets the ground.</summary>
+    void DrawTreeGround(SKRect v)
+    {
+        if (ltree.CrownR > ltree.CrownL)
+        {
+            float ccx = (ltree.CrownL + ltree.CrownR) / 2, ccy = ltree.CrownT + (ltree.BaseY - ltree.CrownT) * 0.38f;
+            float rad = Math.Max(ltree.CrownR - ltree.CrownL, ltree.BaseY - ltree.CrownT) * 0.62f;
+            if (rad > 20 && rad < 20000) P.Halo(ccx, ccy, rad, new SKColor(120, 150, 255), 0.07f);
+        }
+        float br = Math.Max(ltree.BaseR * 9, 40);
+        if (br < 20000 && ltree.BaseY > v.Top - br && ltree.BaseY < v.Bottom + br)
+        {
+            P.C.Save();
+            P.C.Translate(ltree.BaseX, ltree.BaseY);
+            P.C.Scale(1, 0.16f);
+            P.Halo(0, 0, br, SKColors.Black, 0.85f);
+            P.Halo(0, 0, br * 0.9f, new SKColor(180, 150, 110), 0.10f);
+            P.C.Restore();
         }
     }
 

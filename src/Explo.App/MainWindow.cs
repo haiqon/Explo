@@ -255,7 +255,7 @@ sealed class Surface : Control, IHost
     {
         var p = e.GetPosition(this);
         var m = e.KeyModifiers;
-        return new In { Kind = k, X = (float)p.X, Y = (float)p.Y, Files = Files(e), Ctrl = m.HasFlag(KeyModifiers.Control), Shift = m.HasFlag(KeyModifiers.Shift), Alt = m.HasFlag(KeyModifiers.Alt) };
+        return new In { Kind = k, X = (float)p.X, Y = (float)p.Y, Files = Files(e), Ctrl = m.HasFlag(KeyModifiers.Control) || m.HasFlag(KeyModifiers.Meta), Shift = m.HasFlag(KeyModifiers.Shift), Alt = m.HasFlag(KeyModifiers.Alt) };
     }
 
     static DragDropEffects ToEffect(int e) => e == 1 ? DragDropEffects.Copy : e == 2 ? DragDropEffects.Move : DragDropEffects.None;

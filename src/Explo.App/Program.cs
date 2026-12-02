@@ -45,6 +45,12 @@ static class Program
         if (args.Length >= 2 && args[0] == "--bench")
             return Bench.Run(args);
 
+        // Administrator rights (Settings → General): the elevated copy takes over and this one ends. Declined:
+        // Explo starts with normal rights. --no-elevate skips it once.
+        if (OperatingSystem.IsWindows() && !args.Contains("--elevated") && !args.Contains("--no-elevate")
+            && WorkspaceState.Load().RunAsAdmin && !Explo.Platform.Windows.Elevation.IsElevated
+            && Explo.Platform.Windows.Elevation.Relaunch(args)) return 0;
+
         StartRoot = args.FirstOrDefault(a => !a.StartsWith("--") && (Directory.Exists(a) || File.Exists(a) && ArchiveFormats.IsBrowsable(a)));
         AppBuilder.Configure<ExploApp>()
             .UsePlatformDetect()
@@ -86,7 +92,12 @@ static class Bootstrap
             PlatformServices.Register<IShellService>(new Explo.Platform.Linux.LinuxShellService());
             if (Explo.Platform.Linux.LinuxClipboard.TryCreate() is { } clip) PlatformServices.Register<IFileClipboard>(clip);
         }
-        // Further Linux / macOS backends register here when they exist; the shared defaults cover the rest.
+        else if (OperatingSystem.IsMacOS())
+        {
+            PlatformServices.Register<ITrash>(new Explo.Platform.Mac.MacTrash());
+            PlatformServices.Register<IShellService>(new Explo.Platform.Mac.MacShellService());
+        }
+        // The shared defaults cover the rest (in-process clipboard, FileSystemWatcher, managed walk).
     }
 
     public static Stage CreateStage(WorkspaceState state) =>
