@@ -12,9 +12,10 @@ Explo показывает папку или диск как один масшт
 > **Статус: альфа (0.2.2-alpha).** На Windows работают восемь видов одного живого индекса, операции с
 > файлами с отменой, вкладки и разделённый экран, быстрый просмотр, архивы, поиск, дубликаты, очистка,
 > история размеров, рабочие пространства, статус git, палитра команд, правила автоматизации и анимация
-> удаления «шредер». Интерфейс переведён на 22 языка. Есть сборки для macOS (Apple Silicon и Intel): они
-> собираются и проходят все тесты на Mac в GitHub Actions, но окно на настоящем Mac ещё не проверялось.
-> Сборка для Linux есть, но на Linux ещё не запускалась.
+> удаления «шредер». Интерфейс переведён на 22 языка. С версии 0.2.2 Explo на Windows обновляется сам.
+> Есть сборки для macOS (Apple Silicon и Intel): они собираются и проходят все тесты на Mac в GitHub
+> Actions, но окно на настоящем Mac ещё не проверялось. Сборка для Linux есть, но на Linux ещё не
+> запускалась.
 > Подробнее: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Скриншоты
@@ -36,16 +37,42 @@ Explo показывает папку или диск как один масшт
 
 ## Установка
 
-Готовые сборки — на странице [Releases](https://github.com/haiqon/Explo/releases). Начиная с 0.2.2
-Explo на Windows обновляется сам: раз в день проверяет новый релиз и по кнопке «Update»
-скачивает и ставит его (docs/INSTALL.md, «Обновления»).
+Последняя версия — [0.2.2-alpha](https://github.com/haiqon/Explo/releases/tag/v0.2.2-alpha), все версии — на
+странице [Releases](https://github.com/haiqon/Explo/releases).
 
-Windows: запустите `Explo-<версия>-win-x64-setup.exe` (ставится для текущего пользователя) или распакуйте
-portable-архив в любую папку. При запуске Explo просит права администратора, чтобы быстрый движок NTFS читал
-диски целиком; это выключается в Settings → General → Run as administrator. macOS: распакуйте
-`Explo-<версия>-macos-arm64.zip` (Apple Silicon) или `-macos-x64.zip` (Intel) и перенесите Explo.app в
-«Программы»; первый запуск — docs/MACOS.md. Linux: распакуйте tar.gz и запустите `./Explo`. Пакеты содержат собственную среду .NET, больше ничего устанавливать не нужно.
-Собрать пакеты: `powershell -File scripts\package.ps1`, подробнее в docs/INSTALL.md.
+| Система | Файл | Как установить |
+|---|---|---|
+| Windows 10/11 x64 | [`Explo-0.2.2-alpha-win-x64-setup.exe`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-win-x64-setup.exe) | Запустите; ставится для текущего пользователя, удаляется через «Параметры → Приложения» |
+| Windows без установки | [`Explo-0.2.2-alpha-win-x64-portable.zip`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-win-x64-portable.zip) | Распакуйте в любую папку и запустите `Explo.exe`; настройки хранятся в папке `Data` рядом |
+| macOS, Apple Silicon (M1–M4) | [`Explo-0.2.2-alpha-macos-arm64.zip`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-macos-arm64.zip) | Распакуйте и перенесите `Explo.app` в «Программы»; первый запуск — [docs/MACOS.md](docs/MACOS.md) |
+| macOS, Intel | [`Explo-0.2.2-alpha-macos-x64.zip`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-macos-x64.zip) | Так же |
+| Linux x64 | [`Explo-0.2.2-alpha-linux-x64.tar.gz`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-linux-x64.tar.gz) | Распакуйте и запустите `./Explo` |
+
+Контрольные суммы всех файлов — в [`SHA256SUMS.txt`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/SHA256SUMS.txt). Пакеты содержат собственную
+среду .NET, больше ничего устанавливать не нужно. Файлы не подписаны сертификатом разработчика: Windows
+SmartScreen может предупредить при первом запуске («Подробнее» → «Выполнить в любом случае»).
+
+На Windows при запуске Explo просит права администратора, чтобы быстрый движок NTFS читал диски целиком; это
+выключается в Settings → General → Run as administrator.
+
+Собрать пакеты самому: `powershell -File scripts\package.ps1`, подробнее в [docs/INSTALL.md](docs/INSTALL.md).
+
+### Обновления
+
+С версии 0.2.2 Explo на Windows обновляется сам, скачивать новые файлы вручную больше не нужно:
+
+- раз в день Explo проверяет, нет ли на GitHub новой версии, и показывает уведомление с кнопкой **Update**;
+- по кнопке скачивает файл для своей копии, сверяет его SHA-256 с `SHA256SUMS.txt` релиза и ставит:
+  установленная копия — тихим запуском нового установщика, портативная — распаковкой поверх себя (папка
+  `Data` сохраняется);
+- Explo закрывается и сразу открывается новая версия.
+
+Проверить вручную: Settings → About → «Check for updates» или палитра команд (`Ctrl+K`). Выключить
+автоматическую проверку: Settings → General → Check for updates. О вас ничего не отправляется. На macOS и в
+Linux Explo пока только сообщает о новой версии и открывает её страницу. Подробнее — docs/INSTALL.md,
+раздел «Обновления».
+
+Версии до 0.2.2 обновляться не умеют: их нужно один раз заменить на 0.2.2 вручную.
 
 ## Языки
 
@@ -64,6 +91,7 @@ español, português (Brasil), italiano, Nederlands, polski, čeština, svenska,
 В первую очередь Windows 11 x64. Интерфейс, отрисовка, поиск и аналитика кроссплатформенные
 (Avalonia + SkiaSharp + .NET 10). Сборка для macOS (Apple Silicon и Intel) собирается и проверяется на Mac в
 GitHub Actions (docs/MACOS.md). Сборка для Linux есть, но на Linux ещё не запускалась (docs/LINUX.md).
+Самообновление пока работает только на Windows.
 Функции, специфичные для Windows, находятся в `Explo.Platform.Windows`.
 
 ## Сборка и запуск
@@ -86,9 +114,14 @@ dotnet run --project src\Explo.App -- C:\path\to\folder
 | Удалить в Корзину / удалить навсегда | `Delete` / `Shift+Delete` |
 | Палитра команд | `Ctrl+K` |
 | Настройки, «О программе» | `Ctrl+,`, `F1` |
+| Виды: карта, классический, плитки, пузыри, солнце, flame, дерево, город | `1` … `8` |
+| Быстрый просмотр | пробел |
 
 Отрисовка без окна для документации и тестов:
-`Explo --shot out.png --root <папка> [--size 1600x1000] [--about] [--search текст] [--select имя]`.
+`Explo --shot out.png --root <папка> [--size 1600x1000] [--view bubbles|city|…] [--lang ru] [--about] [--search текст] [--select имя]`.
+
+Обновление из консоли: `Explo --update` (найти, скачать, проверить и установить), `--check` (только
+проверить), `--no-start` (не запускать новую версию после установки).
 
 ## Происхождение
 
