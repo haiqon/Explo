@@ -160,6 +160,9 @@ static class Shot
         if (Arg("--lang", "") is { Length: > 0 } lang) { stage.State.Language = lang; Explo.Core.L.Use(lang); }
         using var surface = SKSurface.Create(new SKImageInfo((int)(w * scale), (int)(h * scale), SKColorType.Bgra8888, SKAlphaType.Premul));
         void Draw() { surface.Canvas.ResetMatrix(); surface.Canvas.Scale(scale); stage.Frame(surface.Canvas, w, h, surface); }
+        // --files: a Files tab (the Explorer-style view) instead of the map. --fmode 0|1|2 details/list/thumbnails,
+        // --fsize px, --fselect name, --fsearch text, --fpreview on|off, --quicklook.
+        if (args.Contains("--files")) return FilesShot(stage, args, Arg, root, outPath, surface, Draw);
         stage.Scan(root);
         var deadline = DateTime.UtcNow.AddMinutes(2);
         while (!stage.Ready && DateTime.UtcNow < deadline) { Draw(); Thread.Sleep(10); }
@@ -255,6 +258,30 @@ static class Shot
         File.WriteAllBytes(outPath, data.ToArray());
         var ix = stage.Index!;
         File.WriteAllText(outPath + ".txt", $"root {ix.RootPath}\nmethod {ix.Method}\nitems {ix.Count}\nfiles {ix.FileCount}\nbytes {ix.Size[0]}\nscan {ix.Elapsed.TotalMilliseconds:0} ms\n");
+        return 0;
+    }
+
+    static int FilesShot(Stage stage, string[] args, Func<string, string, string> Arg, string root, string outPath, SKSurface surface, Action Draw)
+    {
+        if (Arg("--fpreview", "") is { Length: > 0 } pv) stage.State.PreviewPane = pv != "off";
+        stage.StartFiles(root);
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        do { Draw(); Thread.Sleep(10); } while ((stage.FilesLocation == null || stage.FilesBusy) && DateTime.UtcNow < deadline);
+        if (int.TryParse(Arg("--fmode", ""), out var mode)) stage.FilesViewForShot(mode, int.TryParse(Arg("--fsize", ""), out var fs) ? fs : 0);
+        if (Arg("--fsearch", "") is { Length: > 0 } q)
+        {
+            stage.FilesSearchForShot(q);
+            Draw();
+            do { Draw(); Thread.Sleep(10); } while (stage.FilesBusy && DateTime.UtcNow < deadline);
+        }
+        if (Arg("--fselect", "") is { Length: > 0 } sel) stage.FilesSelectForShot(sel);
+        for (int i = 0; i < 40; i++) { Draw(); Thread.Sleep(25); }   // icons, thumbnails and the preview land
+        if (args.Contains("--quicklook")) { stage.QuickLookForShot(); for (int i = 0; i < 40; i++) { Draw(); Thread.Sleep(25); } }
+        for (int i = 0; i < 60; i++) Draw();
+        using var img = surface.Snapshot();
+        using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(outPath, data.ToArray());
+        File.WriteAllText(outPath + ".txt", $"files {stage.FilesLocation}\nitems {stage.FilesNames.Count}\nselected {string.Join("; ", stage.FilesSelection)}\n");
         return 0;
     }
 }

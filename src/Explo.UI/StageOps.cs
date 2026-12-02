@@ -170,6 +170,7 @@ public sealed partial class Stage
         if (!op.Finished || !opSynced.Add(op.Id)) return;
         opFinishedAt[op.Id] = time;
         foreach (var p in tabs.ToArray()) On(p, () => { if (ix != null) SyncAfter(op); });
+        FilesAfterOp(op);
         MarksAfter(op);
         switch (op.State)
         {

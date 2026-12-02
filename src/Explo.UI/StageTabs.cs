@@ -1,4 +1,4 @@
-// Explo, MIT License. See LICENSE.
+﻿// Explo, MIT License. See LICENSE.
 // Tabs and split view. The tab strip's look (glass pills, a sliding accent, springs) follows Chop
 //   (https://github.com/whostea/chop), StageDraw.cs. Copyright (c) 2026 whostea, MIT License.
 
@@ -28,6 +28,7 @@ public sealed partial class Stage
     bool draggingDivider;
     SKRect tabsR, dividerR;
     Pane? tabDrag; float tabGrab; bool tabMoved;
+    Pane? dragTabHover; float dragTabSince;
     float nextTabSave;
 
     void InitPanes()
@@ -63,8 +64,9 @@ public sealed partial class Stage
 
     void LayoutPanes()
     {
-        float right = W - (infoOpen && active.ix != null ? InfoW + 32 : 16);
-        var area = new SKRect(16, 106, Math.Max(17, right), Math.Max(107, H - 84));
+        bool files = active.files != null;
+        float right = W - (!files && infoOpen && active.ix != null ? InfoW + 32 : 16);
+        var area = new SKRect(16, 106, Math.Max(17, right), Math.Max(107, H - (files ? 16 : 84)));
         foreach (var p in tabs) { p.Clip = SKRect.Empty; p.Area = SKRect.Empty; }
         if (IsSplit)
         {
@@ -96,6 +98,13 @@ public sealed partial class Stage
     {
         P.C.Save();
         P.C.ClipRect(p.Clip);
+        if (p.files != null)
+        {
+            DrawFiles(p, interactive);
+            DrawSplitAccent(p);
+            P.C.Restore();
+            return;
+        }
         // A restored or new tab indexes its root once it is shown.
         if (ix == null && !scanning && scanError == null && scanRoot != null) Scan(scanRoot);
         if (firstFit && ix != null && W > 0) { FitTo(0, animate: false); firstFit = false; }
@@ -108,6 +117,12 @@ public sealed partial class Stage
         }
         else ViewFrame(interactive);
         if (!p.Clip.Contains(mx, my)) { hoverDraw = hoverDirDraw = NoId; if (mode == Mode.None) hover = NoId; }
+        DrawSplitAccent(p);
+        P.C.Restore();
+    }
+
+    void DrawSplitAccent(Pane p)
+    {
         if (IsSplit && p == active)
         {
             // The side with the keyboard gets a thin accent line along its top.
@@ -118,7 +133,6 @@ public sealed partial class Stage
             using var paint = new SKPaint { IsAntialias = true, Shader = sh };
             P.C.DrawRoundRect(line, 1, 1, paint);
         }
-        P.C.Restore();
     }
 
     // ---------- tab operations ----------
@@ -156,6 +170,7 @@ public sealed partial class Stage
             tmBmp?.Dispose(); tmBmp = null;
             preview?.Dispose(); preview = null;
         });
+        FilesClose(p);
         tabs.Remove(p);
         var next = tabs[Math.Min(at, tabs.Count - 1)];
         if (IsSplit && (p == splitLeft || p == splitRight))
@@ -200,7 +215,10 @@ public sealed partial class Stage
         if (!ctrl) return false;
         switch (k)
         {
-            case Keys.T: if (active.scanRoot != null) NewTab(active.scanRoot, select: SelectedPathOf(active)); return true;
+            case Keys.T:
+                if (active.files is { } af) NewFilesTab(af.IsBin ? ExploPaths.DefaultRoot : af.SearchMode ? af.SearchRoot : af.Location, select: af.Focus);
+                else if (active.scanRoot != null) NewTab(active.scanRoot, select: SelectedPathOf(active));
+                return true;
             case Keys.W: if (tabs.Count > 1) CloseTab(active); else Toast(L.T("This is the last tab")); return true;
             case Keys.Tab: CycleTab(shift ? -1 : 1); return true;
             case Keys.Backslash: ToggleSplit(); return true;
@@ -212,7 +230,7 @@ public sealed partial class Stage
     void SaveTabs()
     {
         State.Tabs = CurrentTabs();
-        var saved = tabs.Where(p => p.scanRoot != null).ToList();
+        var saved = tabs.Where(Saveable).ToList();
         State.ActiveTab = Math.Max(0, saved.IndexOf(active));
         var other = IsSplit ? (active == splitLeft ? splitRight : splitLeft) : null;
         State.SplitTab = other != null ? saved.IndexOf(other) : -1;
@@ -226,9 +244,25 @@ public sealed partial class Stage
     /// </summary>
     public void Start(string root, bool restoreTabs)
     {
-        var saved = restoreTabs ? State.Tabs.Where(t => Directory.Exists(t.Root) || File.Exists(t.Root) && ArchiveFormats.IsBrowsable(t.Root)).ToList() : new();
-        if (saved.Count == 0) { Scan(root); return; }
+        var saved = restoreTabs ? State.Tabs.Where(Usable).ToList() : new();
+        // Nothing saved (a first start): Files, as a file manager opens.
+        if (saved.Count == 0) { if (restoreTabs) StartFiles(Directory.Exists(root) ? root : ExploPaths.DefaultRoot); else Scan(root); return; }
         RestoreTabs(saved, State.ActiveTab, State.SplitTab, State.SplitAt);
+    }
+
+    static bool Saveable(Pane p) => p.scanRoot != null || p.files != null;
+
+    static bool Usable(Explo.Workspaces.TabState t) => t.Files
+        ? t.Root == Explo.Shell.Places.RecycleBin || Directory.Exists(t.Root) || Explo.FileSystem.AddressBar.IsUnc(t.Root)
+        : Directory.Exists(t.Root) || File.Exists(t.Root) && ArchiveFormats.IsBrowsable(t.Root);
+
+    /// <summary>Starts with one Files tab (a first start, a new window).</summary>
+    public void StartFiles(string folder)
+    {
+        var first = tabs.Count == 1 && tabs[0].files == null && tabs[0].scanRoot == null ? tabs[0] : null;
+        var p = NewFilesTab(folder);
+        if (first != null) tabs.Remove(first);
+        active = cur = p;
     }
 
     // ---------- drawing ----------
@@ -293,7 +327,15 @@ public sealed partial class Stage
             // Active: the accent wash with a lit rim; shown in the other half of the split: a faint one.
             P.Highlight(r, 12, Math.Max(o, shown ? 0.4f : 0));
             if (o < 0.5f && hot) P.Fill(r, 12, Theme.CtlHot.A(0.35f));
-            ViewIcon(p.view, r.Left + 16, r.MidY, Theme.Mix(Theme.Dim, Theme.AccentHot, o));
+            if (p.files != null) FolderGlyph(r.Left + 16, r.MidY, 7, Theme.Mix(FolderTint.A(0.75f), FolderTint, o));
+            else ViewIcon(p.view, r.Left + 16, r.MidY, Theme.Mix(Theme.Dim, Theme.AccentHot, o));
+            // Files dragged over a tab for a moment switch to it (to drop into another tab's folder).
+            if (dragOver && r.Contains(mx, my) && p != active)
+            {
+                if (dragTabHover != p) { dragTabHover = p; dragTabSince = time; }
+                else if (time - dragTabSince > 0.6f) { ShowTab(p); dragTabHover = null; }
+                WakeIn(0.1f);
+            }
             float tw = w - 64;
             P.Text(P.Fit(p.Title, tw, 12.5f, on), r.Left + 32, r.MidY, 12.5f, on ? Theme.Text : Theme.Mix(Theme.Dim, Theme.Text, hot ? 0.6f : 0.3f), on);
             if (p.scanning) { P.Circle(r.Right - 15, r.MidY, 3 + 1.2f * MathF.Sin(time * 6), Theme.Warn); WakeIn(1 / 20f); }
@@ -310,7 +352,8 @@ public sealed partial class Stage
 
         // New tab (pick a folder) and split view.
         var nb = new SKRect(x, y0, x + TabH, y1);
-        if (ui.Button("tab+", nb, "+", size: 16)) Host?.PickFolder(path => Later(() => NewTab(path)));
+        if (ui.Button("tab+", nb, "+", size: 16))
+            NewFilesTab(active.files is { IsBin: false, SearchMode: false } af ? af.Location : active.scanRoot is { } sr && Directory.Exists(sr) ? sr : ExploPaths.DefaultRoot);
         x += TabH + 6;
         var sb = new SKRect(x, y0, x + TabH, y1);
         if (ui.Button("split", sb, "", on: IsSplit)) ToggleSplit();
@@ -318,7 +361,7 @@ public sealed partial class Stage
         P.Stroke(new SKRect(sb.MidX - 7, sb.MidY - 6, sb.MidX + 7, sb.MidY + 6), 2, ic, 1.4f);
         P.Line(sb.MidX, sb.MidY - 6, sb.MidX, sb.MidY + 6, ic, 1.4f);
         if (ui.Hot(sb)) Tip(sb, IsSplit ? L.T("Close split view  Ctrl+\\") : L.T("Split view  Ctrl+\\"));
-        else if (ui.Hot(nb)) Tip(nb, L.T("New tab  (Ctrl+T duplicates)"));
+        else if (ui.Hot(nb)) Tip(nb, L.T("New Files tab  (Ctrl+T duplicates)"));
     }
 
     float TabSlotX(Pane p)

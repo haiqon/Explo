@@ -69,7 +69,7 @@ public sealed partial class Stage
 
     void DrawDragFeedback()
     {
-        if (!dragOver || ix == null) return;
+        if (!dragOver || ix == null && cur.files == null) return;
         int effect = DropEffect(dragFiles, dragCtrl, dragShift);
         var target = DropTargetPath;
         string name = target == null ? "" : Path.GetFileName(Path.TrimEndingDirectorySeparator(target)) is { Length: > 0 } n ? n : target;

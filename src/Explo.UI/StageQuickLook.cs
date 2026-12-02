@@ -40,13 +40,16 @@ public sealed partial class Stage
         // text, hex, archives, folders
         public float Scroll, ScrollShown;
         public bool Closing;
+        /// <summary>Files: the folder's items in the order shown, and where in them Quick Look is (null on the map).</summary>
+        public List<FileItem>? Seq;
+        public int At;
     }
 
     QuickLook? ql;
     SKRect qlCard;
     /// <summary>The item Quick Look shows (tests), or null when it is closed.</summary>
     public string? QuickLookPath => ql is { Closing: false } q ? q.Path : null;
-    public string? QuickLookKind => ql?.Result?.Kind ?? (ql != null && ql.Pane.ix != null && ql.Pane.ix.IsDir(ql.Id) ? "folder" : null);
+    public string? QuickLookKind => ql?.Result?.Kind ?? (ql?.Seq != null ? (ql.Seq[ql.At].IsDirectory ? "folder" : null) : ql != null && ql.Pane.ix != null && ql.Pane.ix.IsDir(ql.Id) ? "folder" : null);
     public bool QuickLookBusy => ql?.Busy == true;
 
     public void QuickLookForShot() => Later(ToggleQuickLook);
@@ -54,6 +57,20 @@ public sealed partial class Stage
     void ToggleQuickLook()
     {
         if (ql is { Closing: false }) { CloseQuickLook(); return; }
+        if (cur.files is { } fq)
+        {
+            var seq = fq.Items.ToList();
+            int at = fq.IndexOf(fq.Focus);
+            if (at < 0) return;
+            var fr = at < fq.Rects.Length ? fq.Rects[at] : SKRect.Empty;
+            float ox = fq.View.Mode == 1 ? fq.ScrollShown : 0, oy = fq.View.Mode == 1 ? 0 : fq.ScrollShown;
+            var from2 = fr.IsEmpty ? new SKRect(W / 2 - 40, H / 2 - 30, W / 2 + 40, H / 2 + 30)
+                : new SKRect(fq.Body.Left + fr.Left - ox, fq.Body.Top + fr.Top - oy, fq.Body.Left + fr.Right - ox, fq.Body.Top + fr.Bottom - oy);
+            ql = new QuickLook { Pane = cur, From = from2, Seq = seq };
+            ui.Sp("ql", 0, 380, 0.72f).Snap(0);
+            ShowFileInQuickLook(at);
+            return;
+        }
         if (ix == null) return;
         uint id = selected;
         if (!ix.IsAlive(id)) return;
@@ -106,6 +123,36 @@ public sealed partial class Stage
         });
     }
 
+    /// <summary>Files: shows item <paramref name="at"/> of the sequence (and selects it in the tab).</summary>
+    void ShowFileInQuickLook(int at)
+    {
+        var q = ql!;
+        if (q.Seq == null || at < 0 || at >= q.Seq.Count) return;
+        var it = q.Seq[at];
+        q.Cts?.Cancel();
+        q.Result?.Dispose(); q.Result = null;
+        q.At = at; q.Path = it.Path; q.Zoom = 0; q.Fit = true; q.PanX = q.PanY = 0; q.Scroll = q.ScrollShown = 0;
+        q.Modified = it.ModifiedUtc.ToLocalTime();
+        int gen = ++q.Gen;
+        On(q.Pane, () => { if (fv != null) FilesSelectPath(it.Path, reveal: true); });
+        if (it.IsDirectory) { q.Busy = false; return; }
+        string path = it.Path;
+        var cts = q.Cts = new CancellationTokenSource();
+        q.Busy = true;
+        Task.Run(() =>
+        {
+            PreviewResult? r = null;
+            try { r = previews.Load(path, 2048, cts.Token, full: true); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
+            Later(() =>
+            {
+                if (ql != q || q.Gen != gen) { r?.Dispose(); return; }
+                q.Result = r; q.Busy = false;
+            });
+        });
+    }
+
     /// <summary>The item's siblings in the order they are drawn (largest first).</summary>
     IReadOnlyList<uint> QuickLookSequence(QuickLook q)
     {
@@ -116,7 +163,9 @@ public sealed partial class Stage
 
     void QuickLookStep(int dir)
     {
-        if (ql is not { Closing: false } q || q.Pane.ix == null) return;
+        if (ql is not { Closing: false } q) return;
+        if (q.Seq != null) { int to = q.At + dir; if (to >= 0 && to < q.Seq.Count) ShowFileInQuickLook(to); return; }
+        if (q.Pane.ix == null) return;
         var seq = QuickLookSequence(q);
         int i = IndexOf(seq, q.Id);
         int n = i + dir;
@@ -139,6 +188,14 @@ public sealed partial class Stage
             case Keys.PageDown: q.Scroll += page; return true;
             case Keys.Home: q.Scroll = 0; return true;
             case Keys.End: q.Scroll = float.MaxValue; return true;
+            case Keys.Enter when q.Seq != null:
+            {
+                var it = q.Seq[q.At];
+                var pane = q.Pane;
+                CloseQuickLook();
+                On(pane, () => { if (fv != null) FilesOpen(it); });
+                return true;
+            }
             case Keys.Enter:
                 if (q.Pane.ix != null && q.Pane.ix.IsDir(q.Id)) { var id = q.Id; CloseQuickLook(); On(q.Pane, () => { Select(id); FitTo(id, true); }); }
                 else { var path = q.Path; var pane = q.Pane; CloseQuickLook(); On(pane, () => OpenFile(path)); }
@@ -173,31 +230,44 @@ public sealed partial class Stage
         float ca = Math.Clamp((t - 0.6f) / 0.3f, 0, 1);
 
         var index = q.Pane.ix;
-        if (index == null || !index.IsAlive(q.Id)) { CloseQuickLook(); return; }
-        bool dir = index.IsDir(q.Id);
+        bool dir; string name; ulong itemBytes;
+        if (q.Seq != null)
+        {
+            var fit = q.Seq[q.At];
+            dir = fit.IsDirectory; name = fit.Name; itemBytes = (ulong)Math.Max(0, fit.Size);
+        }
+        else
+        {
+            if (index == null || !index.IsAlive(q.Id)) { CloseQuickLook(); return; }
+            dir = index.IsDir(q.Id);
+            name = q.Id == 0 ? index.RootPath : index.Name[q.Id];
+            itemBytes = index.Size[q.Id];
+        }
 
         // Header: what it is, how big, when it changed; actions on the right.
         float x = r.Left + 22, y = r.Top + 30;
-        var dot = dir ? Theme.Accent : TypeColor(q.Id);
+        var dot = dir ? Theme.Accent : q.Seq != null ? Theme.Hues[CategoryHue(name)] : TypeColor(q.Id);
         P.Circle(x + 5, y, 5, dot.A(ca));
-        string name = q.Id == 0 ? index.RootPath : index.Name[q.Id];
         float bx = r.Right - 16;
         SKRect Btn(float w) { var b = new SKRect(bx - w, r.Top + 14, bx, r.Top + 46); bx -= w + 8; return b; }
         if (ui.Button("ql-close", Btn(38), "×", size: 18)) { CloseQuickLook(); return; }
-        if (ui.Button("ql-reveal", Btn(116), L.T("Show in folder"))) shell.Reveal(q.Pane.isArchive ? q.Pane.scanRoot! : q.Path);
+        if (q.Seq == null && ui.Button("ql-reveal", Btn(116), L.T("Show in folder"))) shell.Reveal(q.Pane.isArchive ? q.Pane.scanRoot! : q.Path);
+        if (q.Result?.Image != null && ui.Button("ql-fit", Btn(58), L.T("Fit"), on: q.Fit)) { q.Fit = true; q.Zoom = 0; }
         if (!dir && shell.CanOpenWith && ui.Button("ql-openwith", Btn(100), L.T("Open with…"))) { var path = q.Path; if (ArchiveCache.IsInside(path)) WithLocal(path, "Opening", local => Host?.OpenWith(local)); else Host?.OpenWith(path); }
         if (ui.Button("ql-open", Btn(dir ? 92 : 70), dir ? L.T("Go there") : L.T("Open"), primary: true)) { QuickLookKey(Keys.Enter); if (ql == null || ql.Closing) return; }
-        var seq = QuickLookSequence(q);
-        int at = IndexOf(seq, q.Id);
-        if (seq.Count > 1)
+        int count = q.Seq?.Count ?? QuickLookSequence(q).Count;
+        int at = q.Seq != null ? q.At : IndexOf(QuickLookSequence(q), q.Id);
+        if (count > 1)
         {
-            if (ui.Button("ql-next", Btn(38), "›", enabled: at >= 0 && at + 1 < seq.Count, size: 18)) QuickLookStep(1);
+            if (ui.Button("ql-next", Btn(38), "›", enabled: at >= 0 && at + 1 < count, size: 18)) QuickLookStep(1);
             if (ui.Button("ql-prev", Btn(38), "‹", enabled: at > 0, size: 18)) QuickLookStep(-1);
         }
         float nameW = bx - x - 30;
         P.Text(P.Fit(name, nameW, 16, true), x + 18, y - 2, 16, Theme.Text.A(ca), true);
-        string sub = $"{Theme.Bytes(index.Size[q.Id])}  ·  {(dir ? L.T("Folder") : TypeStats.Display(TypeStats.CategoryOf(name)))}" +
-                     (q.Modified is { } m ? "  ·  " + L.F("modified {0:yyyy-MM-dd HH:mm}", m) : "") + (seq.Count > 1 && at >= 0 ? "  ·  " + L.F("{0} of {1:N0}", at + 1, seq.Count) : "");
+        string dims = q.Seq != null && q.Result?.Image is { } qi ? "  ·  " + (Thumbs.Dimensions(q.Path) is { } dd ? $"{dd.Width} × {dd.Height}" : $"{qi.Width} × {qi.Height}") : "";
+        string kind = dir ? L.T("Folder") : q.Seq != null ? TypeOf(q.Seq[q.At]) : TypeStats.Display(TypeStats.CategoryOf(name));
+        string sub = (dir && q.Seq != null ? kind : $"{Theme.Bytes(itemBytes)}  ·  {kind}") + dims +
+                     (q.Modified is { } m ? "  ·  " + L.F("modified {0:yyyy-MM-dd HH:mm}", m) : "") + (count > 1 && at >= 0 ? "  ·  " + L.F("{0} of {1:N0}", at + 1, count) : "");
         P.Text(P.Fit(sub, nameW, 11.5f), x + 18, y + 17, 11.5f, Theme.Dim.A(ca));
 
         var body = new SKRect(r.Left + 16, r.Top + 66, r.Right - 16, r.Bottom - 44);
@@ -205,7 +275,8 @@ public sealed partial class Stage
         bool overBody = body.Contains(mx, my);
         P.C.Save();
         P.ClipCard(body, 14);
-        if (dir) DrawQuickLookFolder(q, body);
+        if (dir && q.Seq != null) P.Text(L.T("Folder: press Enter to open it"), body.MidX, body.MidY, 13, Theme.Dim, false, 0);
+        else if (dir) DrawQuickLookFolder(q, body);
         else if (q.Result?.Image is { } img) DrawQuickLookImage(q, img, body, overBody);
         else if (q.Result?.Text is { } text) DrawQuickLookLines(q, body, overBody, TextLines(q, text), mono: true, numbers: true);
         else if (q.Result?.Entries is { } entries) DrawQuickLookArchive(q, entries, body, overBody);

@@ -246,12 +246,17 @@ public sealed partial class Stage
     }
 
     /// <summary>Stops watching and the operation worker; the window calls this when it closes.</summary>
+    /// <summary>Another window of the same Explo: it does not save its tabs over the first window's.</summary>
+    public bool Secondary { get; set; }
+
     public void Dispose()
     {
         lock (Sync)
         {
-            SaveTabs();
-            foreach (var p in tabs) On(p, () => { StopWatching(); scanCts?.Cancel(); });
+            // A second window does not replace the first one's saved tabs.
+            if (!Secondary) SaveTabs();
+            foreach (var p in tabs) { On(p, () => { StopWatching(); scanCts?.Cancel(); }); FilesClose(p); }
+            thumbCache?.Dispose();
             StopRuleWatches();
             DisposeShreds();
             Ops.Dispose();

@@ -27,7 +27,10 @@ public sealed partial class Stage
 
     // ---------- tabs as data ----------
 
-    List<TabState> CurrentTabs() => tabs.Where(p => p.scanRoot != null).Select(p => new TabState
+    List<TabState> CurrentTabs() => tabs.Where(Saveable).Select(p => p.files is { } f ? new TabState
+    {
+        Root = f.SearchMode ? f.SearchRoot : f.Location, Files = true, Selected = f.Focus, View = p.view,
+    } : new TabState
     {
         Root = p.scanRoot!, View = p.view, Selected = SelectedPathOf(p) ?? p.selectOnLoad,
         CamX = p.ix != null ? p.camX : p.cameraOnLoad?.x, CamY = p.ix != null ? p.camY : p.cameraOnLoad?.y, Zoom = p.ix != null ? p.tgtZ : p.cameraOnLoad?.z,
@@ -36,18 +39,30 @@ public sealed partial class Stage
     /// <summary>Replaces every tab with <paramref name="saved"/> (each indexes its root when first shown).</summary>
     void RestoreTabs(IReadOnlyList<TabState> saved, int activeTab, int splitTab, double splitAtValue)
     {
-        var usable = saved.Where(t => Directory.Exists(t.Root) || File.Exists(t.Root) && ArchiveFormats.IsBrowsable(t.Root)).ToList();
+        var usable = saved.Where(Usable).ToList();
         if (usable.Count == 0) return;
         foreach (var p in tabs.ToArray())
+        {
             On(p, () => { StopWatching(); scanCts?.Cancel(); searchCts?.Cancel(); tmBmp?.Dispose(); tmBmp = null; preview?.Dispose(); preview = null; });
+            FilesClose(p);
+        }
         tabs.Clear();
         splitLeft = splitRight = null;
         foreach (var t in usable)
+        {
+            if (t.Files)
+            {
+                var fp = new Pane { files = new FilesView(), view = t.View };
+                tabs.Add(fp);
+                On(fp, () => FilesGo(t.Root, select: t.Selected));
+                continue;
+            }
             tabs.Add(new Pane
             {
                 scanRoot = t.Root, view = t.View, selectOnLoad = t.Selected,
                 cameraOnLoad = t.CamX is { } x && t.CamY is { } y && t.Zoom is { } z ? (x, y, z) : null,
             });
+        }
         active = cur = tabs[Math.Clamp(activeTab, 0, tabs.Count - 1)];
         if (splitTab >= 0 && splitTab < tabs.Count && tabs[splitTab] != active) { splitLeft = active; splitRight = tabs[splitTab]; }
         splitAt = (float)Math.Clamp(splitAtValue, 0.2, 0.8);
@@ -56,7 +71,7 @@ public sealed partial class Stage
 
     NamedWorkspace Snapshot(string name)
     {
-        var list = tabs.Where(p => p.scanRoot != null).ToList();
+        var list = tabs.Where(Saveable).ToList();
         var other = IsSplit ? (active == splitLeft ? splitRight : splitLeft) : null;
         return new NamedWorkspace
         {

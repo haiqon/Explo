@@ -27,6 +27,8 @@ public interface IHost
     void SystemProperties(string path);
     /// <summary>Closes the window and ends Explo (after an update was handed to its installer).</summary>
     void Quit();
+    /// <summary>Opens another Explo window on a folder (Files). Hosts without windows ignore it.</summary>
+    void NewWindow(string folder) { }
 }
 
 public enum InKind { Move, Down, Up, Wheel, Key, Text, Leave, DragOver, Drop, DragLeave }
@@ -35,7 +37,7 @@ public enum InKind { Move, Down, Up, Wheel, Key, Text, Leave, DragOver, Drop, Dr
 public enum Keys
 {
     None, Escape, Enter, Back, Delete, Tab, Space, Left, Right, Up, Down, Home, End, PageUp, PageDown,
-    A, C, D, F, N, O, R, S, V, X, Y, Z, Comma, Slash, F1, F2, F5, F10, F11, Apps, D1, D2, D3, D4, D5, D6, D7, D8, T, W, Backslash, B, K, P, Other,
+    A, C, D, F, N, O, R, S, V, X, Y, Z, Comma, Slash, F1, F2, F5, F10, F11, Apps, D1, D2, D3, D4, D5, D6, D7, D8, T, W, Backslash, B, K, P, L, E, Other,
 }
 
 public struct In

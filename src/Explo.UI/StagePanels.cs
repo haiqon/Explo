@@ -43,18 +43,21 @@ public sealed partial class Stage
         float dw = Math.Min(W - 32, 720 + extra);
         dockR = new SKRect(W / 2 - dw / 2, H - 68, W / 2 + dw / 2, H - 16);
         infoR = new SKRect(W - InfoW - 16, 76, W - 16, Math.Min(H - 84, 76 + 520));
-        LayoutViewSwitcher();
+        bool files = active.files != null;
+        if (files) viewsR = SKRect.Empty; else LayoutViewSwitcher();
         LayoutTabs();
-        ui.Block(headerR); ui.Block(dockR);
-        if (infoOpen && ix != null) ui.Block(infoR);
+        ui.Block(headerR);
+        if (!files) ui.Block(dockR);
+        if (!files && infoOpen && ix != null) ui.Block(infoR);
         LayoutResults();
     }
 
     void DrawPanels()
     {
         DrawHeader();
-        DrawViewSwitcher();
         DrawTabs();
+        if (active.files != null) return;
+        DrawViewSwitcher();
         if (infoOpen && ix != null) DrawInfo();
         DrawDock();
         if (resultsR.Width > 0) DrawResults();
@@ -69,7 +72,8 @@ public sealed partial class Stage
         x += P.Text("Explo", x, r.MidY, 15, Theme.Text, true) + 12;
         P.Line(x, r.Top + 12, x, r.Bottom - 12, Theme.Line);
         x += 12;
-        string path = ix == null ? (scanning ? L.T("Indexing…") : L.T("No folder")) : ix.PathOf(hover != NoId ? hover : selected);
+        string path = cur.files is { } fvw ? (fvw.IsBin ? Bin : fvw.SearchMode ? fvw.SearchRoot : fvw.Location)
+            : ix == null ? (scanning ? L.T("Indexing…") : L.T("No folder")) : ix.PathOf(hover != NoId ? hover : selected);
         P.Text(P.Fit(path, r.Right - x - 14, 12.5f), x, r.MidY, 12.5f, Theme.Dim);
 
         if (ix != null)

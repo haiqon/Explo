@@ -61,7 +61,7 @@ public sealed partial class Stage
                 Add(L.T("Paste"), "Ctrl+V", Paste, CanPaste);
                 list.Add(MenuItem.Line);
             }
-            if (!InArchive) Add(L.T("Open in file manager"), "", () => shell.Open(ix.RootPath));
+            if (!InArchive) { var rootPath = ix.RootPath; Add(L.T("Open in Files"), "", () => NewFilesTab(rootPath)); Add(L.T("Open in file manager"), "", () => shell.Open(rootPath)); }
             AddArchiveItems((l, s, r, e) => Add(l, s, r, e), items, background: true);
             list.Add(MenuItem.Line);
             Add(L.T("Copy path"), "Ctrl+Shift+C", CopyPaths);
@@ -88,6 +88,7 @@ public sealed partial class Stage
             if (!InArchive) { var mid = items.Length == 1 ? items[0] : selected; Add(MarkFor(mid) != null ? L.T("Edit mark…") : L.T("Mark…"), "", () => AskMark(mid), one); }
             if (dir && !InArchive) { var pid = items[0]; Add(L.T("Pin to places"), "", () => PinPlace(pid)); var af = ix.PathOf(items[0]); Add(L.T("New rule for this folder…"), "", () => OpenAutomation(af)); }
             if (one && FolderOf(items[0]) is { } tf) { Add(L.T("Open terminal here"), "", () => OpenTerminalIn(tf)); if (Explo.Shell.DevTools.VsCode != null) { var cp = ix.PathOf(items[0]); Add(L.T("Open in VS Code"), "", () => OpenInCode(cp)); } }
+            if (!InArchive && one) { var sp = ix.PathOf(items[0]); Add(L.T("Show in Files"), "", () => ShowInFiles(sp)); }
             Add(InArchive ? L.T("Show archive in folder") : L.T("Show in folder"), "", () => shell.Reveal(InArchive ? ArchiveRoot : ix.PathOf(selected)), one);
             list.Add(MenuItem.Line);
             int before = list.Count;

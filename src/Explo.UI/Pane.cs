@@ -22,6 +22,9 @@ sealed class Pane
     /// <summary>Where the pane draws (it may run under the glass panels) and the part of it not covered by them.</summary>
     public SKRect Clip, Area;
 
+    /// <summary>A Files tab (the Explorer-style view) instead of a map tab; null for map tabs.</summary>
+    public FilesView? files;
+
     // index
     public StorageIndex? ix;
     public Treemap? map;
@@ -122,6 +125,7 @@ sealed class Pane
     {
         get
         {
+            if (files != null) return files.Title;
             if (scanRoot == null) return L.T("New tab");
             return TitleOf(scanRoot);
         }

@@ -276,6 +276,14 @@ public static class FolderSort
         return dot <= 0 || dot == name.Length - 1 ? "" : name[(dot + 1)..].ToLowerInvariant();
     }
 
+    static int AsciiRank(char c)
+    {
+        if (c >= 'a' && c <= 'z') return 1000 + (c - 'a') * 2;
+        if (c >= 'A' && c <= 'Z') return 1000 + (c - 'A') * 2;
+        if (c >= '0' && c <= '9') return 500 + c;
+        return c;   // space and punctuation first
+    }
+
     /// <summary>Natural, case-insensitive name order: runs of digits compare by value.</summary>
     public static int CompareNames(string a, string b)
     {
@@ -300,8 +308,17 @@ public static class FolderSort
                 i = ei; j = ej;
                 continue;
             }
-            int c = string.Compare(a, i, b, j, 1, StringComparison.CurrentCultureIgnoreCase);
-            if (c != 0) return c;
+            if (ca < 128 && cb < 128)
+            {
+                // ASCII: case-insensitive by code, but punctuation before digits before letters as Explorer sorts.
+                int ra = AsciiRank(ca), rb = AsciiRank(cb);
+                if (ra != rb) return ra.CompareTo(rb);
+            }
+            else
+            {
+                int c = string.Compare(a, i, b, j, 1, StringComparison.CurrentCultureIgnoreCase);
+                if (c != 0) return c;
+            }
             i++; j++;
         }
         int r = (a.Length - i).CompareTo(b.Length - j);

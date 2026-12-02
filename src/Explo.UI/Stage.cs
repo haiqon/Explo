@@ -185,9 +185,9 @@ public sealed partial class Stage : IDisposable
             cur = active;
             LayoutPanes();
             // Every tab stays live, shown or not.
-            foreach (var p in tabs.ToArray()) On(p, () => { WatchTick(); GitTick(); });
+            foreach (var p in tabs.ToArray()) On(p, () => { if (p.files != null) FilesTick(); else { WatchTick(); GitTick(); } });
             AutomationTick();
-            if (time >= nextTabSave) { nextTabSave = time + 1; SaveTabs(); }
+            if (time >= nextTabSave && !Secondary) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
             bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null || autoCard != null || lab != null;
@@ -322,6 +322,21 @@ public sealed partial class Stage : IDisposable
             if (k == Keys.Escape) settingsOpen = false;
             return;
         }
+        if (cur.files != null)
+        {
+            if (FilesKey(k)) return;
+            if (TabKey(k)) return;
+            switch (k)
+            {
+                case Keys.K when ctrl: OpenPalette(); break;
+                case Keys.P when ctrl && shift: OpenPalette(); break;
+                case Keys.B when ctrl: OpenSpaces(); break;
+                case Keys.Comma when ctrl: settingsOpen = true; settingsTab = 0; break;
+                case Keys.F1: settingsOpen = true; settingsTab = 1; break;
+                case Keys.F11: Host?.ToggleFullscreen(); break;
+            }
+            return;
+        }
         if (searchFocus)
         {
             if (SearchKey(k)) return;
@@ -356,6 +371,7 @@ public sealed partial class Stage : IDisposable
         if (string.IsNullOrEmpty(s)) return;
         if (dialogs.Count > 0) { DialogText(s); return; }
         if (PaletteText(s)) return;
+        if (cur.files != null && !settingsOpen && menu == null && ql == null) { FilesText(s); return; }
         // Letters are shortcuts on the map; they become text only once the search box has focus (/, Ctrl+F or a click).
         if (settingsOpen || menu != null || !searchFocus) return;
         if (query.Length == 0 && s == "/") return; // the key that opened the box
