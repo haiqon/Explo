@@ -173,4 +173,68 @@ public sealed class FilesShellTests : IDisposable
         for (int i = 0; i < 60 && FindWindowW(null, Path.GetFileName(file) + " Properties") != IntPtr.Zero; i++) Thread.Sleep(50);
         Assert.Equal(IntPtr.Zero, FindWindowW(null, Path.GetFileName(file) + " Properties"));
     }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr CreateWindowExW(int ex, string cls, string title, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
+    [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern int GetMessageW(out WinMsg msg, IntPtr hwnd, uint min, uint max);
+    [DllImport("user32.dll")] static extern bool TranslateMessage(ref WinMsg msg);
+    [DllImport("user32.dll")] static extern IntPtr DispatchMessageW(ref WinMsg msg);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr hwnd, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+    [DllImport("user32.dll")] static extern bool PostThreadMessageW(uint thread, uint msg, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr hwnd);
+    [StructLayout(LayoutKind.Sequential)] struct WinMsg { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+
+    /// <summary>
+    /// The real call passes Explo's window as the owner; that window lives on another thread (Avalonia's), which keeps
+    /// pumping its own messages. While the sheet is up and after it closes, the owner must answer at once and stay
+    /// enabled: a frozen owner is what the user saw after Alt+Enter.
+    /// </summary>
+    [Fact]
+    public void Properties_keep_the_owner_window_responsive()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var file = Path.Combine(Src, "owner-" + Guid.NewGuid().ToString("N")[..6] + ".txt");
+        File.WriteAllText(file, "p");
+        IntPtr owner = IntPtr.Zero; uint ownerThread = 0;
+        var ready = new ManualResetEventSlim();
+        var ui = new Thread(() =>
+        {
+            owner = CreateWindowExW(0, "STATIC", "explo owner test", 0x10CF0000 /* WS_OVERLAPPEDWINDOW|WS_VISIBLE */, 0, 0, 300, 200, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            ownerThread = GetCurrentThreadId();
+            ready.Set();
+            while (GetMessageW(out var m, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref m); DispatchMessageW(ref m); }
+            DestroyWindow(owner);
+        }) { IsBackground = true };
+        ui.SetApartmentState(ApartmentState.STA);
+        ui.Start();
+        ready.Wait();
+        try
+        {
+            new WindowsShellService().ShowProperties(file, owner);
+            var title = Path.GetFileName(file) + " Properties";
+            IntPtr sheet = IntPtr.Zero;
+            long worst = 0;
+            for (int i = 0; i < 80; i++)
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var ok = SendMessageTimeoutW(owner, 0 /* WM_NULL */, IntPtr.Zero, IntPtr.Zero, 0x2 /* SMTO_ABORTIFHUNG */, 2000, out _);
+                worst = Math.Max(worst, sw.ElapsedMilliseconds);
+                Assert.True(ok != IntPtr.Zero, $"the owner stopped answering after {i * 50} ms");
+                if (sheet == IntPtr.Zero) sheet = FindWindowW(null, title);
+                Thread.Sleep(50);
+            }
+            Assert.True(worst < 500, $"the owner took {worst} ms to answer");
+            if (sheet == IntPtr.Zero && System.Globalization.CultureInfo.InstalledUICulture.TwoLetterISOLanguageName != "en") return;
+            Assert.NotEqual(IntPtr.Zero, sheet);
+            Assert.True(IsWindowEnabled(owner), "the sheet disabled the owner window");
+            PostMessageW(sheet, 0x0010, IntPtr.Zero, IntPtr.Zero);
+            for (int i = 0; i < 60 && FindWindowW(null, title) != IntPtr.Zero; i++) Thread.Sleep(50);
+            Assert.Equal(IntPtr.Zero, FindWindowW(null, title));
+            Assert.True(SendMessageTimeoutW(owner, 0, IntPtr.Zero, IntPtr.Zero, 0x2, 2000, out _) != IntPtr.Zero, "the owner is frozen after the sheet closed");
+            Assert.True(IsWindowEnabled(owner), "the owner stayed disabled after the sheet closed");
+        }
+        finally { PostThreadMessageW(ownerThread, 0x0012 /* WM_QUIT */, IntPtr.Zero, IntPtr.Zero); }
+    }
 }

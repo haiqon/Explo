@@ -63,9 +63,11 @@ static class Program
             .UsePlatformDetect()
             .With(new Win32PlatformOptions
             {
+                // No LowLatencyDxgiSwapChain: with it, a window of Explo's own process opening over Explo (the
+                // Properties sheet, Alt+Enter) deadlocked the app. WM_PAINT waits for the render thread, whose
+                // IDXGISwapChain.Present waits for the window's thread (seen in a dump of the frozen process).
                 CompositionMode = new[]
                 {
-                    Win32CompositionMode.LowLatencyDxgiSwapChain,
                     Win32CompositionMode.WinUIComposition,
                     Win32CompositionMode.DirectComposition,
                     Win32CompositionMode.RedirectionSurface,
