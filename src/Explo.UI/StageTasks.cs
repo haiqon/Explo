@@ -84,6 +84,15 @@ public sealed partial class Stage
 
     // ---------- the indicator ----------
 
+    /// <summary>"1 task running · Waiting: 2": tasks waiting for their turn are not counted as running.</summary>
+    public static string TasksLabel(int unfinished, int waiting)
+    {
+        int now = unfinished - waiting;
+        string? run = now > 0 ? L.P(now, "{0} task running|{0} tasks running") : null;
+        string? wait = waiting > 0 ? L.T("Waiting") + ": " + waiting : null;
+        return run != null && wait != null ? run + " · " + wait : run ?? wait ?? L.T("Tasks");
+    }
+
     /// <summary>The indicator at the right of the status bar; returns where it starts (the status text stays left of it).</summary>
     float DrawTasksIndicator(SKRect status)
     {
@@ -93,7 +102,7 @@ public sealed partial class Stage
         int running = ops.Count(o => !o.Finished);
         bool asking = ops.Any(o => o.AwaitingAnswer);
         bool failed = ops.Any(o => o.HasFailures || o.State == OpState.Failed);
-        string label = asking ? L.T("A task needs your decision") : running > 0 ? L.P(running, "{0} task running|{0} tasks running") : L.T("Tasks");
+        string label = asking ? L.T("A task needs your decision") : running > 0 ? TasksLabel(running, ops.Count(o => o.State == OpState.Queued && !o.Finished)) : L.T("Tasks");
         float w = P.Measure(label, 11.5f) + (running > 0 ? 74 : 30);
         var r = new SKRect(status.Right - w - 6, status.Top + 2, status.Right - 6, status.Bottom - 2);
         tasksAnchor = r;

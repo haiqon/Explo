@@ -232,4 +232,12 @@ public sealed class OperationQueueTests : IDisposable
         Assert.False(File.Exists(locked));
         Assert.Equal("locked", File.ReadAllText(Path.Combine(dst, "locked.txt")));
     }
+
+    [Theory]
+    [InlineData(1, 0, "1 task running")]
+    [InlineData(3, 2, "1 task running · Waiting: 2")]
+    [InlineData(2, 0, "2 tasks running")]
+    [InlineData(1, 1, "Waiting: 1")]
+    public void The_indicator_counts_waiting_tasks_apart_from_running_ones(int unfinished, int waiting, string label) =>
+        Assert.Equal(label, Explo.UI.Stage.TasksLabel(unfinished, waiting));
 }

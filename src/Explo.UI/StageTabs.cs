@@ -376,6 +376,9 @@ public sealed partial class Stage
     {
         float tw = P.Measure(text, 11.5f) + 20;
         var tr = new SKRect(at.MidX - tw / 2, at.Bottom + 6, at.MidX + tw / 2, at.Bottom + 30);
+        // Above the control when there is no room below it (the status bar), and never past a side of the window.
+        if (tr.Bottom > H - 4) tr.Offset(0, at.Top - 6 - tr.Bottom);
+        if (tr.Right > W - 8) tr.Offset(W - 8 - tr.Right, 0);
         if (tr.Left < 8) tr.Offset(8 - tr.Left, 0);
         P.Glass(tr, 12);
         P.Text(text, tr.MidX, tr.MidY, 11.5f, Theme.Text, false, 0);
