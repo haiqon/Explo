@@ -46,6 +46,25 @@ public sealed class WorkspaceState
     /// <summary>Command palette entries that were run, newest first.</summary>
     public List<string> RecentCommands { get; set; } = new();
 
+    // Files (the Explorer-style view)
+    /// <summary>Show hidden and system items in Files.</summary>
+    public bool ShowHidden { get; set; }
+    /// <summary>Show file name extensions in Files.</summary>
+    public bool ShowExtensions { get; set; } = true;
+    /// <summary>The preview pane on the right of Files.</summary>
+    public bool PreviewPane { get; set; } = true;
+    /// <summary>Widths of the navigation pane and the preview pane, in pixels.</summary>
+    public double NavWidth { get; set; } = 230;
+    public double PreviewWidth { get; set; } = 320;
+    /// <summary>Details column widths: name, date, type, size.</summary>
+    public List<double> Columns { get; set; } = new() { 320, 160, 150, 90 };
+    /// <summary>How folders without their own settings are shown.</summary>
+    public FolderViewState DefaultFolderView { get; set; } = new();
+    /// <summary>Per-folder view, sort and grouping, by path (the most recently used few hundred).</summary>
+    public Dictionary<string, FolderViewState> FolderViews { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The address bar's recent locations, newest first.</summary>
+    public List<string> RecentPlaces { get; set; } = new();
+
     static string FilePath => ExploPaths.File("workspace.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -78,4 +97,24 @@ public sealed class TabState
     public double? CamX { get; set; }
     public double? CamY { get; set; }
     public double? Zoom { get; set; }
+    /// <summary>A Files tab (the Explorer-style view) rather than a map tab; Root is then the folder shown.</summary>
+    public bool Files { get; set; }
+}
+
+/// <summary>How Files shows one folder.</summary>
+public sealed class FolderViewState
+{
+    /// <summary>0 details, 1 list, 2 thumbnails.</summary>
+    public int Mode { get; set; }
+    /// <summary>Thumbnail size in pixels (Thumbnails mode).</summary>
+    public int IconSize { get; set; } = 128;
+    /// <summary>0 name, 1 date modified, 2 type, 3 size.</summary>
+    public int Sort { get; set; }
+    public bool Descending { get; set; }
+    /// <summary>0 none, 1 type, 2 date modified, 3 size, 4 name.</summary>
+    public int Group { get; set; }
+    /// <summary>When it was last used, so the oldest are dropped first.</summary>
+    public DateTime Used { get; set; }
+
+    public FolderViewState Copy() => (FolderViewState)MemberwiseClone();
 }

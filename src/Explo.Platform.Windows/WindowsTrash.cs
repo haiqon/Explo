@@ -17,7 +17,8 @@ namespace Explo.Platform.Windows;
 public sealed class WindowsTrash : ITrash
 {
     public string DisplayName => L.T("Recycle Bin");
-    static readonly string Sid = WindowsIdentity.GetCurrent().User?.Value ?? "";
+    /// <summary>The current user's SID: the name of their folder in each drive's $Recycle.Bin.</summary>
+    internal static readonly string Sid = WindowsIdentity.GetCurrent().User?.Value ?? "";
 
     public bool CanTrash(string path)
     {
@@ -71,7 +72,11 @@ public sealed class WindowsTrash : ITrash
     }
 
     /// <summary>Reads a $I record: version 1 (fixed 260-char path) or 2 (length-prefixed path).</summary>
-    internal static (string Path, DateTime Deleted)? ReadRecord(string file)
+    internal static (string Path, DateTime Deleted)? ReadRecord(string file) =>
+        ReadInfo(file) is var (path, deleted, _) ? (path, deleted) : null;
+
+    /// <summary>A $I record with the size Windows stored for the item (bytes 8..16; a folder's total size).</summary>
+    internal static (string Path, DateTime Deleted, long Size)? ReadInfo(string file)
     {
         try
         {
@@ -88,7 +93,7 @@ public sealed class WindowsTrash : ITrash
             }
             else if (version == 1) path = Encoding.Unicode.GetString(b, 24, Math.Min(520, b.Length - 24));
             else return null;
-            return (path.TrimEnd('\0'), deleted);
+            return (path.TrimEnd('\0'), deleted, BitConverter.ToInt64(b, 8));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }

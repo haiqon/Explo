@@ -115,6 +115,11 @@ static class Bootstrap
             PlatformServices.Register<IChangeWatcherFactory>(new Explo.Platform.Windows.WindowsChangeWatcherFactory());
             PlatformServices.Register<IUpdateInstaller>(new Explo.Platform.Windows.WindowsUpdater());
             PlatformServices.Register<Explo.Preview.IPreviewProvider[]>(new Explo.Preview.IPreviewProvider[] { new Explo.Platform.Windows.ShellThumbnailPreview() });
+            // Files (the Explorer-style view): navigation places, system icons and type names, shortcuts, the Recycle Bin.
+            PlatformServices.Register<Explo.Shell.IShellPlaces>(new Explo.Platform.Windows.WindowsPlaces());
+            PlatformServices.Register<Explo.Shell.IFileIcons>(new Explo.Platform.Windows.WindowsFileIcons());
+            PlatformServices.Register<Explo.Shell.ILinkResolver>(new Explo.Platform.Windows.WindowsLinkResolver());
+            PlatformServices.Register<Explo.Shell.IRecycleBin>(new Explo.Platform.Windows.WindowsRecycleBin());
             if (Explo.Platform.Windows.NativeScanBackend.Available)
                 PlatformServices.Register<IScanBackend[]>(new IScanBackend[] { new Explo.Platform.Windows.NativeScanBackend() });
         }
