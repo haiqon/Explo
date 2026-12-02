@@ -57,11 +57,11 @@ JavaScript сайта и воссозданы на C#; кода сайта в Ex
 | `views.cpp` (`Treemap::Build`, `Lay`, `Leaf`, `AddRidge`, `Hit`, `Find`), `gfx.cpp` (освещение «подушек» `psRect`), `model.cpp` (`Dominant`) | `src/Explo.Visualization/CushionTreemap.cs` | перенесено |
 | `views.cpp` (`Place`, `Intersects`, `PackSiblings`, `Enclose`, `Bubbles::Pack`, `WorldOf`) | `src/Explo.Visualization/BubblePack.cs` | перенесено |
 | `slices.cpp` (`SliceView::Slice`, `ZoomTo`, `ZoomAt`, `PanPx`, `Animate`, `HslColor`), `views.cpp` (`DepthColor`) | `src/Explo.Visualization/SliceGeometry.cs` | перенесено |
-| `ltree.cpp`, `ltree.h` (`LTree`) | `src/Explo.Visualization/LTreeLayout.cs` | перенесено |
+| `ltree.cpp`, `ltree.h` (`LTree`) | (был `src/Explo.Visualization/LTreeLayout.cs`) | использовался до 2026-12-02; вид «Дерево» заменён собственным графом связей Explo (`GraphLayout.cs`), перенесённый код удалён |
 | `city.cpp`, `city.h` (`City`: построение, орбитальная камера, выбор объектов; бомбы и обломки не перенесены) | `src/Explo.Visualization/CityLayout.cs` | перенесено (проекция на CPU вместо DirectXMath) |
 | `views.cpp` (камера `Bubbles` и `Walk`), `slices.cpp` (`Frame`, `Walk`, `Hit`) | `src/Explo.UI/StageRadialViews.cs` | перенесено, отрисовка через Skia |
 | `app.cpp` (виды 0 и 2), `views.cpp` (treemap) | `src/Explo.UI/StageTreemapViews.cs` | адаптировано |
-| данные отрисовки `ltree.cpp`, `city.cpp`; затенение блоков и отрезков из `gfx.cpp` | `src/Explo.UI/StageSpatialViews.cs` | адаптировано (линии Skia, треугольники от дальних к ближним) |
+| данные отрисовки `city.cpp`; затенение блоков из `gfx.cpp` | `src/Explo.UI/StageSpatialViews.cs` | адаптировано (треугольники от дальних к ближним) |
 | `app.cpp` (`App::ViewIcon`, кнопки видов на панели инструментов) | `src/Explo.UI/StageViews.cs` | перенесено |
 | `bench.cpp`, `demo.cpp` | benchmarks/, тесты | запланировано |
 

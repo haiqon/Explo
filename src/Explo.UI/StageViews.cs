@@ -68,7 +68,7 @@ public sealed partial class Stage
         focus = 0;
         bubbles.Clear(); bCamS = bTS = 0;
         slices.Reset(0);
-        ltree.Reset(0); ltPending = NoId;
+        graph.Reset(); GraphDrop();
         tmKey = null; tilesT = 1;
         cityFitted = false;
         viewFresh = true;
@@ -153,7 +153,7 @@ public sealed partial class Stage
             ViewMode.Classic or ViewMode.Tiles => TilesAnimate(),
             ViewMode.Bubbles => BubblesAnimate(),
             ViewMode.Sunburst or ViewMode.Flame => slices.Animate(dt),
-            ViewMode.LTree => ltree.Animate(dt),
+            ViewMode.LTree => graph.Animate(dt),
             ViewMode.City => city.Animate(dt),
             _ => false,
         };
@@ -194,6 +194,7 @@ public sealed partial class Stage
     /// Pointer in the views, the map's rules where they apply: click selects (Ctrl / Shift as on the map), double
     /// click opens (a folder becomes the focus), left-drag on an item starts a drag of the selection, left-drag on
     /// empty space and right/middle drag move the camera, a right click opens the menu, the wheel zooms.
+    /// In the tree (a graph), left-drag on a node moves the node.
     /// In the city, left-drag orbits and right/middle drag pans.
     /// </summary>
     void ViewInput()
@@ -221,7 +222,9 @@ public sealed partial class Stage
             case Mode.Press:
                 if (Math.Abs(mx - downX) + Math.Abs(my - downY) > 6)
                 {
-                    if (view != ViewMode.City && pressedOn != NoId && pressedOn != 0)
+                    // Tree: dragging a node moves it in the graph (Ctrl+drag still drags the file out).
+                    if (view == ViewMode.LTree && !ctrl && GraphGrab(pressedOn)) { mode = Mode.Node; Anim.Busy = true; }
+                    else if (view != ViewMode.City && pressedOn != NoId && pressedOn != 0)
                     {
                         if (!sel.Contains(pressedOn)) Select(pressedOn);
                         mode = Mode.None;
@@ -239,6 +242,10 @@ public sealed partial class Stage
                         else Click(pressedOn);
                     }
                 }
+                break;
+            case Mode.Node:
+                ui.Cursor = 3;
+                if (!lmb) { GraphDrop(); mode = Mode.None; }
                 break;
             case Mode.Pan:
                 {
@@ -279,7 +286,7 @@ public sealed partial class Stage
             case ViewMode.Bubbles: BubblesZoomAt(Math.Pow(1.25, steps), mx, my); break;
             case ViewMode.Sunburst: StepFocus(steps); break;
             case ViewMode.Flame: slices.ZoomAt(Math.Pow(1.25, steps), Math.Clamp((mx - v.Left) / Math.Max(1, v.Width), 0, 1)); break;
-            case ViewMode.LTree: ltree.ZoomAt(Math.Pow(1.25, steps), mx - v.Left, my - v.Top, v.Width, v.Height); break;
+            case ViewMode.LTree: graph.ZoomAt(Math.Pow(1.25, steps), mx - v.Left, my - v.Top, v.Width, v.Height); break;
             case ViewMode.City: city.ZoomAt(Math.Pow(0.8, steps), mx, my); break;
         }
     }
@@ -308,7 +315,7 @@ public sealed partial class Stage
         {
             case ViewMode.Bubbles: BubblesPan(dx, dy); break;
             case ViewMode.Flame: slices.Pan(dx / Math.Max(1, v.Width)); break;
-            case ViewMode.LTree: ltree.Pan(dx, dy); break;
+            case ViewMode.LTree: graph.Pan(dx, dy); break;
             case ViewMode.City:
                 if (button == 0 && !shift) city.Orbit(dx, dy, dt);
                 else city.PanPx(dx, dy);

@@ -32,7 +32,7 @@ public sealed partial class Stage
     ref float velX => ref cur.velX;
     ref float velY => ref cur.velY;
 
-    enum Mode { None, Press, Pan, Marquee }
+    enum Mode { None, Press, Pan, Marquee, Node }
     Mode mode; int panButton; float downX, downY, panX, panY;
 
     ref uint hover => ref cur.hover;

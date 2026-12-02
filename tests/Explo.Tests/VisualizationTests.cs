@@ -109,19 +109,42 @@ public sealed class VisualizationTests : IDisposable
     }
 
     [Fact]
-    public void Tree_grows_every_folder_and_hits_its_fruit()
+    public void Tree_graph_links_every_folder_settles_and_hits_its_nodes()
     {
         var ix = Index();
-        var t = new LTreeLayout();
-        t.Reset(0);
-        t.FitAll(1000, 700, true);
-        t.Frame(ix, 0, 0, 1000, 700, uint.MaxValue, uint.MaxValue, 1);
-        Assert.NotEmpty(t.Segs);
-        Assert.NotEmpty(t.Fruits);
-        foreach (var top in new[] { "alpha", "beta", "gamma" }) Assert.True(t.WasPlaced(ix.Find(Path.Combine(dir, top))!.Value), top);
-        var fr = t.Fruits.OrderByDescending(f => f.R).First();
-        Assert.Equal(fr.Node, t.Hit(fr.X, fr.Y));
-        Assert.True(t.FlyTo(fr.Node, 700));
+        var g = new GraphLayout();
+        Assert.True(g.Ensure(ix, 0));
+        Assert.False(g.Ensure(ix, 0));   // nothing changed: no rebuild
+        foreach (var top in new[] { "alpha", "beta", "gamma" })
+        {
+            int i = g.IndexOf(ix.Find(Path.Combine(dir, top))!.Value);
+            Assert.True(i > 0, top);
+            Assert.Equal(0, g.Nodes[i].Parent);   // linked to the root
+        }
+        Assert.All(g.Nodes.Skip(1), n => Assert.InRange(n.Parent, 0, g.Nodes.Count - 1));
+        int ticks = 0;
+        while (g.Tick() && ticks < 3000) ticks++;
+        Assert.True(g.Resting, $"still moving after {ticks} ticks");
+        // No two nodes overlap once it rests.
+        for (int a = 0; a < g.Nodes.Count; a++)
+            for (int b = a + 1; b < g.Nodes.Count; b++)
+            {
+                var p = g.Nodes[a]; var q = g.Nodes[b];
+                float d = MathF.Sqrt((p.X - q.X) * (p.X - q.X) + (p.Y - q.Y) * (p.Y - q.Y));
+                Assert.True(d > (p.R + q.R) * 0.8f, $"{ix.Name[p.Id]} and {ix.Name[q.Id]} overlap");
+            }
+        g.FitAll(1000, 700, true);
+        var big = g.Nodes.Skip(1).OrderByDescending(n => n.R).First();
+        var (sx, sy) = g.ToScreen(big.X, big.Y, 500, 350);
+        Assert.Equal(big.Id, g.Nodes[g.Hit(sx, sy, 500, 350)].Id);
+        Assert.True(g.FlyTo(ix, big.Id, 1000, 700));
+        // Dragging pins the node where the pointer is and warms the graph up again.
+        int bi = g.IndexOf(big.Id);
+        g.Drag(bi, 1234, -567);
+        g.Tick();
+        Assert.Equal(1234, g.Nodes[bi].X, 3); Assert.Equal(-567, g.Nodes[bi].Y, 3);
+        g.Release(bi);
+        Assert.False(g.Resting);
     }
 
     [Fact]

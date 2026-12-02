@@ -1,9 +1,8 @@
 // Explo, MIT License. See LICENSE.
-// Tree and City follow WarpTree (https://github.com/So2K/WarpTree): src/ltree.cpp (the plant and its drawing data),
-//   src/city.cpp (the city, its camera and picking) and the segment and box shaders in src/gfx.cpp (box lighting,
-//   contact shadow). Copyright (c) 2026 So2K, MIT License.
-// WarpTree draws both on the GPU with a depth buffer; Explo draws the tree with Skia lines and the city as
-// back-to-front triangles.
+// City follows WarpTree (https://github.com/So2K/WarpTree): src/city.cpp (the city, its camera and picking) and the
+//   box shader in src/gfx.cpp (box lighting, contact shadow). Copyright (c) 2026 So2K, MIT License.
+// WarpTree draws it on the GPU with a depth buffer; Explo draws the city as back-to-front triangles.
+// The Tree view (a graph of links, GraphLayout) is Explo's own.
 
 using Explo.Animation;
 using Explo.Rendering;
@@ -15,160 +14,199 @@ namespace Explo.UI;
 
 public sealed partial class Stage
 {
-    // ---------- tree ----------
+    // ---------- tree (graph of links) ----------
 
-    LTreeLayout ltree => cur.ltree;
-    ref uint ltPending => ref cur.ltPending;
-    ref int ltPendingFrames => ref cur.ltPendingFrames;
+    GraphLayout graph => cur.graph;
+    int gDrag = -1;
+    int gHoverIndex = -1;
+    float gHoverSince;
+    float[] gx = Array.Empty<float>(), gy = Array.Empty<float>(), gr = Array.Empty<float>();
+    bool[] gLit = Array.Empty<bool>(), gOnSel = Array.Empty<bool>();
 
     void LTreeFly(uint id, bool animate)
     {
+        if (ix == null) return;
         var v = ViewArea;
-        if (!ltree.Fitted) ltree.FitAll(v.Width, v.Height, true);
-        if (id == 0) { ltree.FitAll(v.Width, v.Height, !animate); ltPending = NoId; return; }
-        if (ltree.FlyTo(id, v.Height)) { ltPending = NoId; if (!animate) Snap(); return; }
-        // Not on screen in the last frame: pull back to the whole tree, then fly once it shows.
-        ltree.FitAll(v.Width, v.Height, !animate);
-        ltPending = id; ltPendingFrames = 0;
-        void Snap() { ltree.CamX = ltree.TX; ltree.CamY = ltree.TY; ltree.CamS = ltree.TS; }
+        graph.Ensure(ix, 0);
+        if (!graph.Fitted) graph.FitAll(v.Width, v.Height, true);
+        if (id == 0 || !graph.FlyTo(ix, id, v.Width, v.Height)) graph.FitAll(v.Width, v.Height, !animate);
+        if (!animate) { graph.CamX = graph.TX; graph.CamY = graph.TY; graph.CamS = graph.TS; }
     }
 
+    /// <summary>Tree view: folders and the biggest files as glowing nodes joined to their folder, laid out by a
+    /// force simulation. Pointing at a node lights it, its links and its neighbours and sends pulses along them.</summary>
     void DrawLTree()
     {
         var ix = this.ix!;
         var v = ViewArea;
-        if (ltree.Root != 0) ltree.Reset(0);
-        if (!ltree.Fitted) ltree.FitAll(v.Width, v.Height, true);
-        ltree.Frame(ix, v.Left, v.Top, v.Right, v.Bottom, hover, selected, 1f);
-        if (ltPending != NoId)
+        graph.Ensure(ix, 0);
+        if (!graph.Fitted) graph.FitAll(v.Width, v.Height, true);
+        if (gDrag >= 0)
         {
-            if (ltree.FlyTo(ltPending, v.Height) || ++ltPendingFrames > 90) ltPending = NoId;
-            Anim.Busy = true;
+            var (wx, wy) = graph.ToWorld(mx, my, v.MidX, v.MidY);
+            graph.Drag(gDrag, wx, wy);
         }
+        if (graph.Tick()) Anim.Busy = true;
+
+        var nodes = graph.Nodes;
+        int n = nodes.Count;
+        if (gx.Length < n) { gx = new float[n * 2]; gy = new float[n * 2]; gr = new float[n * 2]; gLit = new bool[n * 2]; gOnSel = new bool[n * 2]; }
+        float cx = v.MidX, cy = v.MidY;
+        float s = (float)graph.CamS;
+        for (int i = 0; i < n; i++)
+        {
+            var nd = nodes[i];
+            (gx[i], gy[i]) = graph.ToScreen(nd.X, nd.Y, cx, cy);
+            gr[i] = Math.Max(1.3f, nd.R * s);
+            gLit[i] = false; gOnSel[i] = false;
+        }
+
+        // What is pointed at: the node, its folder and everything linked to it.
+        int hi = hover == NoId ? -1 : graph.IndexOf(hover);
+        if (hi != gHoverIndex) { gHoverIndex = hi; gHoverSince = time; }
+        if (hi >= 0)
+        {
+            gLit[hi] = true;
+            if (nodes[hi].Parent >= 0) gLit[nodes[hi].Parent] = true;
+            for (int i = 0; i < n; i++) if (nodes[i].Parent == hi) gLit[i] = true;
+        }
+        for (int i = selected == NoId ? -1 : graph.IndexOf(selected); i >= 0; i = nodes[i].Parent) gOnSel[i] = true;
+        float focusT = ui.Sp("graphFocus", 0, 260, 1).To(hi >= 0 ? 1 : 0, dt);
+        bool pulsing = hi >= 0 && time - gHoverSince < 6;
+        if (pulsing) Anim.Busy = true;
+
         P.C.Save();
         P.C.ClipRect(v);
-        DrawTreeGround(v);
+        float margin = 60;
+        bool On(int i) => gx[i] + gr[i] > v.Left - margin && gx[i] - gr[i] < v.Right + margin && gy[i] + gr[i] > v.Top - margin && gy[i] - gr[i] < v.Bottom + margin;
 
-        // The way from the trunk to what is under the pointer (and to the selection) lights up, so it reads which
-        // boughs a folder sits on; the rest of the crown steps back a little while something is pointed at.
-        ltHoverPath.Clear(); ltSelPath.Clear();
-        for (uint n = hover; n != NoId && ix.IsAlive(n); n = n == 0 ? NoId : ix.Parent[n]) ltHoverPath.Add(n);
-        for (uint n = selected; n != NoId && n != 0 && ix.IsAlive(n); n = ix.Parent[n]) ltSelPath.Add(n);
-        bool pointing = ltHoverPath.Count > 1;
-        using (var p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round })
+        // Links, added light on light so where many meet the web glows.
+        using (var lp = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, BlendMode = SKBlendMode.Plus })
         {
-            foreach (var s in ltree.Segs)
+            for (int i = 1; i < n; i++)
             {
-                var c = Rgb(s.Color);
-                float w = Math.Max(0.6f, s.R0 + s.R1);
-                bool onHover = s.Node != NoId && s.Node != 0 && ltHoverPath.Contains(s.Node);
-                bool onSel = s.Node != NoId && ltSelPath.Contains(s.Node);
-                if (dragOver && s.Node == dropTarget && s.Node != NoId) c = Theme.Ok;
-                else if (onSel) { c = Theme.Mix(c, Theme.Accent, (s.Flags & 16) != 0 ? 0.95f : 0.6f); w += 0.8f; }
-                else if (onHover) { c = Theme.Mix(c, SKColors.White, 0.55f); w += 0.8f; }
-                else if (s.Node != NoId && cutIds.Contains(s.Node)) c = c.A(0.35f);
-                else if (pointing) c = c.A(0.62f);
-                // Fine twigs fade out instead of drawing a hairline net.
-                if (w < 1.4f && !onHover && !onSel) c = c.A(0.45f + 0.4f * Math.Clamp((w - 0.6f) / 0.8f, 0, 1));
-                if (w > 5)
+                var nd = nodes[i];
+                int p = nd.Parent;
+                if (p < 0 || !On(i) && !On(p)) continue;
+                bool lit = (i == hi || p == hi) && hi >= 0;
+                bool onSel = gOnSel[i] && gOnSel[p];
+                var c = BranchColor(nd.Branch);
+                float w = Math.Clamp(gr[i] * 0.16f, 0.7f, 3.2f);
+                float a = 0.36f * (1 - 0.82f * focusT);
+                if (lit) { c = Theme.Mix(c, SKColors.White, 0.45f); a = 0.95f; w += 1.1f; }
+                else if (onSel) { c = Theme.Mix(c, Theme.Accent, 0.7f); a = Math.Max(a, 0.7f); w += 0.6f; }
+                lp.StrokeWidth = w; lp.Color = c.A(a);
+                P.C.DrawLine(gx[p], gy[p], gx[i], gy[i], lp);
+                if (lit && w > 1)
                 {
-                    // A rounded bough: a darker rim under it and a soft light along its upper-left side.
-                    p.StrokeWidth = w + 2.2f; p.Color = Mul(c, 0.45f).WithAlpha(c.Alpha);
-                    P.C.DrawLine(s.X0, s.Y0, s.X1, s.Y1, p);
-                    p.StrokeWidth = w; p.Color = c;
-                    P.C.DrawLine(s.X0, s.Y0, s.X1, s.Y1, p);
-                    float dx = s.X1 - s.X0, dy = s.Y1 - s.Y0, len = MathF.Max(1e-3f, MathF.Sqrt(dx * dx + dy * dy));
-                    float nx = -dy / len, ny = dx / len;
-                    if (nx + ny > 0) { nx = -nx; ny = -ny; }   // towards the upper left
-                    float o = w * 0.22f;
-                    p.StrokeWidth = w * 0.26f; p.Color = SKColors.White.A(0.16f * c.Alpha / 255f);
-                    P.C.DrawLine(s.X0 + nx * o, s.Y0 + ny * o, s.X1 + nx * o, s.Y1 + ny * o, p);
-                }
-                else
-                {
-                    p.StrokeWidth = w; p.Color = c;
-                    P.C.DrawLine(s.X0, s.Y0, s.X1, s.Y1, p);
+                    lp.StrokeWidth = w * 4; lp.Color = c.A(0.10f);   // a soft glow around a lit link
+                    P.C.DrawLine(gx[p], gy[p], gx[i], gy[i], lp);
                 }
             }
         }
-        foreach (var f in ltree.Fruits)
+
+        // Pulses run out along the lit links, like signals between neurons.
+        if (pulsing)
         {
-            var col = TypeColor(f.Node);
-            if (Dimmed(f.Node)) col = Theme.Mix(col, Theme.Bg, 0.7f);
-            if (f.R > 3) P.Ball(f.X, f.Y, f.R, col);
-            else P.Circle(f.X, f.Y, f.R, col);
-            if ((f.Flags & 48) != 0)
-                P.C.DrawCircle(f.X, f.Y, f.R + 1, P.Stroker((f.Flags & 16) != 0 ? 2.2f : 1.4f, (f.Flags & 16) != 0 ? Theme.Accent : SKColors.White.A(0.8f)));
-            if (drawn.Count < 4000) drawn.Add((f.Node, new SKRect(f.X - f.R, f.Y - f.R, f.X + f.R, f.Y + f.R)));
-        }
-        // The trunk's own label stands at its foot: the root and its total size.
-        if (ltree.BaseY > v.Top && ltree.BaseY < v.Bottom + 40 && ltree.BaseX > v.Left && ltree.BaseX < v.Right)
-            TreeTag(ix.RootPath, Theme.Bytes(ix.Size[0]), ltree.BaseX, Math.Min(ltree.BaseY, v.Bottom) - 64, 13, true, Theme.Accent);
-        foreach (var l in ltree.Labels)
-        {
-            if (l.Node == 0) continue;
-            string name = ix.Name[l.Node];
-            if (l.Fruit)
+            for (int i = 1; i < n; i++)
             {
-                float fs = Math.Clamp(l.Size * 0.3f, 9, 13);
-                var t = P.Fit(name, l.Size * 1.7f, fs);
-                if (t.Length < 2 || !LabelRoom(l.X, l.Y, P.Measure(t, fs), fs, 0)) continue;
-                P.Text(t, l.X + 0.8f, l.Y + 0.8f, fs, new SKColor(0, 0, 0, 170), false, 0);
-                P.Text(t, l.X, l.Y, fs, SKColors.White.A(0.95f), false, 0);
-                if (l.Size > 34) P.Text(Theme.Bytes(ix.Size[l.Node]), l.X, l.Y + fs + 2, fs - 1.5f, SKColors.White.A(0.7f), false, 0);
+                int p = nodes[i].Parent;
+                if (p < 0 || !(i == hi || p == hi)) continue;
+                for (int k = 0; k < 2; k++)
+                {
+                    float t = (time * 0.7f + ((nodes[i].Id * 2654435761u) >> 20) / 4096f + k * 0.5f) % 1f;
+                    bool outward = p == hi;   // from the pointed node out to its neighbours
+                    float a = outward ? t : 1 - t;
+                    float px = gx[p] + (gx[i] - gx[p]) * a, py = gy[p] + (gy[i] - gy[p]) * a;
+                    P.GlowDot(px, py, 7, SKColors.White, 0.55f * MathF.Sin(t * MathF.PI));
+                    P.Circle(px, py, 1.6f, SKColors.White.A(0.9f * MathF.Sin(t * MathF.PI)));
+                }
             }
-            else TreeTag(name, Theme.Bytes(ix.Size[l.Node]), l.X, l.Y, 11.5f, false,
-                         ltSelPath.Contains(l.Node) ? Theme.Accent : ltHoverPath.Contains(l.Node) ? SKColors.White : null);
+        }
+
+        // Nodes: folders as glowing hubs in their branch's colour, files as lit spheres in their type's colour.
+        for (int i = 0; i < n; i++)
+        {
+            if (!On(i)) continue;
+            var nd = nodes[i];
+            float x = gx[i], y = gy[i], r = gr[i];
+            bool lit = gLit[i];
+            float a = lit || gOnSel[i] ? 1 : 1 - 0.78f * focusT;
+            bool cut = cutIds.Contains(nd.Id), dim = Dimmed(nd.Id);
+            if (cut || dim) a *= 0.4f;
+            var col = i == 0 ? Theme.Accent : nd.Dir ? BranchColor(nd.Branch) : TypeColor(nd.Id);
+            P.GlowDot(x, y, nd.Dir ? r * 3.4f + 8 : r * 2.8f + 5, col, (lit ? 0.7f : nd.Dir ? 0.45f : 0.38f) * a);
+            if (nd.Dir)
+            {
+                P.Circle(x, y, r, Theme.Mix(col, Theme.Bg, 0.72f).A(a));
+                P.C.DrawCircle(x, y, r, P.Stroker(Math.Clamp(r * 0.14f, 1f, 3.5f), col.A(0.95f * a)));
+                P.Circle(x, y, Math.Max(1f, r * 0.34f), Theme.Mix(col, SKColors.White, 0.35f).A(a));
+            }
+            else if (r > 3) { if (a > 0.99f) P.Ball(x, y, r, col); else P.Circle(x, y, r, col.A(a)); }
+            else P.Circle(x, y, r, col.A(a));
+            if (nd.Id == selected || sel.Contains(nd.Id)) P.C.DrawCircle(x, y, r + 3, P.Stroker(2.2f, Theme.Accent));
+            else if (i == hi) P.C.DrawCircle(x, y, r + 2.5f, P.Stroker(1.5f, SKColors.White.A(0.9f)));
+            if (dragOver && nd.Id == dropTarget) P.C.DrawCircle(x, y, r + 3, P.Stroker(2.2f, Theme.Ok));
+            if (drawn.Count < 4000) drawn.Add((nd.Id, new SKRect(x - r, y - r, x + r, y + r)));
+        }
+
+        // Names under the nodes: the big ones always, the rest as you zoom in; the pointed one and its neighbours on top.
+        gLabelOrder.Clear();
+        for (int i = 0; i < n; i++) if (On(i)) gLabelOrder.Add(i);
+        gLabelOrder.Sort((a, b) => { int c = (gLit[b] ? 1 : 0) - (gLit[a] ? 1 : 0); return c != 0 ? c : gr[b].CompareTo(gr[a]); });
+        int shown = 0;
+        foreach (int i in gLabelOrder)
+        {
+            if (shown > 260) break;
+            var nd = nodes[i];
+            float r = gr[i];
+            float vis = gLit[i] || gOnSel[i] ? 1 : Math.Clamp((r - 4.5f) / 5f, 0, 1) * (1 - 0.8f * focusT);
+            if (vis < 0.05f) continue;
+            string name = i == 0 ? ix.RootPath : ix.Name[nd.Id];
+            float fs = i == 0 ? 13.5f : Math.Clamp(9.5f + r * 0.12f, 10, 14);
+            var t = P.Fit(name, 190, fs, nd.Dir);
+            float ty = gy[i] + r + fs * 0.9f + 2;
+            if (t.Length < 2 || !LabelRoom(gx[i], ty, P.Measure(t, fs, nd.Dir), fs, 0)) continue;
+            P.Text(t, gx[i] + 0.8f, ty + 0.8f, fs, new SKColor(0, 0, 0, (byte)(180 * vis)), nd.Dir, 0);
+            P.Text(t, gx[i], ty, fs, (gLit[i] ? SKColors.White : Theme.Text).A(0.95f * vis), nd.Dir, 0);
+            if ((gLit[i] || i == 0 || r > 14) && vis > 0.5f)
+                P.Text(Theme.Bytes(ix.Size[nd.Id]), gx[i], ty + fs + 1, fs - 2, Theme.Dim.A(vis), false, 0);
+            shown++;
         }
         P.C.Restore();
-        P.Text(L.T("Thickness = folder size · fruit = files, coloured by type · wheel zooms, drag pans, double-click flies in"),
+
+        if (v.Contains(mx, my) && gDrag < 0)
+        {
+            int h = graph.Hit(mx, my, cx, cy);
+            if (h >= 0) { hoverDraw = nodes[h].Id; hoverDirDraw = ix.IsDir(hoverDraw) ? hoverDraw : ix.Parent[hoverDraw]; }
+        }
+        else if (gDrag >= 0) { hoverDraw = nodes[gDrag].Id; hoverDirDraw = ix.IsDir(hoverDraw) ? hoverDraw : ix.Parent[hoverDraw]; }
+        P.Text(L.F("{0:N0} of {1:N0} items as nodes · folders coloured by top-level folder, files by type · drag a node, wheel zooms, double-click flies in", n, ix.Count),
                v.Left + 8, v.Bottom - 12, 11, Theme.Dim.A(0.8f));
-        if (v.Contains(mx, my))
-        {
-            uint h = ltree.Hit(mx, my);
-            if (h != NoId) { hoverDraw = h; hoverDirDraw = ix.IsDir(h) ? h : ix.Parent[h]; }
-        }
     }
 
-    readonly HashSet<uint> ltHoverPath = new(), ltSelPath = new();
+    readonly List<int> gLabelOrder = new();
 
-    /// <summary>A bough's name and size in a small dark pill, centred on (x, cy); skipped where it would overlap another.</summary>
-    void TreeTag(string name, string size, float x, float cy, float fs, bool big, SKColor? mark)
+    /// <summary>The colour of a top-level folder's branch (by its rank in size), for its folders and links.</summary>
+    static SKColor BranchColor(int branch) =>
+        branch < 0 ? new SKColor(200, 205, 230) : BranchHues[branch % BranchHues.Length];
+
+    static readonly SKColor[] BranchHues =
     {
-        var t = P.Fit(name, big ? 320 : 200, fs, true);
-        if (t.Length < 2) return;
-        float nw = P.Measure(t, fs, true), sw = P.Measure(size, fs - 1.5f);
-        float w = nw + sw + (mark != null ? 40 : 30), h = fs + (big ? 14 : 10);
-        if (!LabelRoom(x, cy, w, h / 1.4f, 0)) return;
-        var r = new SKRect(x - w / 2, cy - h / 2, x + w / 2, cy + h / 2);
-        P.Fill(r, h / 2, new SKColor(12, 14, 20, 205));
-        P.Stroke(r, h / 2, mark is { } m ? m.A(0.7f) : SKColors.White.A(0.10f));
-        float tx = r.Left + 11;
-        if (mark is { } mc) { P.Circle(tx + 1, cy, 3, mc); tx += 10; }
-        P.Text(t, tx, cy, fs, Theme.Text, true);
-        P.Text(size, r.Right - 11, cy, fs - 1.5f, Theme.Dim, false, 1);
+        new(120, 170, 255), new(190, 130, 255), new(90, 220, 200), new(255, 140, 190), new(255, 200, 110),
+        new(140, 230, 130), new(110, 200, 255), new(255, 150, 110), new(210, 210, 120), new(160, 150, 255),
+    };
+
+    /// <summary>Starts moving a node of the graph with the pointer (Tree view); false when nothing is under it.</summary>
+    bool GraphGrab(uint id)
+    {
+        int i = id == NoId ? -1 : graph.IndexOf(id);
+        if (i < 0) return false;
+        gDrag = i;
+        return true;
     }
 
-    /// <summary>A soft glow behind the crown and a shadow where the trunk meets the ground.</summary>
-    void DrawTreeGround(SKRect v)
-    {
-        if (ltree.CrownR > ltree.CrownL)
-        {
-            float ccx = (ltree.CrownL + ltree.CrownR) / 2, ccy = ltree.CrownT + (ltree.BaseY - ltree.CrownT) * 0.38f;
-            float rad = Math.Max(ltree.CrownR - ltree.CrownL, ltree.BaseY - ltree.CrownT) * 0.62f;
-            if (rad > 20 && rad < 20000) P.Halo(ccx, ccy, rad, new SKColor(120, 150, 255), 0.07f);
-        }
-        float br = Math.Max(ltree.BaseR * 9, 40);
-        if (br < 20000 && ltree.BaseY > v.Top - br && ltree.BaseY < v.Bottom + br)
-        {
-            P.C.Save();
-            P.C.Translate(ltree.BaseX, ltree.BaseY);
-            P.C.Scale(1, 0.16f);
-            P.Halo(0, 0, br, SKColors.Black, 0.85f);
-            P.Halo(0, 0, br * 0.9f, new SKColor(180, 150, 110), 0.10f);
-            P.C.Restore();
-        }
-    }
+    void GraphDrop() { if (gDrag >= 0) graph.Release(gDrag); gDrag = -1; }
 
     // ---------- city ----------
 

@@ -100,9 +100,7 @@ sealed class Pane
     public readonly BubblePack bubbles = new();
     public double bCamX, bCamY, bCamS, bTX, bTY, bTS;
     public readonly SliceGeometry slices = new();
-    public readonly LTreeLayout ltree = new();
-    public uint ltPending = uint.MaxValue;
-    public int ltPendingFrames;
+    public readonly GraphLayout graph = new();
     public readonly CityLayout city = new();
     public bool cityFitted;
 

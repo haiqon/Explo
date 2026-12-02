@@ -314,6 +314,22 @@ public sealed class Painter
         shaded.Shader = null;
     }
 
+    readonly SKPaint glowPaint = new() { IsAntialias = true };
+
+    /// <summary>A round glow fading from <paramref name="col"/> at the centre to nothing at radius r (cached per colour).</summary>
+    public void GlowDot(float x, float y, float r, SKColor col, float alpha)
+    {
+        if (alpha <= 0.004f || r <= 0.5f) return;
+        ulong key = 0x5_0000_0000UL | (uint)col.WithAlpha(255);
+        glowPaint.Shader = gradients.TryGetValue(key, out var sh) ? sh : Keep(key, SKShader.CreateRadialGradient(new SKPoint(0, 0), 1,
+            new[] { col.WithAlpha(255), col.WithAlpha(110), col.WithAlpha(28), col.WithAlpha(0) }, new[] { 0f, 0.22f, 0.55f, 1f }, SKShaderTileMode.Clamp));
+        glowPaint.Color = SKColors.White.WithAlpha((byte)Math.Clamp(alpha * 255, 0, 255));
+        C.Save(); C.Translate(x, y); C.Scale(r);
+        C.DrawCircle(0, 0, 1, glowPaint);
+        C.Restore();
+        glowPaint.Shader = null;
+    }
+
     /// <summary>
     /// A see-through bubble: nearly clear in the middle, tinted towards the rim, with a soft light spot at the upper
     /// left. Bubbles draws folders with it. <paramref name="strength"/> scales the tint (hover makes it stronger).
