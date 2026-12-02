@@ -88,6 +88,17 @@ public sealed class UpdateTests : IDisposable
         return ms;
     }
 
+    /// <summary>A zip with these exact entry names (name, text, name, text…).</summary>
+    static MemoryStream PortableZip(string name1, string text1, string name2, string text2)
+    {
+        var ms = new MemoryStream();
+        using (var z = new ZipArchive(ms, ZipArchiveMode.Create, true))
+            foreach (var (n, t) in new[] { (name1, text1), (name2, text2) })
+                using (var w = new StreamWriter(z.CreateEntry(n).Open(), Encoding.UTF8)) w.Write(t);
+        ms.Position = 0;
+        return ms;
+    }
+
     [Fact]
     public void A_portable_copy_is_updated_in_place_and_keeps_its_data()
     {
@@ -111,6 +122,11 @@ public sealed class UpdateTests : IDisposable
 
         WindowsUpdater.CleanUp(dir);
         Assert.Empty(Directory.GetFiles(dir, "*.old", SearchOption.AllDirectories));
+
+        // An archive written by Windows PowerShell 5.1 ('\' between folders, as Explo 0.2.1's) works too.
+        WindowsUpdater.UnpackPortable(dir, PortableZip(@"Explo-0.3.1-win-x64-portable\Explo.exe", "v3", @"Explo-0.3.1-win-x64-portable\licenses\b.txt", "B"));
+        Assert.Equal("v3", File.ReadAllText(Path.Combine(dir, "Explo.exe")));
+        Assert.Equal("B", File.ReadAllText(Path.Combine(dir, "licenses", "b.txt")));
 
         // Not a portable archive, or one that reaches outside: refused.
         Assert.Throws<InvalidDataException>(() => WindowsUpdater.UnpackPortable(dir, PortableZip("x", ("readme.txt", "no exe"))));

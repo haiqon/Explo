@@ -59,19 +59,23 @@ public sealed class WindowsUpdater : IUpdateInstaller
         dir = Path.GetFullPath(dir);
         string root = dir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         using var zip = new ZipArchive(zipStream, ZipArchiveMode.Read);
+        // Archives made by Windows PowerShell 5.1 (Explo 0.2.1 and earlier) separate folders with ''.
+        static string Name(ZipArchiveEntry e) => e.FullName.Replace('\\', '/');
         // The archive holds one top folder; strip it.
-        string? top = zip.Entries.Select(e => e.FullName.Split('/')[0]).Distinct().SingleOrDefault();
-        if (top == null || !zip.Entries.Any(e => e.FullName == top + "/Explo.exe"))
+        var tops = zip.Entries.Select(e => Name(e).Split('/')[0]).Distinct().ToList();
+        string? top = tops.Count == 1 ? tops[0] : null;
+        if (top == null || !zip.Entries.Any(e => Name(e) == top + "/Explo.exe"))
             throw new InvalidDataException("This is not a portable Explo archive.");
         int n = 0;
         foreach (var e in zip.Entries)
         {
-            if (e.FullName.EndsWith('/')) continue;
-            string rel = e.FullName[(top.Length + 1)..];
+            string name = Name(e);
+            if (name.EndsWith('/')) continue;
+            string rel = name[(top.Length + 1)..];
             if (rel.StartsWith("Data/", StringComparison.OrdinalIgnoreCase)) continue;
             string target = Path.GetFullPath(Path.Combine(dir, rel));
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("The archive names a file outside the folder: " + e.FullName);
+                throw new InvalidDataException("The archive names a file outside the folder: " + name);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             if (File.Exists(target))
             {

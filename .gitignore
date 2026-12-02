@@ -7,3 +7,4 @@ native/build/
 
 # Release packages (scripts/package.ps1)
 dist/
+scripts/__pycache__/

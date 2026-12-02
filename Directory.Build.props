@@ -13,7 +13,7 @@
     <Company>Explo contributors</Company>
     <Copyright>Copyright (c) 2026 Explo contributors. Portions (c) whostea, So2K, UltraExplorer contributors.</Copyright>
     <Description>Next-generation spatial file explorer and storage intelligence platform.</Description>
-    <VersionPrefix>0.2.1</VersionPrefix>
+    <VersionPrefix>0.2.2</VersionPrefix>
     <VersionSuffix>alpha</VersionSuffix>
 
     <!-- Build number and commit: passed by CI (EXPLO_BUILD, EXPLO_COMMIT), "dev" / "unknown" locally. -->

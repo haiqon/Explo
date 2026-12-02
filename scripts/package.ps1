@@ -38,6 +38,20 @@ if (-not $SkipNative) {
     if ($LASTEXITCODE -ne 0) { throw "Native build failed" }
 }
 
+# A zip with '/' between folders, as the format requires: Windows PowerShell 5.1's ZipFile.CreateFromDirectory
+# writes '\', which unzip on macOS and Linux and Explo's updater before 0.2.2 read as part of the name.
+function New-Zip([string]$folder, [string]$path, [string]$prefix) {
+    if (Test-Path $path) { Remove-Item -Force $path }
+    $base = (Resolve-Path $folder).Path.TrimEnd('\') + '\'
+    $z = [IO.Compression.ZipFile]::Open($path, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($f in Get-ChildItem $folder -Recurse -File | Sort-Object FullName) {
+            $name = $prefix + $f.FullName.Substring($base.Length).Replace('\', '/')
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $f.FullName, $name, [IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally { $z.Dispose() }
+}
+
 function Publish([string]$rid, [string]$out) {
     # One Explo executable holding the managed code; native libraries (Skia, HarfBuzz, ANGLE, the storage
     # engine) and the license texts stay beside it as files.
@@ -53,7 +67,7 @@ if (-not (Test-Path (Join-Path $win "Explo.Native.dll"))) { Write-Warning "Explo
 
 # Setup: the published folder as a zip, embedded into installer\Explo.Setup.
 $payload = Join-Path $work "payload.zip"
-[IO.Compression.ZipFile]::CreateFromDirectory($win, $payload, [IO.Compression.CompressionLevel]::Optimal, $false)
+New-Zip $win $payload ""
 $setupOut = Join-Path $work "setup"
 # The setup runs for a few seconds: its own bundle stays compressed (smaller download, memory doesn't matter).
 $setupRuntime = if ($FrameworkDependent) { $runtime } else { $runtime + "-p:EnableCompressionInSingleFile=true" }
@@ -71,8 +85,7 @@ Set-Content -Path (Join-Path $portable "Explo.portable") -Encoding ASCII -Value 
     "This file makes this copy of Explo portable: its settings, workspaces and rules are kept in the",
     "Data folder next to Explo.exe instead of %LOCALAPPDATA%\Explo. Delete it to use the per-user folder.")
 $zip = Join-Path $dist "$name.zip"
-if (Test-Path $zip) { Remove-Item -Force $zip }
-[IO.Compression.ZipFile]::CreateFromDirectory($portable, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
+New-Zip $portable $zip "$name/"
 
 # ---------- Linux ----------
 # A ustar archive written here, so the executable bit is set without needing tar or WSL on Windows.
