@@ -14,6 +14,9 @@ public sealed class UpdateTests : IDisposable
     public UpdateTests() => Directory.CreateDirectory(dir);
     public void Dispose() { try { Directory.Delete(dir, true); } catch (IOException) { } }
 
+    // Explo ships Windows builds for x64 only, so only an x64 process is offered a file (the tests also run on arm64 Macs).
+    static bool X64 => System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64;
+
     [Theory]
     [InlineData("0.2.1-alpha", "0.2.0-alpha", 1)]
     [InlineData("0.2.0", "0.2.0-alpha", 1)]
@@ -107,7 +110,7 @@ public sealed class UpdateTests : IDisposable
         Directory.CreateDirectory(Path.Combine(dir, "Data"));
         File.WriteAllText(Path.Combine(dir, "Data", "state.json"), "mine");
         var u = new WindowsUpdater(dir);
-        Assert.Equal("Explo-0.3.0-win-x64-portable.zip", u.AssetFor("0.3.0"));
+        Assert.Equal(X64 ? "Explo-0.3.0-win-x64-portable.zip" : null, u.AssetFor("0.3.0"));
 
         // The running exe is open: it is renamed aside, the new one written beside it.
         using (File.Open(Path.Combine(dir, "Explo.exe"), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
@@ -140,7 +143,7 @@ public sealed class UpdateTests : IDisposable
         var u = new WindowsUpdater(dir);
         Assert.Null(u.AssetFor("0.3.0"));                                   // a development build
         File.WriteAllText(Path.Combine(dir, Installation.Manifest), "Explo 0.2.1\nExplo.exe\n");
-        Assert.Equal("Explo-0.3.0-win-x64-setup.exe", u.AssetFor("0.3.0"));
+        Assert.Equal(X64 ? "Explo-0.3.0-win-x64-setup.exe" : null, u.AssetFor("0.3.0"));
         Assert.False(new WindowsUpdater(Path.Combine(dir, "nothing-here")).Apply("x", "0.3.0"));
     }
 }
