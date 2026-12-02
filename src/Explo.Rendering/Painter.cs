@@ -100,6 +100,70 @@ public sealed class Painter
         p.Shader = null; p.Style = SKPaintStyle.Fill;
     }
 
+    /// <summary>
+    /// A highlighted row (menu item under the pointer, picked result, selected list entry): a wash of the accent
+    /// gradient that fades towards the right, with a lit rim. <paramref name="t"/> 0..1 fades it in;
+    /// <paramref name="danger"/> uses red for destructive items.
+    /// </summary>
+    public void Highlight(SKRect r, float rad, float t, bool danger = false)
+    {
+        if (t <= 0.01f) return;
+        var a = danger ? Theme.Danger : Theme.Accent;
+        var b = danger ? Theme.DangerTo : Theme.AccentTo;
+        FillGradient(r, rad, a.A(0.30f * t), b.A(0.13f * t), horizontal: true);
+        using (var sh = SKShader.CreateLinearGradient(new SKPoint(r.Left, 0), new SKPoint(r.Right, 0),
+                   new[] { a.A(0.55f * t), b.A(0.18f * t) }, SKShaderTileMode.Clamp))
+        {
+            var rim = r; rim.Inflate(-0.5f, -0.5f);
+            p.Style = SKPaintStyle.Stroke; p.StrokeWidth = 1; p.Color = SKColors.White; p.Shader = sh; p.MaskFilter = null;
+            C.DrawRoundRect(rim, Math.Max(0, rad - 0.5f), Math.Max(0, rad - 0.5f), p);
+            p.Shader = null; p.Style = SKPaintStyle.Fill;
+        }
+        Bevel(r, rad, 0.45f * t);
+    }
+
+    /// <summary>
+    /// A text field: a well sunk into the glass (dark at the top, a faint rim lit along the bottom edge).
+    /// <paramref name="hot"/> brightens the rim; <paramref name="focus"/> 0..1 adds a ring in the accent gradient
+    /// and a soft glow.
+    /// </summary>
+    public void Well(SKRect r, float rad, float hot, float focus)
+    {
+        if (focus > 0.01f) Glow(r, rad, 14, 0, Theme.Mix(Theme.Accent, Theme.AccentTo, 0.5f).A(0.30f * focus));
+        FillGradient(r, rad, Theme.Mix(new SKColor(13, 14, 19), new SKColor(18, 20, 26), focus),
+                     Theme.Mix(new SKColor(24, 27, 34), new SKColor(28, 31, 40), Math.Max(hot, focus)));
+        var rim = r; rim.Inflate(-0.5f, -0.5f);
+        float rr = Math.Max(0, rad - 0.5f);
+        // Inner shadow along the top, light along the bottom: the reverse of a raised button.
+        using (var sh = SKShader.CreateLinearGradient(new SKPoint(0, rim.Top), new SKPoint(0, rim.Bottom),
+                   new[] { new SKColor(0, 0, 0, 120), new SKColor(255, 255, 255, (byte)(16 + 22 * hot)) }, SKShaderTileMode.Clamp))
+        {
+            p.Style = SKPaintStyle.Stroke; p.StrokeWidth = 1; p.Color = SKColors.White; p.Shader = sh; p.MaskFilter = null;
+            C.DrawRoundRect(rim, rr, rr, p);
+        }
+        if (focus > 0.01f)
+            using (var sh = SKShader.CreateLinearGradient(new SKPoint(r.Left, 0), new SKPoint(r.Right, 0),
+                       new[] { Theme.Accent.A(0.9f * focus), Theme.AccentTo.A(0.9f * focus) }, SKShaderTileMode.Clamp))
+            {
+                p.StrokeWidth = 1.4f; p.Shader = sh;
+                C.DrawRoundRect(rim, rr, rr, p);
+            }
+        p.Shader = null; p.Style = SKPaintStyle.Fill;
+    }
+
+    /// <summary>A shortcut key drawn as a small raised keycap, right-aligned at <paramref name="right"/>. Returns its width.</summary>
+    public float KeyCap(string key, float right, float cy, float size = 11, float alpha = 1)
+    {
+        float w = Measure(key, size) + 14;
+        var r = new SKRect(right - w, cy - 10, right, cy + 10);
+        FillGradient(r, 6, new SKColor(52, 57, 70).A(alpha), new SKColor(36, 40, 50).A(alpha));
+        // The key's front edge: a darker lip along the bottom.
+        Fill(new SKRect(r.Left + 1, r.Bottom - 2.5f, r.Right - 1, r.Bottom), 3, new SKColor(0, 0, 0, (byte)(90 * alpha)));
+        Bevel(r, 6, 0.9f * alpha);
+        Text(key, r.MidX, r.MidY - 0.5f, size, Theme.Text.A(0.85f * alpha), false, 0);
+        return w;
+    }
+
     public void Stroke(SKRect r, float rad, SKColor c, float w = 1)
     {
         r = Visible(r, rad + w + 4);

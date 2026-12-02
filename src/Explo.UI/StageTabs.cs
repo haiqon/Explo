@@ -112,7 +112,11 @@ public sealed partial class Stage
         {
             // The side with the keyboard gets a thin accent line along its top.
             var a = p.Area;
-            P.Fill(new SKRect(a.Left + 24, a.Top - 6, a.Right - 24, a.Top - 4), 1, Theme.Accent.A(0.8f));
+            var line = new SKRect(a.Left + 24, a.Top - 6, a.Right - 24, a.Top - 4);
+            using var sh = SKShader.CreateLinearGradient(new SKPoint(line.Left, 0), new SKPoint(line.Right, 0),
+                new[] { Theme.Accent.A(0), Theme.Accent.A(0.9f), Theme.AccentTo.A(0.9f), Theme.AccentTo.A(0) }, new[] { 0f, 0.2f, 0.8f, 1f }, SKShaderTileMode.Clamp);
+            using var paint = new SKPaint { IsAntialias = true, Shader = sh };
+            P.C.DrawRoundRect(line, 1, 1, paint);
         }
         P.C.Restore();
     }
@@ -285,10 +289,11 @@ public sealed partial class Stage
             if (ui.Active == "tabclose" + p.Id && ui.Released && closeHot) close = p;
 
             float o = ui.Sp("tabon" + p.Id, on ? 1 : 0, 520, 0.85f).To(on ? 1 : 0, dt);
-            P.Glass(r, 12, 1, on ? Theme.Accent.A(0.55f) : shown ? Theme.Ok.A(0.35f) : null);
-            if (o > 0.01f) P.Fill(r, 12, Theme.Accent.A(0.16f * o));
-            else if (hot) P.Fill(r, 12, Theme.CtlHot.A(0.35f));
-            ViewIcon(p.view, r.Left + 16, r.MidY, on ? Theme.Accent : Theme.Dim);
+            P.Glass(r, 12, 1);
+            // Active: the accent wash with a lit rim; shown in the other half of the split: a faint one.
+            P.Highlight(r, 12, Math.Max(o, shown ? 0.4f : 0));
+            if (o < 0.5f && hot) P.Fill(r, 12, Theme.CtlHot.A(0.35f));
+            ViewIcon(p.view, r.Left + 16, r.MidY, Theme.Mix(Theme.Dim, Theme.AccentHot, o));
             float tw = w - 64;
             P.Text(P.Fit(p.Title, tw, 12.5f, on), r.Left + 32, r.MidY, 12.5f, on ? Theme.Text : Theme.Mix(Theme.Dim, Theme.Text, hot ? 0.6f : 0.3f), on);
             if (p.scanning) { P.Circle(r.Right - 15, r.MidY, 3 + 1.2f * MathF.Sin(time * 6), Theme.Warn); Anim.Busy = true; }

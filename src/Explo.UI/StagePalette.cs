@@ -268,11 +268,11 @@ public sealed partial class Stage
 
         // The input line.
         var inp = new SKRect(r.Left + 12, r.Top + 12, r.Right - 12, r.Top + 50);
-        P.Fill(inp, 10, new SKColor(0, 0, 0, 90));
+        P.Well(inp, 10, 0, 1);
         float tx = inp.Left + 14;
         if (p.Query.Length == 0) P.Text("Type a command, a tab, a place, a repository or a path", tx, inp.MidY, 13.5f, Theme.Dim.A(0.85f));
-        float qw = P.Text(P.Fit(p.Query, inp.Width - 90, 14), tx, inp.MidY, 14, Theme.Text);
-        if ((int)(time * 2) % 2 == 0) P.Line(tx + qw + 2, inp.MidY - 8, tx + qw + 2, inp.MidY + 8, Theme.Accent, 1.4f);
+        float qw = ui.TypedText("palette", P.Fit(p.Query, inp.Width - 90, 14), tx, inp.MidY, 14, Theme.Text);
+        ui.Caret("palette", tx + qw + (p.Query.Length > 0 ? 2 : 0), inp.MidY, 17, Theme.AccentHot);
         Anim.Busy = true;   // caret blink
         P.Text($"{p.Shown.Count}", inp.Right - 12, inp.MidY, 11, Theme.Dim, false, 1);
 
@@ -292,7 +292,7 @@ public sealed partial class Stage
             var row = new SKRect(list.Left, ry, list.Right, ry + PaletteRow - 2);
             bool hot = ui.Hot(row) && list.Contains(mx, my);
             if (hot && c.Enabled && (Math.Abs(mx - paletteMouse.x) > 0.5f || Math.Abs(my - paletteMouse.y) > 0.5f)) p.Pick = i;
-            if (i == p.Pick) P.Fill(row, 8, Theme.Accent.A(0.18f));
+            if (i == p.Pick) P.Highlight(row, 8, 1);
             else if (hot && c.Enabled) P.Fill(row, 8, Theme.CtlHot.A(0.5f));
             var col = c.Enabled ? Theme.Text : Theme.Dim.A(0.7f);
             float x = row.Left + 14;
@@ -311,10 +311,7 @@ public sealed partial class Stage
             float rx = row.Right - 12;
             if (c.Shortcut.Length > 0)
             {
-                float kw = P.Measure(c.Shortcut, 11) + 14;
-                var kr = new SKRect(rx - kw, row.MidY - 10, rx, row.MidY + 10);
-                P.Fill(kr, 6, Theme.Ctl);
-                P.Text(c.Shortcut, kr.MidX, kr.MidY, 11, Theme.Dim, false, 0);
+                float kw = P.KeyCap(c.Shortcut, rx, row.MidY, 11, c.Enabled ? 1 : 0.6f);
                 rx -= kw + 10;
             }
             string group = recentHead && i < State.RecentCommands.Count && State.RecentCommands.Contains(c.Id) ? "Recent" : c.Group;

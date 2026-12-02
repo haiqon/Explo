@@ -3,6 +3,19 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Typing animation in every text field (search, command palette, rename and the other dialog fields):
+  typed characters rise and fade in, the caret glides to its new place, stays solid while typing and
+  blinks softly at rest. A field that opens shows its text at once; only typing animates.
+- Search box in the glass style: a well sunk into the dock, a ring in the accent gradient and a glow
+  while typing, a magnifier that lights up, a "/" keycap hint, the hit count as a badge, and a clear (×)
+  button. The same look for the command palette's input and the dialog fields; the automation card's
+  value lines are wells too.
+- One highlight for everything picked or under the pointer (menu items, palette and search results, the
+  classic list, automation rules, cleanup categories, the settings tab, the active tab): a wash of the
+  accent gradient with a lit rim, red for destructive menu items. Shortcuts in the palette are keycaps;
+  filter chips and checkboxes use the gradient; the split view's active-side line fades at its ends.
+- Fix: notices ("11 items in 0.01 s") no longer cover the buttons along the bottom of the Duplicates and
+  Automation cards: they sit under cards and dialogs.
 - The app icon from `icons/` everywhere: the executable, the window, the setup and its shortcuts, and
   the logo in the header and in About (it replaces the logo drawn with shapes). The logo's glow is round
   and soft and no longer cut off in About; the view switcher's active pill matches the buttons.

@@ -38,7 +38,90 @@ public sealed class Ui
     public void Block(SKRect r) { if (r.Contains(Mx, My)) PointerOverUi = true; }
 
     public void BeginFrame() { PointerOverUi = false; Cursor = 0; }
-    public void EndFrame() { if (!Down) Active = null; }
+    public void EndFrame() { if (!Down) Active = null; Now += Dt; }
+
+    /// <summary>Seconds of UI time (the sum of the frames' Dt): the clock of the typing animations.</summary>
+    public float Now;
+
+    // ---------- typing ----------
+
+    /// <summary>What a text field showed last: its text, when each character appeared, and the caret.</summary>
+    sealed class Typing
+    {
+        public string Text = "";
+        public float[] Born = Array.Empty<float>();
+        public float LastSeen = -10, LastEdit = -10, CaretTarget = float.NaN;
+    }
+    readonly Dictionary<string, Typing> typing = new();
+    const float TypeIn = 0.18f;
+
+    Typing TypingFor(string id)
+    {
+        if (!typing.TryGetValue(id, out var t)) typing[id] = t = new Typing();
+        return t;
+    }
+
+    /// <summary>
+    /// Draws the text of a field being typed in. Characters that were not there on the last frame rise a little and
+    /// fade in; the rest is plain text. A field that was not drawn a moment ago (a dialog just opened) shows its
+    /// text at once: only typing animates. Returns the width of the text.
+    /// </summary>
+    public float TypedText(string id, string text, float x, float cy, float size, SKColor color, bool bold = false)
+    {
+        var t = TypingFor(id);
+        bool fresh = Now - t.LastSeen > 0.25f;
+        t.LastSeen = Now;
+        if (text != t.Text)
+        {
+            var born = new float[text.Length];
+            if (fresh) Array.Fill(born, -10f);
+            else
+            {
+                // Keep the times of the characters on either side of the edit; the inserted ones are new.
+                int pre = 0, old = t.Text.Length;
+                while (pre < text.Length && pre < old && text[pre] == t.Text[pre]) pre++;
+                int suf = 0;
+                while (suf < text.Length - pre && suf < old - pre && text[^(suf + 1)] == t.Text[^(suf + 1)]) suf++;
+                for (int i = 0; i < text.Length; i++)
+                    born[i] = i < pre ? t.Born[i] : i >= text.Length - suf ? t.Born[old - (text.Length - i)] : Now;
+                t.LastEdit = Now;
+            }
+            t.Text = text; t.Born = born;
+        }
+        bool moving = false;
+        foreach (var b in t.Born) if (Now - b < TypeIn) { moving = true; break; }
+        if (!moving) return P.Text(text, x, cy, size, color, bold);
+
+        Explo.Animation.Anim.Busy = true;
+        for (int i = 0; i < text.Length; i++)
+        {
+            float age = (Now - t.Born[i]) / TypeIn;
+            float e = age >= 1 ? 1 : 1 - (1 - age) * (1 - age) * (1 - age);     // ease out
+            // Positions from the width of the prefix, so kerning matches the plain text exactly.
+            float cx = x + (i == 0 ? 0 : P.Measure(text[..i], size, bold));
+            P.Text(text[i].ToString(), cx, cy + (1 - e) * size * 0.45f, size, color.A(Math.Clamp(age < 0 ? 0 : e, 0, 1)), bold);
+        }
+        return P.Measure(text, size, bold);
+    }
+
+    /// <summary>
+    /// The text caret of a field: glides to a new position instead of jumping, stays solid while typing or moving,
+    /// and blinks softly after half a second of rest.
+    /// </summary>
+    public void Caret(string id, float x, float cy, float height, SKColor c)
+    {
+        var t = TypingFor(id);
+        var sp = Sp(id + "caret", x, 900, 0.9f);
+        if (float.IsNaN(t.CaretTarget) || Now - t.LastSeen > 0.25f) sp.Snap(x);    // a field just shown: no flight
+        if (Math.Abs(x - t.CaretTarget) > 0.5f) t.LastEdit = Now;
+        t.CaretTarget = x;
+        t.LastSeen = Now;
+        float cx = sp.To(x, Dt);
+        float rest = Now - t.LastEdit;
+        float a = rest < 0.5f ? 1 : 0.55f + 0.45f * MathF.Cos((rest - 0.5f) * MathF.PI * 2 / 1.1f);
+        P.Line(cx, cy - height / 2, cx, cy + height / 2, c.A(a), 1.5f);
+        Explo.Animation.Anim.Busy = true;   // the blink
+    }
 
     /// <summary>
     /// A push button in the glass style of the panels: a raised control with a lit top edge and a soft shadow.

@@ -150,12 +150,13 @@ public sealed partial class Stage
             if (row.Bottom > left.Bottom) break;
             bool shown = c.Shown == k.Id, on = c.On.Contains(k.Id), empty = k.Items.Count == 0;
             bool hot = ui.Hot(row);
-            P.Fill(row, 12, shown ? Theme.Accent.A(0.14f) : hot ? Theme.CtlHot.A(0.7f) : new SKColor(0, 0, 0, 70));
+            P.Fill(row, 12, hot && !shown ? Theme.CtlHot.A(0.7f) : new SKColor(0, 0, 0, 70));
+            if (shown) P.Highlight(row, 12, 1);
             var box = new SKRect(row.Left + 12, row.Top + 12, row.Left + 26, row.Top + 26);
             P.Stroke(box, 3, on ? Theme.Accent : Theme.Dim, 1.3f);
             if (on)
             {
-                P.Fill(box, 3, Theme.Accent.A(0.9f));
+                P.FillGradient(box, 3, Theme.Accent, Theme.AccentTo, horizontal: true);
                 P.Line(box.Left + 3, box.MidY, box.Left + 6, box.Bottom - 3, Theme.Bg, 2);
                 P.Line(box.Left + 6, box.Bottom - 3, box.Right - 3, box.Top + 3, Theme.Bg, 2);
             }

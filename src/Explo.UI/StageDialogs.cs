@@ -384,8 +384,9 @@ public sealed partial class Stage : IOperationPrompts
         var fr = new SKRect(area.Left, y + 18, area.Right, y + 18 + 36);
         bool hot = ui.Hot(fr);
         if (hot) ui.Cursor = 2;
-        P.Fill(fr, 10, Theme.Ctl);
-        P.Stroke(fr, 10, (d.FieldError != null ? Theme.Warn : Theme.Accent).A(0.8f), 1.5f);
+        // The field has the focus while the dialog is open: a well with the accent ring (amber when the text is not valid).
+        P.Well(fr, 10, hot ? 1 : 0, d.FieldError != null ? 0 : 1);
+        if (d.FieldError != null) P.Stroke(new SKRect(fr.Left + 0.5f, fr.Top + 0.5f, fr.Right - 0.5f, fr.Bottom - 0.5f), 9.5f, Theme.Warn.A(0.85f), 1.4f);
 
         float tx = fr.Left + 12, size = 13;
         // Scroll the text so the caret stays visible.
@@ -411,10 +412,10 @@ public sealed partial class Stage : IOperationPrompts
         if (lo != hi)
         {
             float sx0 = tx - scroll + P.Measure(d.Text[..lo], size), sx1 = tx - scroll + P.Measure(d.Text[..hi], size);
-            P.Fill(new SKRect(sx0, fr.MidY - 10, sx1, fr.MidY + 10), 3, Theme.Accent.A(0.35f));
+            P.FillGradient(new SKRect(sx0, fr.MidY - 10, sx1, fr.MidY + 10), 3, Theme.Accent.A(0.45f), Theme.AccentTo.A(0.45f), horizontal: true);
         }
-        P.Text(d.Text, tx - scroll, fr.MidY, size, Theme.Text);
-        if (time % 1.06f < 0.6f) P.Line(tx - scroll + caretX, fr.MidY - 9, tx - scroll + caretX, fr.MidY + 9, Theme.Accent, 1.5f);
+        ui.TypedText("dlgfield", d.Text, tx - scroll, fr.MidY, size, Theme.Text);
+        ui.Caret("dlgfield", tx - scroll + caretX, fr.MidY, 18, Theme.AccentHot);
         P.C.Restore();
         y = fr.Bottom + 6;
         if (d.FieldError != null) P.Text(P.Fit(d.FieldError, area.Width, 11.5f), area.Left, y + 8, 11.5f, Theme.Warn);

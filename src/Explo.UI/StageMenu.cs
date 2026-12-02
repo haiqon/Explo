@@ -161,7 +161,7 @@ public sealed partial class Stage
             bool hot = it.Enabled && (ui.Hot(row) || m.Keyboard == i);
             if (ui.Hot(row)) { m.Keyboard = -1; if (it.Enabled) ui.Cursor = 1; }
             float hv = ui.Sp("mi" + i, 0, 600, 1).To(hot ? 1 : 0, dt);
-            if (hv > 0.01f) P.Fill(row, 8, (it.Danger ? new SKColor(255, 90, 90) : Theme.Accent).A(0.2f * hv));
+            P.Highlight(row, 8, hv, it.Danger);
             var tc = !it.Enabled ? Theme.Dim.A(0.5f) : it.Danger ? new SKColor(255, 130, 130) : Theme.Text;
             P.Text(it.Label, row.Left + 12, row.MidY, 12.5f, tc);
             if (it.Shortcut.Length > 0) P.Text(it.Shortcut, row.Right - 10, row.MidY, 11, Theme.Dim.A(it.Enabled ? 0.9f : 0.4f), false, 1);

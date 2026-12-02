@@ -154,7 +154,8 @@ public sealed partial class Stage
                 float tw = P.Measure(chip!, 11) + 16;
                 if (cx + tw > r.Right - 12) break;
                 var cr = new SKRect(cx, cy - 10, cx + tw, cy + 10);
-                P.Fill(cr, 10, Theme.Accent.A(0.16f));
+                P.FillGradient(cr, 10, Theme.Accent.A(0.26f), Theme.AccentTo.A(0.20f), horizontal: true);
+                P.Stroke(new SKRect(cr.Left + 0.5f, cr.Top + 0.5f, cr.Right - 0.5f, cr.Bottom - 0.5f), 9.5f, Theme.Accent.A(0.35f), 1);
                 P.Text(chip, cr.MidX, cr.MidY, 11, Theme.Text, false, 0);
                 cx += tw + 6;
             }
@@ -194,7 +195,7 @@ public sealed partial class Stage
             var row = new SKRect(list.Left, y, list.Right, y + ResultRow);
             bool hot = ui.Hot(row) && list.Contains(ui.Mx, ui.My);
             bool on = i == cur.resultSel;
-            if (on) P.Fill(row, 8, Theme.Accent.A(0.18f));
+            if (on) P.Highlight(row, 8, 1);
             else if (hot) P.Fill(row, 8, Theme.CtlHot.A(0.8f));
             if (hot) ui.Cursor = 1;
             if (hot && ui.Pressed) { ui.Active = "res" + id; cur.resultSel = i; }

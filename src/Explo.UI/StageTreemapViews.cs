@@ -222,7 +222,7 @@ public sealed partial class Stage
             bool hot = ui.Enabled && row.Contains(mx, my) && listR.Contains(mx, my) && mode is Mode.None or Mode.Press;
             bool isSel = !up && sel.Contains(id);
             if (hot) { ui.Cursor = 1; if (!up) { hoverDraw = id; if (ix.IsDir(id)) hoverDirDraw = id; } }
-            if (isSel) P.Fill(row, 8, Theme.Accent.A(0.22f));
+            if (isSel) P.Highlight(row, 8, 1);
             else if (hot) P.Fill(row, 8, Theme.CtlHot.A(0.8f));
             if (dragOver && !up && id == dropTarget) P.Stroke(row, 8, Theme.Ok, 1.5f);
             if (hot && ui.Pressed && up) ui.Active = "cl-up";

@@ -180,6 +180,9 @@ public sealed partial class Stage : IDisposable
             DrawDragFeedback();
             DrawPanels(); Mark("panels");
             DrawOps(); Mark("ops");
+            // Notices sit with the operations panel, under the cards and dialogs: drawn last, they covered the
+            // buttons along the bottom of the Duplicates and Automation cards.
+            DrawToasts();
             ui.Enabled = dialogs.Count == 0 && !settingsOpen && menu == null;
             DrawQuickLook();
             DrawDuplicates();
@@ -195,7 +198,7 @@ public sealed partial class Stage : IDisposable
             DrawSettings();
             ui.Enabled = true;
             DrawDialogs();
-            DrawToasts(); Mark("overlays");
+            Mark("overlays");
             if (prof.Elapsed.TotalMilliseconds > SlowFrameMs) SlowFrame = $"{prof.Elapsed.TotalMilliseconds:0} ms: " + string.Join(", ", profParts);
             profParts.Clear();
             ui.EndFrame();

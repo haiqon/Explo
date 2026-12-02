@@ -266,7 +266,7 @@ public sealed partial class Stage
                 P.Stroke(box, 3, on ? Theme.Accent : Theme.Dim, 1.3f);
                 if (on)
                 {
-                    P.Fill(box, 3, Theme.Accent.A(0.9f));
+                    P.FillGradient(box, 3, Theme.Accent, Theme.AccentTo, horizontal: true);
                     P.Line(box.Left + 3, box.MidY, box.Left + 6, box.Bottom - 3, Theme.Bg, 2);
                     P.Line(box.Left + 6, box.Bottom - 3, box.Right - 3, box.Top + 3, Theme.Bg, 2);
                 }

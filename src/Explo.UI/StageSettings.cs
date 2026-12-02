@@ -45,7 +45,8 @@ public sealed partial class Stage
             if (hot && ui.Pressed) ui.Active = "tab" + i;
             if (ui.Active == "tab" + i && ui.Released && hot) settingsTab = i;
             float on = ui.Sp("tab" + i, settingsTab == i ? 1 : 0, 520, 0.85f).To(settingsTab == i ? 1 : 0, dt);
-            if (on > 0.01f || hot) P.Fill(tr, 10, Theme.Mix(Theme.CtlHot.A(hot ? 0.6f : 0), Theme.Accent.A(0.22f), on));
+            if (hot && on < 0.99f) P.Fill(tr, 10, Theme.CtlHot.A(0.6f * (1 - on)));
+            P.Highlight(tr, 10, on);
             P.Text(tabs[i], tr.Left + 12, tr.MidY, 13, Theme.Mix(Theme.Dim, Theme.Text, Math.Max(on, hot ? 0.6f : 0)), on > 0.5f);
             sy += 40;
         }

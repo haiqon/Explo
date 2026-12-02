@@ -301,7 +301,7 @@ public sealed partial class Stage
             if (row.Top > list.Bottom) break;
             var rule = rules[i];
             bool hot = ui.Hot(row) && list.Contains(mx, my);
-            if (i == t.Sel) P.Fill(row, 10, Theme.Accent.A(0.18f));
+            if (i == t.Sel) P.Highlight(row, 10, 1);
             else if (hot) P.Fill(row, 10, Theme.CtlHot.A(0.6f));
             var dot = !rule.Enabled ? Theme.Dim : rule.RunOnChange ? Theme.Ok : Theme.Accent;
             P.Circle(row.Left + 14, row.Top + 16, 4.5f, dot);
@@ -327,7 +327,7 @@ public sealed partial class Stage
         {
             var vr = new SKRect(vx, ey - 14, right, ey + 14);
             bool hot = ui.Hot(vr);
-            P.Fill(vr, 8, hot ? Theme.CtlHot : Theme.Ctl);
+            P.Well(vr, 8, ui.Sp(id + "h").To(hot ? 1 : 0, dt), 0);
             P.Text(P.Fit(text.Length > 0 ? text : placeholder, vr.Width - 20, 12.5f), vr.Left + 10, ey, 12.5f, text.Length > 0 ? Theme.Text : Theme.Dim);
             if (hot) { ui.Cursor = 1; if (ui.Pressed) ui.Active = id; }
             if (ui.Active == id && ui.Released && hot) edit();

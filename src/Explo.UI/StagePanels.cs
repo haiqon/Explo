@@ -109,24 +109,60 @@ public sealed partial class Stage
         if (hot) ui.Cursor = 2;
         if (hot && ui.Pressed) searchFocus = true;
         float f = ui.Sp("searchf").To(searchFocus ? 1 : 0, dt);
-        P.Fill(r, r.Height / 2, Theme.Mix(Theme.Ctl, Theme.CtlHot, Math.Max(f, hot ? 0.5f : 0)));
-        if (f > 0.01f) P.Stroke(r, r.Height / 2, Theme.Accent.A(0.7f * f), 1.2f);
-        // Magnifier
-        float cx = r.Left + 16, cy = r.MidY;
-        using (var pen = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.6f, Color = Theme.Dim })
+        float hv = ui.Sp("searchh").To(hot ? 1 : 0, dt);
+        float rad = r.Height / 2, cy = r.MidY;
+        P.Well(r, rad, hv, f);
+
+        // Magnifier: dim at rest, lit in the accent colour while typing.
+        float cx = r.Left + 17;
+        using (var pen = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.7f, StrokeCap = SKStrokeCap.Round,
+                   Color = Theme.Mix(Theme.Mix(Theme.Dim, Theme.Text, hv * 0.5f), Theme.AccentHot, f) })
         {
             P.C.DrawCircle(cx - 1, cy - 1, 5, pen);
-            P.C.DrawLine(cx + 2.6f, cy + 2.6f, cx + 6, cy + 6, pen);
+            P.C.DrawLine(cx + 2.7f, cy + 2.7f, cx + 6, cy + 6, pen);
         }
-        float tx = r.Left + 30;
+        float tx = r.Left + 32, right = r.Right - 8;
         if (query.Length == 0)
-            P.Text(searchFocus ? "Name, *.ext, size:>1gb, dm:today…" : "Search  ( / )", tx, cy, 12, Theme.Dim.A(0.8f));
+        {
+            if (searchFocus)
+            {
+                P.Text(P.Fit("Name, *.ext, size:>1gb, dm:today…", r.Width - 50, 12), tx, cy, 12, Theme.Dim.A(0.8f));
+                ui.TypedText("search", "", tx, cy, 12.5f, Theme.Text);   // so the first letter typed animates
+                ui.Caret("search", tx, cy, 15, Theme.AccentHot);
+            }
+            else
+            {
+                P.Text("Search", tx, cy, 12.5f, Theme.Mix(Theme.Dim, Theme.Text, hv * 0.4f));
+                if (r.Width > 150) P.KeyCap("/", right, cy, 11, 0.9f);
+            }
+        }
         else
         {
-            float w = P.Text(P.Fit(query, r.Width - 90, 12.5f), tx, cy, 12.5f, Theme.Text);
+            // Clear (×), then the number of hits as a badge, then the query.
+            var xr = new SKRect(right - 20, cy - 10, right, cy + 10);
+            bool xh = ui.Hot(xr);
+            if (xh) { ui.Cursor = 1; if (ui.Pressed) ui.Active = "searchclear"; }
+            if (ui.Active == "searchclear" && ui.Released && xh) { SetQuery(""); searchFocus = true; }
+            float xa = ui.Sp("searchx").To(xh ? 1 : 0, dt);
+            if (xa > 0.01f) P.Circle(xr.MidX, xr.MidY, 9, Theme.CtlHot.A(xa));
+            var xc = Theme.Mix(Theme.Dim, Theme.Text, xa);
+            P.Line(xr.MidX - 3.5f, cy - 3.5f, xr.MidX + 3.5f, cy + 3.5f, xc, 1.5f);
+            P.Line(xr.MidX - 3.5f, cy + 3.5f, xr.MidX + 3.5f, cy - 3.5f, xc, 1.5f);
+            right = xr.Left - 6;
+
             string count = searchBusy ? "…" : query.Trim().Length == 0 ? "" : $"{searchHits.Count:N0}";
-            P.Text(count, r.Right - 14, cy, 11, Theme.Dim, false, 1);
-            if (searchFocus && (int)(time * 2) % 2 == 0) P.Line(tx + w + 2, cy - 7, tx + w + 2, cy + 7, Theme.Accent, 1.4f);
+            if (count.Length > 0)
+            {
+                float bw = P.Measure(count, 10.5f, true) + 14;
+                var br = new SKRect(right - bw, cy - 9, right, cy + 9);
+                bool any = !searchBusy && searchHits.Count > 0;
+                if (any) P.FillGradient(br, 9, Theme.Accent.A(0.85f), Theme.AccentTo.A(0.85f), horizontal: true);
+                else P.Fill(br, 9, Theme.CtlHot);
+                P.Text(count, br.MidX, cy, 10.5f, any ? Theme.OnAccent : Theme.Dim, true, 0);
+                right = br.Left - 8;
+            }
+            float w = ui.TypedText("search", P.Fit(query, right - tx, 12.5f), tx, cy, 12.5f, Theme.Text);
+            if (searchFocus) ui.Caret("search", tx + w + 2, cy, 15, Theme.AccentHot);
         }
         if (searchFocus) Anim.Busy = true; // caret blink
     }
