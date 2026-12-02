@@ -64,6 +64,42 @@ public sealed class Painter
         if (rad <= 0) C.DrawRect(r, p); else C.DrawRoundRect(r, rad, rad, p);
     }
 
+    /// <summary>A rounded rect filled with a two-stop gradient, top to bottom or left to right.</summary>
+    public void FillGradient(SKRect r, float rad, SKColor a, SKColor b, bool horizontal = false)
+    {
+        if (a == b) { Fill(r, rad, a); return; }
+        var end = horizontal ? new SKPoint(r.Right, r.Top) : new SKPoint(r.Left, r.Bottom);
+        using var sh = SKShader.CreateLinearGradient(new SKPoint(r.Left, r.Top), end, new[] { a, b }, SKShaderTileMode.Clamp);
+        p.Style = SKPaintStyle.Fill; p.Color = SKColors.White; p.Shader = sh; p.MaskFilter = null;
+        C.DrawRoundRect(r, rad, rad, p);
+        p.Shader = null;
+    }
+
+    /// <summary>
+    /// The glass edge of a control, matching <see cref="Glass"/>: light catching the top half and a hairline
+    /// rim that is bright along the top and fades towards the bottom. <paramref name="strength"/> 1 is the
+    /// resting look of a button; hover and accent raise it.
+    /// </summary>
+    public void Bevel(SKRect r, float rad, float strength)
+    {
+        if (strength <= 0.01f || r.Height < 4) return;
+        byte A(float a) => (byte)Math.Clamp(a * strength, 0, 255);
+        using (var sh = SKShader.CreateLinearGradient(new SKPoint(0, r.Top), new SKPoint(0, r.MidY),
+                   new[] { new SKColor(255, 255, 255, A(26)), SKColors.Transparent }, SKShaderTileMode.Clamp))
+        {
+            p.Style = SKPaintStyle.Fill; p.Color = SKColors.White; p.Shader = sh; p.MaskFilter = null;
+            C.DrawRoundRect(r, rad, rad, p);
+        }
+        var rim = r; rim.Inflate(-0.5f, -0.5f);
+        using (var sh = SKShader.CreateLinearGradient(new SKPoint(0, rim.Top), new SKPoint(0, rim.Bottom),
+                   new[] { new SKColor(255, 255, 255, A(70)), new SKColor(255, 255, 255, A(14)) }, SKShaderTileMode.Clamp))
+        {
+            p.Style = SKPaintStyle.Stroke; p.StrokeWidth = 1; p.Shader = sh;
+            C.DrawRoundRect(rim, Math.Max(0, rad - 0.5f), Math.Max(0, rad - 0.5f), p);
+        }
+        p.Shader = null; p.Style = SKPaintStyle.Fill;
+    }
+
     public void Stroke(SKRect r, float rad, SKColor c, float w = 1)
     {
         r = Visible(r, rad + w + 4);

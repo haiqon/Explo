@@ -369,21 +369,8 @@ public sealed partial class Stage : IOperationPrompts
             var b = d.Buttons[i];
             float bw = Math.Max(84, P.Measure(b.Label, 12.5f, b.Primary) + 28);
             var br = new SKRect(bx - bw, by, bx, by + 34);
-            bool click;
-            if (b.Danger)
-            {
-                // A destructive action is red, never the pink accent, so it can't be mistaken for "OK".
-                bool hot = ui.Hot(br);
-                if (hot) { ui.PointerOverUi = true; ui.Cursor = 1; }
-                if (hot && ui.Pressed) ui.Active = "dlgb" + i;
-                click = ui.Active == "dlgb" + i && ui.Released && hot;
-                float hv = ui.Sp("dlgbh" + i).To(hot ? 1 : 0, dt);
-                var col = Theme.Mix(new SKColor(200, 60, 70), new SKColor(235, 80, 90), hv);
-                P.Glow(br, 10, 16, 3, col.A(0.35f));
-                P.Fill(br, 10, col);
-                P.Text(b.Label, br.MidX, br.MidY, 12.5f, SKColors.White, true, 0);
-            }
-            else click = ui.Button("dlgb" + i, br, b.Label, primary: b.Primary);
+            // A destructive action is red, never the pink accent, so it can't be mistaken for "OK".
+            bool click = ui.Button("dlgb" + i, br, b.Label, primary: b.Primary && !b.Danger, danger: b.Danger);
             if (click) { Close(d, b.Result); break; }
             bx -= bw + 8;
         }

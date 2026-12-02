@@ -3,6 +3,10 @@
 ## [Unreleased] — 0.1.0-alpha
 
 ### Added
+- Buttons in the glass style of the panels: raised with a lit top rim, a hairline edge and a soft
+  shadow; hover lifts them and gives them an accent edge, press sinks and darkens them. Primary buttons
+  and active toggles use the logo's pink-to-violet gradient with a glow, destructive ones the same in
+  red (dialogs now draw them through the same widget). The segmented control and the switch match.
 - Self-contained packages: the setup, the portable zip and the Linux tar.gz carry the .NET 10 runtime,
   so nothing needs to be installed first (`scripts/package.ps1 -FrameworkDependent` makes the smaller
   packages that need it). The .NET runtime's license and third-party notices ship in `licenses/`.
