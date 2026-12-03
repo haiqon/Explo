@@ -7,6 +7,7 @@
 #endif
 #include "../include/explo_native.h"
 #include "engine.h"
+#include "live.h"
 #include <execution>
 #include <new>
 
@@ -24,6 +25,8 @@ struct ExploIndex {
     // children of every node are the contiguous ids [first, first + count). Model::kids is unused.
     std::unique_ptr<Model> m;
     int32_t method = EXPLO_METHOD_NONE;
+    uint32_t denied = 0;           // folders the walk could not read
+    double timing[EXPLO_TIMINGS] = {};
     std::wstring note;             // why the MFT path was not used, empty if it was
     // Search state, built on the first search (upstream: App::allFiles / App::allMask).
     std::mutex searchMu;
@@ -117,9 +120,13 @@ bool ValidId(const ExploIndex* ix, uint32_t id) { return ix && ix->m && id < ix-
 
 extern "C" {
 
-EXPLO_API int32_t explo_api_version(void) { return 1; }
+EXPLO_API int32_t explo_api_version(void) { return 2; }
 
 EXPLO_API ExploIndex* explo_scan(const wchar_t* root, int32_t flags, explo_progress_fn progress, void* user, int32_t* error) {
+    return explo_scan2(root, flags, 0, progress, nullptr, user, error);
+}
+
+EXPLO_API ExploIndex* explo_scan2(const wchar_t* root, int32_t flags, int32_t threads, explo_progress_fn progress, explo_partial_fn partial, void* user, int32_t* error) {
     int32_t dummy = 0;
     if (!error) error = &dummy;
     *error = 0;
@@ -145,11 +152,23 @@ EXPLO_API ExploIndex* explo_scan(const wchar_t* root, int32_t flags, explo_progr
         ScanProgress prog;
         prog.cb = progress;
         prog.user = user;
+        struct Told { explo_partial_fn fn; void* user; } told{partial, user};
+        if (partial) {
+            prog.partialUser = &told;
+            prog.partial = [](const PartialScan& p, void* u) {
+                auto* t = (Told*)u;
+                static_assert(sizeof(PartialNode) == sizeof(ExploPartialNode), "same layout");
+                t->fn((const ExploPartialNode*)p.nodes.data(), (int32_t)p.nodes.size(), p.names.data(), p.items, t->user);
+            };
+        }
         std::wstring note;
-        auto scan = ScanTarget(target, flags == EXPLO_SCAN_WALK_ONLY, &prog, &note, 0, flags == EXPLO_SCAN_MFT_ONLY);
+        auto scan = ScanTarget(target, flags == EXPLO_SCAN_WALK_ONLY, &prog, &note, (unsigned)std::clamp(threads, 0, 32), flags == EXPLO_SCAN_MFT_ONLY);
         g_lastNote = note;
         if (prog.Cancelled()) { *error = ERROR_CANCELLED; return nullptr; }
-        if (!scan) { *error = EXPLO_E_SCAN_FAILED; return nullptr; }
+        if (!scan) { *error = prog.lost ? (int32_t)prog.lost : EXPLO_E_SCAN_FAILED; return nullptr; }
+        uint32_t denied = scan->denied;
+        double timing[EXPLO_TIMINGS] = {scan->seconds, scan->openSec, scan->listSec, scan->recordSec, scan->waitSec, 0, (double)scan->threads};
+        double t0 = NowSec();
         int32_t method = scan->mft ? EXPLO_METHOD_MFT : EXPLO_METHOD_WALK;
 
         std::vector<std::shared_ptr<VolScan>> scans{std::move(scan)};
@@ -161,6 +180,9 @@ EXPLO_API ExploIndex* explo_scan(const wchar_t* root, int32_t flags, explo_progr
         auto* ix = new ExploIndex();
         ix->m = std::move(flat);
         ix->method = method;
+        ix->denied = denied;
+        timing[5] = NowSec() - t0;
+        std::copy(timing, timing + EXPLO_TIMINGS, ix->timing);
         ix->note = std::move(note);
         return ix;
     } catch (const std::bad_alloc&) {
@@ -180,6 +202,30 @@ EXPLO_API int32_t explo_last_note(wchar_t* buf, int32_t cap) { return CopyOut(g_
 EXPLO_API int32_t explo_note(const ExploIndex* ix, wchar_t* buf, int32_t cap) { return ix ? CopyOut(ix->note, buf, cap) : CopyOut(L"", buf, cap); }
 
 EXPLO_API uint32_t explo_count(const ExploIndex* ix) { return ix && ix->m ? (uint32_t)ix->m->n.size() : 0; }
+
+EXPLO_API uint32_t explo_denied(const ExploIndex* ix) { return ix ? ix->denied : 0; }
+
+EXPLO_API int32_t explo_timings(const ExploIndex* ix, double* out, int32_t cap) {
+    if (!ix || !out) return 0;
+    int32_t n = std::min<int32_t>(cap, EXPLO_TIMINGS);
+    for (int32_t i = 0; i < n; i++) out[i] = ix->timing[i];
+    return n;
+}
+
+EXPLO_API const wchar_t* explo_export(const ExploIndex* ix, uint32_t* parent, uint32_t* first, uint32_t* kids, uint32_t* flags, uint64_t* size, uint32_t* nameOff, uint16_t* nameLen) {
+    if (!ix || !ix->m) return nullptr;
+    const Model& m = *ix->m;
+    const size_t B = 65536, n = m.n.size();
+    ParallelFor((n + B - 1) / B, [&](size_t b) {
+        for (size_t i = b * B, e = std::min(n, i + B); i < e; i++) {
+            const Node& x = m.n[i];
+            parent[i] = x.parent; first[i] = x.first; kids[i] = x.count;
+            flags[i] = (x.flags & NF_DIR) ? EXPLO_NODE_DIR : 0;
+            size[i] = x.size; nameOff[i] = x.nameOff; nameLen[i] = x.nameLen;
+        }
+    });
+    return m.names.data();
+}
 
 EXPLO_API int32_t explo_node(const ExploIndex* ix, uint32_t id, ExploNodeInfo* out) {
     if (!ValidId(ix, id) || !out) return 0;

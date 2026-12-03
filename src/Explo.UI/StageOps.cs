@@ -229,6 +229,19 @@ public sealed partial class Stage
     void SyncAfter(FileOperation op)
     {
         var index = ix!;
+        if (index.Partial)
+        {
+            // Nothing is read into a part of the map; what is gone leaves it, and the folders are read again in the finished scan.
+            foreach (var s in op.Sources)
+            {
+                if (Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(s)) is { } d) MarkDirty(d);
+                if (index.Find(s) is uint gone && gone != 0 && !File.Exists(s) && !Directory.Exists(s)) index.Remove(gone);
+            }
+            foreach (var r in op.Results) if (Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(r)) is { } d) MarkDirty(d);
+            if (op.TargetDir != null) MarkDirty(op.TargetDir);
+            PruneSelection(0);
+            return;
+        }
         PreserveView(() =>
         {
             var folders = new HashSet<string>(NameRules.PathComparer);

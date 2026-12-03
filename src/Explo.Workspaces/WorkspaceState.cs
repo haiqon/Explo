@@ -21,6 +21,8 @@ public sealed class WorkspaceState
     public bool WatchChanges { get; set; } = true;
     /// <summary>Keep a history of folder sizes (a snapshot after scans, at most hourly) for the disk timeline.</summary>
     public bool KeepTimeline { get; set; } = true;
+    /// <summary>Keep the last finished scan of large roots, so their maps open at once (checked again behind it).</summary>
+    public bool KeepSnapshots { get; set; } = true;
     /// <summary>What deleting an item looks like: 0 shredder, 1 fade, 2 none.</summary>
     public int DeleteAnimation { get; set; }
     /// <summary>Interface language (a code from L.Languages); empty follows the system.</summary>

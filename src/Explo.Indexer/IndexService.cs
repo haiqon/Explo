@@ -21,8 +21,10 @@ public sealed class IndexService
 
     public IReadOnlyList<IScanBackend> Backends => backends;
 
+    /// <param name="partial">What is found so far, while the scan runs (backends that can tell): see <see cref="IPartialScanBackend"/>.</param>
     /// <param name="platformBackends">False skips the platform backends and uses the managed walk only.</param>
-    public Task<StorageIndex> ScanAsync(string root, IProgress<long>? progress = null, CancellationToken ct = default, bool platformBackends = true)
+    public Task<StorageIndex> ScanAsync(string root, IProgress<long>? progress = null, CancellationToken ct = default, bool platformBackends = true,
+                                        Action<StorageIndex>? partial = null)
     {
         root = Path.GetFullPath(root);
         return Task.Run(() =>
@@ -32,9 +34,14 @@ public sealed class IndexService
             {
                 if (!platformBackends && b is not ManagedWalkScanner) continue;
                 if (!b.CanScan(root)) continue;
-                try { return b.Scan(root, progress, ct); }
+                try { return b is IPartialScanBackend p ? p.Scan(root, progress, partial, ct) : b.Scan(root, progress, ct); }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception ex) { last = ex; }   // fall through to the next backend
+                catch (Exception ex)
+                {
+                    // The drive or share is gone: the next backend would show it as empty.
+                    if (!Directory.Exists(root)) throw;
+                    last = ex;   // fall through to the next backend
+                }
             }
             throw new IOException(L.F("No backend could scan {0}", root), last);
         }, ct);

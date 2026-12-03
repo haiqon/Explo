@@ -35,7 +35,7 @@ public sealed partial class Stage
             if (s != seenClipboard) { seenClipboard = s; if (s != cutSequence) cutIds.Clear(); }
         }
         if (cutIds.Count > 0) WakeAt(nextClipboardCheck);
-        if (dirtyFolders.Count > 0 && !readingDirty) WakeIn(0.05f);   // more folders to re-read than one pass takes
+        if (dirtyFolders.Count > 0 && !readingDirty && ix is { Partial: false }) WakeIn(0.05f);   // more folders to re-read than one pass takes
         DrainDirty();
     }
 
@@ -60,6 +60,7 @@ public sealed partial class Stage
 
     void StopWatching()
     {
+        KeepChanged();
         watcher?.Dispose();
         watcher = null; watchError = null;
         earlyChanges.Clear(); dirtyFolders.Clear(); dirtySet.Clear();
@@ -86,6 +87,10 @@ public sealed partial class Stage
         menu = null;
         dropTarget = NoId; DropTargetPath = null;
         dirtyFolders.Clear(); dirtySet.Clear(); selectWhenIndexed.Clear();
+        if (scanning) return;   // a snapshot or a part of the map: the changes belong to the scan that still runs
+        // Explo's own operations during the scan: the scan may have passed those folders before.
+        foreach (var f in cur.duringScan.ToArray()) MarkDirty(f);
+        cur.duringScan.Clear();
         if (earlyChanges.Count > 0)
         {
             var early = earlyChanges.ToArray();
@@ -96,10 +101,11 @@ public sealed partial class Stage
 
     void OnChanges(IReadOnlyList<FsChange> batch)
     {
-        if (ix == null || scanning)
+        if (ix == null || scanning || ix.Partial)
         {
+            // Kept for the index the scan brings; a complete map on screen takes them now as well.
             if (earlyChanges.Count < 100_000) earlyChanges.AddRange(batch);
-            return;
+            if (ix == null || ix.Partial || batch.Any(c => c.Kind == ChangeKind.Rescan && NameRules.PathsEqual(Path.TrimEndingDirectorySeparator(c.Path), Path.TrimEndingDirectorySeparator(ix.RootPath)))) return;
         }
         var index = ix;
         GitAfterChanges(batch);
@@ -157,6 +163,8 @@ public sealed partial class Stage
     void MarkDirty(string folder)
     {
         if (dirtySet.Add(folder)) dirtyFolders.Add(folder);
+        if (scanning) cur.duringScan.Add(folder);
+        if (cur.sinceSaved.Count < IndexCache.MaxChanged) cur.sinceSaved.Add(folder);
     }
 
     ref bool readingDirty => ref cur.readingDirty;
@@ -169,7 +177,7 @@ public sealed partial class Stage
     /// </summary>
     void DrainDirty()
     {
-        if (readingDirty || dirtyFolders.Count == 0 || ix == null || scanning) return;
+        if (readingDirty || dirtyFolders.Count == 0 || ix == null || ix.Partial) return;
         var index = ix;
         int n = Math.Min(256, dirtyFolders.Count);
         var take = dirtyFolders.GetRange(0, n);
@@ -240,6 +248,8 @@ public sealed partial class Stage
     string WatchStatus()
     {
         if (InArchive) return L.T("read-only");
+        if (cur.snapshotAt is { } at) return scanning ? L.F("snapshot of {0}, checking", at.ToLocalTime().ToString("g")) : L.F("snapshot of {0}, not checked", at.ToLocalTime().ToString("g"));
+        if (ix is { Partial: true }) return scanning ? L.F("partial, {0:N0} found so far", Interlocked.Read(ref scanItems)) : L.T("partial, the scan was stopped");
         if (!State.WatchChanges) return L.T("not watching");
         if (watcher == null) return watchError != null ? L.F("not watching: {0}", watchError) : L.T("not watching");
         return time - lastChangeAt < 1.5f ? L.T("updating") : L.F("live · {0}", watcher.Method);
@@ -255,6 +265,7 @@ public sealed partial class Stage
         {
             // A second window does not replace the first one's saved tabs.
             if (!Secondary) SaveTabs();
+            foreach (var p in tabs) On(p, KeepChanged);
             foreach (var p in tabs) { On(p, () => { StopWatching(); scanCts?.Cancel(); }); FilesClose(p); }
             thumbCache?.Dispose();
             StopRuleWatches();

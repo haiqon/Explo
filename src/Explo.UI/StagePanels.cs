@@ -84,7 +84,7 @@ public sealed partial class Stage
             if (sr.Left > viewsR.Right + 8)
             {
                 P.Glass(sr, 16);
-                P.Circle(sr.Left + 14, sr.MidY, 3.5f, ix.Method == ScanMethod.Mft ? Theme.Ok : Theme.Warn);
+                P.Circle(sr.Left + 14, sr.MidY, 3.5f, !ix.Partial && cur.snapshotAt == null && ix.Method == ScanMethod.Mft ? Theme.Ok : Theme.Warn);
                 P.Text(stat, sr.Left + 22, sr.MidY, 11.5f, Theme.Dim);
             }
         }
@@ -101,7 +101,8 @@ public sealed partial class Stage
 
         string open = L.T("Open folder"), rescan = L.T("Rescan"), fit = L.T("Fit"), up = L.T("Up"), info = L.T("Info"), settings = L.T("Settings");
         if (ui.Button("open", Btn(W(open, 96)), open)) PickRoot();
-        if (ui.Button("rescan", Btn(W(rescan, 72)), rescan, enabled: scanRoot != null && !scanning) && scanRoot != null) Scan(scanRoot);
+        string stop = L.T("Stop");
+        if (ui.Button("rescan", Btn(Math.Max(W(rescan, 72), W(stop, 72))), scanning ? stop : rescan, enabled: scanRoot != null) && scanRoot != null) { if (scanning) StopScan(); else Scan(scanRoot); }
         if (ui.Button("fit", Btn(W(fit, 52)), fit, enabled: ix != null)) FitTo(selected, true);
         if (ui.Button("up", Btn(W(up, 44)), up, enabled: ix != null && selected != 0) && ix != null) { Select(ix.Parent[selected]); FitTo(selected, true); }
 
@@ -197,7 +198,10 @@ public sealed partial class Stage
             P.Text(L.F("{0:P1} of {1}", share, P.Fit(ix.Name[0], 140, 11.5f)), x, y, 11.5f, Theme.Dim);
             y += 18;
         }
-        if (dir) { P.Text(L.P(ix.ChildCount(id), "{0:N0} item inside|{0:N0} items inside"), x, y, 11.5f, Theme.Dim); y += 18; }
+        if (dir)
+            foreach (var line in P.Wrap(ix.Partial ? L.T("Partial result: only the largest items are listed") : L.P(ix.ChildCount(id), "{0:N0} item inside|{0:N0} items inside"), w, 11.5f).Take(3))
+            { P.Text(line, x, y, 11.5f, Theme.Dim); y += 18; }
+        if (id == 0 && ix.Denied > 0) { P.Text(P.Fit(L.F("Folders that could not be read: {0:N0}", ix.Denied), w, 11.5f), x, y, 11.5f, Theme.Warn); y += 18; }
         if (MarkFor(id) is { } mark)
         {
             P.Circle(x + 5, y, 4.5f, MarkColors[Math.Clamp(mark.Color, 0, MarkColors.Length - 1)]);
@@ -210,7 +214,8 @@ public sealed partial class Stage
 
         bool heaviest = dir && !InArchive;
         bool fast = id == 0 && CanFastScan;
-        if (dir) DrawCategories(id, x, ref y, w, r.Bottom - (heaviest ? 110 : 70) - (fast ? 40 : 0));
+        if (dir && ix.Partial) { }   // types would be those of the largest files only
+        else if (dir) DrawCategories(id, x, ref y, w, r.Bottom - (heaviest ? 110 : 70) - (fast ? 40 : 0));
         else DrawPreview(id, x, ref y, w, r.Bottom - 70);
 
         float by = r.Bottom - 50;

@@ -29,12 +29,25 @@ typedef struct ExploNodeInfo {
     int64_t  mtime;         // FILETIME ticks (100 ns since 1601), 0 if unknown
 } ExploNodeInfo;
 
-EXPLO_API int32_t     explo_api_version(void);   // return 1
+EXPLO_API int32_t     explo_api_version(void);   // return 2 since API 1.2 (explo_scan2, explo_export)
 // Scans a directory or drive root (e.g. L"C:\\" or L"D:\\Projects"). AUTO uses the MFT reader when the
 // process is elevated and the path is an NTFS volume root, else the parallel walk. progress may be NULL;
 // it is called from worker threads with the number of items found so far; returning non-zero cancels.
 typedef int32_t (*explo_progress_fn)(uint64_t items, void* user);
 EXPLO_API ExploIndex* explo_scan(const wchar_t* root, int32_t flags, explo_progress_fn progress, void* user, int32_t* error); // error: 0 ok, else Win32 error / negative engine code
+// API 1.2: the same with a number of threads for the walk (0: the default) and, while a walk runs, what it has found
+// so far, every second or two: the folders large enough to see and the 1000 largest files, parents before children
+// (parent: position in the same call, UINT32_MAX for the root). Called from one thread of the scan, never after it.
+typedef struct ExploPartialNode { uint32_t parent, dir; uint64_t size; uint32_t name_offset, name_length; } ExploPartialNode;
+typedef void (*explo_partial_fn)(const ExploPartialNode* nodes, int32_t count, const wchar_t* names, uint64_t items, void* user);
+EXPLO_API ExploIndex* explo_scan2(const wchar_t* root, int32_t flags, int32_t threads, explo_progress_fn progress, explo_partial_fn partial, void* user, int32_t* error);
+EXPLO_API uint32_t    explo_denied(const ExploIndex* ix);   // API 1.2: folders the walk could not read (0 for the MFT)
+// API 1.2: seconds: scan, then summed over the walk's threads: opening folders, reading lists, keeping records, waiting
+// for work; then building the tree and totals; last the number of threads. Returns how many were written.
+enum { EXPLO_TIMINGS = 7 };
+EXPLO_API int32_t     explo_timings(const ExploIndex* ix, double* out, int32_t cap);
+// API 1.2: every node at once into arrays of explo_count elements; returns the pool that name offsets point into.
+EXPLO_API const wchar_t* explo_export(const ExploIndex* ix, uint32_t* parent, uint32_t* first, uint32_t* kids, uint32_t* flags, uint64_t* size, uint32_t* name_offset, uint16_t* name_length);
 EXPLO_API void        explo_free(ExploIndex* ix);
 EXPLO_API int32_t     explo_method(const ExploIndex* ix);
 // Added in API 1.1: why the MFT reader was not used (e.g. "no admin: walking"), empty when it was. Returns the length.

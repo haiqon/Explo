@@ -26,6 +26,12 @@ public sealed class StorageIndex
     public TimeSpan Elapsed { get; init; }
     /// <summary>Why the fastest scanner was not used, if a backend said so (e.g. "no admin: walking").</summary>
     public string? Note { get; init; }
+    /// <summary>Folders the scan could not read (no access, or an error); their contents are not counted.</summary>
+    public int Denied { get; init; }
+    /// <summary>Where the scan's time went, as the engine measured it (the bench prints it).</summary>
+    public string? Timing { get; init; }
+    /// <summary>The scan runs on: sizes and lists are what was found so far (<see cref="MergePartial"/>).</summary>
+    public bool Partial { get; init; }
 
     public readonly Column<uint> Parent;
     public readonly Column<uint> Flags;
@@ -233,6 +239,50 @@ public sealed class StorageIndex
         return total;
     }
 
+    /// <summary>
+    /// Takes over a newer view of a scan that still runs: items keep their ids, new ones are added and sizes are the
+    /// scan's. A view lists only what is large, so a folder's size is more than its listed children, and nothing goes.
+    /// </summary>
+    public void MergePartial(StorageIndex sub)
+    {
+        using var _ = WriteLock();
+        var map = new uint[sub.Count];
+        for (uint s = 0; s < sub.Count; s++)
+        {
+            uint id = 0;
+            if (s != 0)
+            {
+                uint p = map[sub.Parent[s]];
+                if (p == NoParent) { map[s] = NoParent; continue; }
+                if (newHere.TryGetValue((p, sub.Name[s]), out var have))
+                {
+                    // Removed meanwhile (the user deleted or moved it): it does not come back.
+                    if (!IsAlive(have)) { map[s] = NoParent; continue; }
+                    id = have;
+                }
+                else
+                {
+                    id = (uint)Parent.Count;
+                    Parent.L.Add(p); Name.L.Add(sub.Name[s]); Size.L.Add(0); Flags.L.Add(sub.Flags[s] & DirFlag); kids.Add(null);
+                    (kids[(int)p] ??= new List<uint>()).Add(id);
+                    newHere[(p, sub.Name[s])] = id;
+                    LiveCount++;
+                }
+            }
+            map[s] = id;
+            Size[id] = Math.Max(Size[id], sub.Size[s]);
+        }
+        foreach (var l in kids) l?.Sort((a, b) => Size[b].CompareTo(Size[a]));
+        Version++;
+    }
+
+    /// <summary>Names of a partial index by parent: looked up for every item of every view.</summary>
+    readonly Dictionary<(uint Parent, string Name), uint> newHere = new();
+
+    /// <summary>An index of a scan that still runs, filled by <see cref="MergePartial"/>.</summary>
+    public static StorageIndex ForPartial(string rootPath, ScanMethod method) =>
+        new(rootPath, method, new[] { NoParent }, new uint[] { 0 }, new uint[] { 0 }, new[] { DirFlag }, new ulong[] { 0 }, new[] { rootPath }) { Partial = true };
+
     public void Remove(uint id)
     {
         if (id == 0 || !IsAlive(id)) return;
@@ -340,6 +390,16 @@ public interface IScanBackend
     /// <summary>True when this backend can scan the given path on this machine right now.</summary>
     bool CanScan(string root);
     StorageIndex Scan(string root, IProgress<long>? progress, CancellationToken ct);
+}
+
+/// <summary>A scanner that also tells what it has found so far while it runs.</summary>
+public interface IPartialScanBackend : IScanBackend
+{
+    /// <param name="partial">
+    /// Gets what is large enough to see, every second or two, on a thread of the scan (never after it returned): folders
+    /// with their totals so far and the largest files, parents before children. Merge it with <see cref="StorageIndex.MergePartial"/>.
+    /// </param>
+    StorageIndex Scan(string root, IProgress<long>? progress, Action<StorageIndex>? partial, CancellationToken ct);
 }
 
 /// <summary>

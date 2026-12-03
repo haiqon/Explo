@@ -35,6 +35,7 @@ public sealed partial class Stage
     {
         if (ix == null) return;
         if (InArchive) { Toast(L.T("Archives open read-only: there is nothing to clean up inside one.")); return; }
+        if (MapUnfinished()) return;
         if (!ix.IsDir(folder)) folder = ix.Parent[folder];
         var c = cleanup = new CleanupState { Pane = cur, Scope = folder, ScopePath = ix.PathOf(folder) };
         RunCleanup(c);

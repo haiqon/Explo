@@ -46,4 +46,8 @@ Write-Host '== native_smoke.exe'
     /link /DEBUG:FULL @ltcg "$out\Explo.Native.lib"
 if ($LASTEXITCODE -ne 0) { throw "smoke test build failed ($LASTEXITCODE)" }
 
+Write-Host '== walk_bench.exe'
+& cl.exe @common @opt (Join-Path $here 'tests\walk_bench.cpp') "/Fo$out\obj_test\" "/Fd$out\obj_test\vc.pdb" "/Fe$out\walk_bench.exe" /link /DEBUG:FULL @ltcg
+if ($LASTEXITCODE -ne 0) { throw "walk_bench build failed ($LASTEXITCODE)" }
+
 Write-Host "Built: $out\Explo.Native.dll, $out\Explo.Native.lib, $out\native_smoke.exe"

@@ -61,10 +61,15 @@ static_assert(sizeof(Node) == 52, "node size");
 // WarpTree's app.cpp polled from its UI timer. It counts items, forwards the count to an optional
 // callback (throttled, never re-entered concurrently) and carries a cancellation flag that the
 // scanners check between directories / MFT chunks.
+struct PartialScan;
 struct ScanProgress {
+    // Explo: what a walk has found so far, every second or two, from one thread of its own; null: not wanted.
+    void (*partial)(const PartialScan& p, void* user) = nullptr;
+    void* partialUser = nullptr;
     typedef int32_t (*Callback)(uint64_t items, void* user);
     std::atomic<uint64_t> items{0};
     std::atomic<bool> cancel{false};
+    DWORD lost = 0;            // Explo: set when a walk ended because the device went away
     Callback cb = nullptr;
     void* user = nullptr;
     std::atomic<uint64_t> lastTick{0};
@@ -97,6 +102,11 @@ struct VolScan {
     uint64_t bytesRead = 0;
     double ioSec = 0, parseSec = 0, readWall = 0; unsigned threads = 0; size_t links = 0; bool viaDisk = false, viaRecords = false; uint64_t skippedBytes = 0;
     std::wstring error;
+    // Explo: the walk: folders that could not be read, why it ended early (a Win32 error: the device is gone), and
+    // where the time went (summed over its threads, except walkWall).
+    uint32_t denied = 0;
+    DWORD lost = 0;
+    double openSec = 0, listSec = 0, recordSec = 0, waitSec = 0, walkWall = 0;
 };
 
 inline uint32_t FileTimeToUnix(uint64_t ft) {

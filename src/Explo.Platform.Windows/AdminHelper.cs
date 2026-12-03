@@ -267,10 +267,14 @@ public sealed class AdminHelper : IAdminHelper, IAdminScan
 /// <summary>A scan as the native engine returns it, before it becomes a <see cref="StorageIndex"/>; it also crosses the pipe in this form.</summary>
 internal sealed record RawScan(int Method, string Note, uint[] Parent, uint[] First, uint[] Kids, uint[] Flags, ulong[] Size, string[] Name)
 {
+    /// <summary>Of a walk; the MFT has neither, so they do not cross the pipe.</summary>
+    public int Denied { get; init; }
+    public string? Timing { get; init; }
+
     public StorageIndex ToIndex(string root, TimeSpan elapsed)
     {
         if (Name.Length > 0) Name[0] = root;
-        return new StorageIndex(root, (ScanMethod)Method, Parent, First, Kids, Flags, Size, Name) { Elapsed = elapsed, Note = Note.Length > 0 ? Note : null };
+        return new StorageIndex(root, (ScanMethod)Method, Parent, First, Kids, Flags, Size, Name) { Elapsed = elapsed, Note = Note.Length > 0 ? Note : null, Denied = Denied, Timing = Timing };
     }
 
     public void Write(BinaryWriter w)

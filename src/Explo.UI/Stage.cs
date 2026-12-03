@@ -114,6 +114,7 @@ public sealed partial class Stage : IDisposable
     ref bool firstFit => ref cur.firstFit;
 
     public bool Ready => ix != null && !scanning;
+    public string? ScanError => scanError;
     public StorageIndex? Index => ix;
 
     /// <summary>Scanning a drive with administrator rights; null when Explo has them already or the platform has no helper.</summary>
@@ -192,7 +193,12 @@ public sealed partial class Stage : IDisposable
     {
         scanCts?.Cancel();
         var cts = scanCts = new CancellationTokenSource();
+        bool other = ix == null || scanRoot != root;
+        KeepChanged();
         scanRoot = root; scanning = true; scanError = null; scanItems = 0;
+        // Nothing to keep on screen, or only part of a map: what the scan finds is shown as it goes.
+        bool fresh = other || ix!.Partial;
+        if (other) cur.snapshotAt = null;
         State.Root = root;
         bool archive = cur.isArchive = File.Exists(root) && ArchiveFormats.IsBrowsable(root);
         if (archive) StopWatching(); else StartWatching(root);
@@ -202,36 +208,139 @@ public sealed partial class Stage : IDisposable
         {
             try
             {
+                // The last finished scan is shown at once, and the disk is read behind it.
+                bool known = !fresh;
+                if (other && !archive && State.KeepSnapshots && Maps.Load(root) is { } kept)
+                {
+                    var ks = new NameSearch(kept.Index);
+                    known = true;
+                    Later(pane, () => { if (cts == scanCts) ShowSnapshot(kept, ks); });
+                }
+                DateTime began = DateTime.UtcNow;
+                int waiting = 0;
+                Action<StorageIndex>? partial = known ? null : view =>
+                {
+                    if (Interlocked.Exchange(ref waiting, 1) != 0) return;   // the last one is not on screen yet
+                    Later(pane, () => { Interlocked.Exchange(ref waiting, 0); if (cts == scanCts && scanning) ShowPartial(view); });
+                };
                 var index = archive ? await Task.Run(() => ArchiveIndex.Build(root, cts.Token), cts.Token)
-                                    : await indexer.ScanAsync(root, progress, cts.Token, State.PreferNativeEngine);
+                                    : await indexer.ScanAsync(root, progress, cts.Token, State.PreferNativeEngine, partial);
                 var s = new NameSearch(index);
                 Later(pane, () =>
                 {
                     if (cts != scanCts) return;
-                    ShowIndex(index, s);
+                    ShowIndex(index, s, began);
                 });
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { Later(pane, () => { if (cts == scanCts) { scanning = false; scanError = ex.Message; } }); }
+            catch (Exception ex) { Later(pane, () =>
+            {
+                if (cts != scanCts) return;
+                scanning = false; scanError = ex.Message;
+                // A snapshot or a part of the map stays, marked as such.
+                if (ix != null) Toast(L.F("Could not read {0}: {1}", root, ex.Message));
+            }); }
         });
     }
 
+    /// <summary>Stops the scan: what was found so far, or the snapshot, stays on screen and says so.</summary>
+    void StopScan()
+    {
+        if (!scanning) return;
+        scanCts?.Cancel(); scanCts = null;
+        scanning = false;
+        if (ix == null) scanError = L.T("The scan was stopped");
+    }
+
+    public void StopScanForTest() => Later(StopScan);
+
+    /// <summary>For what would act on items that are not there any more, or call a folder empty that only was not read yet.</summary>
+    bool MapUnfinished()
+    {
+        if (ix is not { Partial: true } && cur.snapshotAt == null) return false;
+        Toast(L.T("The map is not complete yet: wait until the scan has finished."));
+        return true;
+    }
+
+    IndexCache? maps;
+    /// <summary>The kept scans. Tests give their own folder.</summary>
+    public IndexCache Maps { get => maps ??= new IndexCache(ExploPaths.State); init => maps = value; }
+    /// <summary>Smaller maps are read faster than a snapshot is worth.</summary>
+    public int SnapshotMinItems { get; init; } = 20_000;
+
+    /// <summary>When the snapshot on screen was taken; null when the map is from the disk (tests).</summary>
+    public DateTime? SnapshotAt => cur.snapshotAt;
+
+    void ShowSnapshot(CachedIndex kept, NameSearch s)
+    {
+        TakeIndex(kept.Index, s);
+        cur.snapshotAt = kept.TakenUtc;
+        // Folders known to have changed since are read first; the scan behind it checks the rest.
+        foreach (var f in kept.Changed) MarkDirty(f);
+    }
+
+    /// <summary>What a running scan has found so far. One index takes every view, so ids, selection and camera stay.</summary>
+    void ShowPartial(StorageIndex view)
+    {
+        if (ix is { Partial: true } shown && shown.RootPath == view.RootPath) PreserveView(() => shown.MergePartial(view));
+        else if (ix == null || ix.RootPath != view.RootPath)
+        {
+            var first = StorageIndex.ForPartial(view.RootPath, view.Method);
+            first.MergePartial(view);
+            TakeIndex(first, new NameSearch(first));
+        }
+        categories.Clear();
+    }
+
     /// <summary>A finished scan replaces the tab's index.</summary>
-    void ShowIndex(StorageIndex index, NameSearch s)
+    void ShowIndex(StorageIndex index, NameSearch s, DateTime? began = null)
+    {
+        cur.snapshotAt = null;
+        scanning = false;
+        cur.sinceSaved.Clear();
+        TakeIndex(index, s);
+        SnapshotAfterScan(index);
+        KeepMap(index, began ?? DateTime.UtcNow - index.Elapsed);
+        Toast(L.P(index.Count, "{0:N0} item in {1:0.00} s ({2})|{0:N0} items in {1:0.00} s ({2})", index.Elapsed.TotalSeconds, MethodName(index.Method)));
+    }
+
+    Task? keeping;
+    /// <summary>Waits until the last finished scan is written (the bench).</summary>
+    public void FinishKeeping() => keeping?.Wait();
+
+    /// <summary>Writes the finished scan for the next time this root is opened.</summary>
+    void KeepMap(StorageIndex index, DateTime began)
+    {
+        if (!State.KeepSnapshots || index.Method == ScanMethod.Archive || index.LiveCount < SnapshotMinItems) return;
+        var store = Maps;
+        keeping = Task.Run(() =>
+        {
+            try { store.Save(index, began, index.Method == ScanMethod.Mft); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { DiagLog.Write("scan", "snapshot not kept: " + ex.Message); }
+        });
+    }
+
+    /// <summary>The tab leaves its map: folders changed since the kept scan are noted beside it.</summary>
+    void KeepChanged()
+    {
+        if (cur.sinceSaved.Count == 0 || ix == null || ix.Partial || !State.KeepSnapshots) return;
+        Maps.SaveChanged(ix.RootPath, cur.sinceSaved);
+        cur.sinceSaved.Clear();
+    }
+
+    void TakeIndex(StorageIndex index, NameSearch s)
     {
         // A rescan of the same root keeps what was selected, by path (ids are per index).
         var keep = ix != null && ix.RootPath == index.RootPath ? sel.Select(i => ix.PathOf(i)).ToArray() : Array.Empty<string>();
-        ix = index; map = new Treemap(index); search = s; scanning = false; ResetViews();
+        ix = index; map = new Treemap(index); search = s; ResetViews();
         sel.Clear(); selected = 0; hover = NoId; searchHits.Clear(); categories.Clear(); pendingScans.Clear();
         foreach (var p in keep) if (index.Find(p) is uint id) { sel.Add(id); selected = id; }
         firstFit = keep.Length == 0;
         OnIndexReplaced();
-        SnapshotAfterScan(index);
-        FindRepos();
+        if (!index.Partial) FindRepos();
         if (cur.selectOnLoad is { } want && index.Find(want) is uint wid) { sel.Clear(); sel.Add(wid); selected = wid; firstFit = false; viewFresh = true; MapFitTo(index.IsDir(wid) ? wid : index.Parent[wid], animate: false); }
-        cur.selectOnLoad = null;
+        if (!index.Partial) cur.selectOnLoad = null;
         if (cur.cameraOnLoad is { } cam) { camX = cam.x; camY = cam.y; z = tgtZ = cam.z; fly = false; firstFit = false; cur.cameraOnLoad = null; }
-        Toast(L.P(index.Count, "{0:N0} item in {1:0.00} s ({2})|{0:N0} items in {1:0.00} s ({2})", index.Elapsed.TotalSeconds, MethodName(index.Method)));
     }
 
     /// <summary>Reports synchronously (Progress&lt;T&gt; would post to a context the render thread doesn't have).</summary>

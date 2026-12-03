@@ -33,7 +33,7 @@ std::shared_ptr<VolScan> ScanTarget(const std::wstring& targetIn, bool forceWalk
     if (mftOnly) { if (note) { auto p = note->rfind(L", walking"); if (p != std::wstring::npos) note->resize(p); auto q = note->rfind(L": walking"); if (q != std::wstring::npos) note->resize(q); } return nullptr; }  // Explo: MFT or nothing
     s->nodes.clear(); s->names.clear();
     if (prog) prog->Reset();
-    if (!ScanWalk(t, *s, prog, threads)) return nullptr;
+    if (!ScanWalk(t, *s, prog, threads)) { if (prog) prog->lost = s->lost; return nullptr; }
     s->seconds = NowSec() - t0;
     return s;
 }

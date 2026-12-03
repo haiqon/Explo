@@ -47,6 +47,7 @@ public sealed partial class Stage
     {
         if (ix == null || scanRoot == null) return;
         if (InArchive) { Toast(L.T("The timeline follows folders on disk, not archives.")); return; }
+        if (MapUnfinished()) return;
         var t = timeline = new TimelineState { Pane = cur, Root = ix.RootPath };
         LoadTimeline(t);
     }

@@ -972,7 +972,7 @@ public sealed partial class Stage
     {
         var dir = Path.GetDirectoryName(it.Path) ?? "";
         var rel = Path.GetRelativePath(f.SearchRoot, dir);
-        return rel == "." ? Pane.TitleOf(f.SearchRoot) : Pane.TitleOf(f.SearchRoot) + Path.DirectorySeparatorChar + rel;
+        return rel == "." ? Pane.TitleOf(f.SearchRoot) : Path.Combine(Pane.TitleOf(f.SearchRoot), rel);
     }
 
     /// <summary>Explorer's size column: whole kilobytes, rounded up ("1 KB" for a 1-byte file).</summary>

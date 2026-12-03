@@ -11,9 +11,9 @@ namespace Explo.App;
 
 /// <summary>
 /// Headless measurements on a real folder: scan, frame times of every view (settled and while the camera
-/// flies), memory allocated per frame, search latency, and the process's memory. Nothing is written to disk
-/// but the report.
-///   Explo --bench report.txt --root &lt;folder&gt; [--size 1600x1000] [--frames 120]
+/// flies), memory allocated per frame, search latency, and the process's memory. Only the report is written,
+/// and the kept scan in the state folder (EXPLO_STATE_DIR).
+///   Explo --bench report.txt --root &lt;folder&gt; [--size 1600x1000] [--frames 120] [--scan-only]
 /// </summary>
 static class Bench
 {
@@ -41,10 +41,36 @@ static class Bench
         // Scan.
         var sw = Stopwatch.StartNew();
         stage.Scan(root);
-        while (!stage.Ready && sw.Elapsed < TimeSpan.FromMinutes(10)) { Thread.Sleep(5); stage.Frame(surface.Canvas, size[0], size[1], surface); }
-        if (!stage.Ready) { Line("scan did not finish"); File.WriteAllText(outPath, r.ToString()); return 1; }
+        string? first = null;
+        int views = 0, version = -1, seen = 0;
+        double slowest = 0;
+        while (!stage.Ready && sw.Elapsed < TimeSpan.FromMinutes(15) && stage.ScanError == null)
+        {
+            Thread.Sleep(5);
+            long a = Stopwatch.GetTimestamp();
+            stage.Frame(surface.Canvas, size[0], size[1], surface);
+            slowest = Math.Max(slowest, Stopwatch.GetElapsedTime(a).TotalMilliseconds);
+            if (stage.Index is not { } shown) continue;
+            first ??= $"{(shown.Partial ? "a part of the running scan" : "the kept scan of " + stage.SnapshotAt)}, {shown.LiveCount:N0} items, after {sw.ElapsedMilliseconds:N0} ms";
+            if (shown.Version != version) { version = shown.Version; views++; seen = shown.LiveCount; }
+        }
+        if (!stage.Ready) { Line("scan did not finish" + (stage.ScanError is { } e ? ": " + e : "")); File.WriteAllText(outPath, r.ToString()); return 1; }
         var ix = stage.Index!;
-        Line($"scan: {ix.Count:N0} items in {ix.Elapsed.TotalMilliseconds:N0} ms (until ready {sw.ElapsedMilliseconds:N0} ms), method {ix.Method}");
+        Line($"first map: {first ?? "the finished scan"}");
+        if (first != null) Line($"  {views} views until the scan was done, {seen:N0} items in the last");
+        Line($"  longest frame while scanning: {slowest:N0} ms");
+        Line($"scan: {ix.Count:N0} items in {ix.Elapsed.TotalMilliseconds:N0} ms (until ready {sw.ElapsedMilliseconds:N0} ms), method {ix.Method}, {ix.Denied:N0} folders not readable");
+        if (ix.Timing != null) Line("  " + ix.Timing);
+        if (args.Contains("--scan-only"))
+        {
+            // Writing the kept scan goes on behind the map: it is part of what is measured, and of the next run.
+            stage.FinishKeeping();
+            using var me = Process.GetCurrentProcess();
+            Line($"  kept scan written after {sw.ElapsedMilliseconds:N0} ms; peak working set {me.PeakWorkingSet64 / 1048576.0:N0} MB");
+            File.WriteAllText(outPath, r.ToString());
+            stage.Dispose();
+            return 0;
+        }
         for (int i = 0; i < 30; i++) Draw();   // first fit and warm-up (JIT, glyph caches)
 
         // Deep items to fly to: the largest file at each of a few depths.

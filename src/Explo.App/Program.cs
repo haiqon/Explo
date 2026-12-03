@@ -121,6 +121,7 @@ static class Bootstrap
             PlatformServices.Register<ITrash>(new Explo.Platform.Windows.WindowsTrash());
             Archives.OriginMark = new Explo.Platform.Windows.ZoneOriginMark();
             PlatformServices.Register<IFileIdentity>(new Explo.Platform.Windows.WindowsFileIdentity());
+            PlatformServices.Register<Explo.Indexer.IPrivateFile>(new Explo.Platform.Windows.AdminOnlyFile());
             PlatformServices.Register<IChangeWatcherFactory>(new Explo.Platform.Windows.WindowsChangeWatcherFactory());
             PlatformServices.Register<IUpdateInstaller>(new Explo.Platform.Windows.WindowsUpdater());
             PlatformServices.Register<Explo.Preview.IPreviewProvider[]>(new Explo.Preview.IPreviewProvider[] { new Explo.Platform.Windows.ShellThumbnailPreview() });
@@ -195,6 +196,19 @@ static class Shot
         if (args.Contains("--files")) return FilesShot(stage, args, Arg, root, outPath, surface, Draw);
         stage.Scan(root);
         var deadline = DateTime.UtcNow.AddMinutes(2);
+        // --scanning ms: the map while the scan runs (a part of it, or the kept scan of the state folder).
+        if (int.TryParse(Arg("--scanning", ""), out int scanMs))
+        {
+            var until = DateTime.UtcNow.AddMilliseconds(scanMs);
+            while (DateTime.UtcNow < until) { Draw(); Thread.Sleep(10); }
+            if (args.Contains("--heaviest")) { stage.OpenHeaviestForTest(); for (int i = 0; i < 40; i++) { Draw(); Thread.Sleep(20); } }
+            using var shot = surface.Snapshot();
+            using var png = shot.Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(outPath, png.ToArray());
+            File.WriteAllText(outPath + ".txt", $"items {stage.Index?.LiveCount}\npartial {stage.Index?.Partial}\nkept scan of {stage.SnapshotAt}\nready {stage.Ready}\n");
+            stage.Dispose();
+            return 0;
+        }
         while (!stage.Ready && DateTime.UtcNow < deadline) { Draw(); Thread.Sleep(10); }
         if (!stage.Ready) { File.WriteAllText(outPath + ".txt", "scan did not finish"); return 1; }
 

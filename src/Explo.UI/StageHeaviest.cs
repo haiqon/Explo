@@ -406,7 +406,8 @@ public sealed partial class Stage
         float titleW = P.Text(L.T("Heaviest files"), x, y - 2, 16, Theme.Text, true);
         bool rescan = h.Pane.scanning, updating = h.Pane.pendingScans.Count > 0 || h.Pane.readingDirty || h.Pane.dirtyFolders.Count > 0;
         long seen = Interlocked.Read(ref h.Pane.scanItems);
-        string state = rescan ? L.P((int)Math.Min(int.MaxValue, seen), "Scanning… {0:N0} item so far|Scanning… {0:N0} items so far") + (h.Pane.ix != null ? "  ·  " + L.T("showing the previous scan") : "")
+        string state = rescan ? L.P((int)Math.Min(int.MaxValue, seen), "Scanning… {0:N0} item so far|Scanning… {0:N0} items so far") + (h.Pane.ix == null ? "" : "  ·  " + (h.Pane.ix.Partial ? L.T("partial list") : L.T("showing the previous scan")))
+                     : h.Pane.ix is { Partial: true } ? L.T("partial, the scan was stopped")
                      : updating || h.Building && v.Items.Count == 0 ? L.T("Updating…")
                      : h.More ? L.F("The {0:N0} largest are shown", v.Items.Count) : L.P(v.Items.Count, "{0:N0} file|{0:N0} files");
         P.Text(P.Fit(state, r.Right - 70 - (x + titleW + 16), 12), x + titleW + 16, y - 1, 12, rescan || updating ? Theme.AccentHot : Theme.Dim);

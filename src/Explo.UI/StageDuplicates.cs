@@ -39,6 +39,7 @@ public sealed partial class Stage
     {
         if (ix == null) return;
         if (InArchive) { Toast(L.T("Duplicates are found on disk: extract the archive first.")); return; }
+        if (MapUnfinished()) return;
         if (!ix.IsDir(folder)) folder = ix.Parent[folder];
         var d = dupes = new DupesState { Pane = cur, Scope = folder, ScopePath = ix.PathOf(folder), MinSizeStep = dupes?.MinSizeStep ?? 1 };
         RunDuplicates(d);

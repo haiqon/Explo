@@ -91,6 +91,8 @@ public sealed partial class Stage
         State.InertialPan = Row("sw.inertia", L.T("Inertial panning"), L.T("The map keeps gliding briefly after you let go."), State.InertialPan);
         State.PreferNativeEngine = Row("sw.native", L.T("Use the native storage engine"), L.T("Fast NTFS indexing on Windows. Applies to the next scan."), State.PreferNativeEngine);
         State.KeepTimeline = Row("sw.timeline", L.T("Keep a size history"), L.T("A small snapshot of folder sizes after each scan (at most hourly), for the disk timeline."), State.KeepTimeline);
+        bool keep = Row("sw.maps", L.T("Keep the last scan"), L.T("A large map opens at once from its last finished scan while the disk is checked again. File names and sizes are kept in Explo's own folder; switching it off deletes them."), State.KeepSnapshots);
+        if (keep != State.KeepSnapshots) { State.KeepSnapshots = keep; if (!keep) { var store = Maps; Task.Run(store.Clear); } }
         P.Text(L.T("Delete animation"), x, y, 13.5f, Theme.Text, true);
         State.DeleteAnimation = ui.Segments("seg.delete", new SKRect(r.Right - 230, y - 6, r.Right - 8, y + 22), new[] { L.T("Shredder"), L.T("Fade"), L.T("None") }, Math.Clamp(State.DeleteAnimation, 0, 2));
         Hint(ReducedMotion && State.DeleteAnimation == 0 ? L.T("The system asks for less motion: items fade instead.") : L.T("Deleted items go through a paper shredder, fade, or just go."), r.Right - 250 - x);

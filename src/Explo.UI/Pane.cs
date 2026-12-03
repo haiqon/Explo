@@ -57,6 +57,10 @@ sealed class Pane
     public bool adminScanning, fastScanOk;
     public string? fastScanFor;
     public long scanItems;
+    /// <summary>The map is a kept scan from this time; null once the disk was read again.</summary>
+    public DateTime? snapshotAt;
+    /// <summary>Folders that changed while a scan ran (read again in its index), and since the last kept scan.</summary>
+    public readonly HashSet<string> duringScan = new(NameRules.PathComparer), sinceSaved = new(NameRules.PathComparer);
     public CancellationTokenSource? scanCts;
     public bool firstFit;
     /// <summary>A restored or duplicated tab selects this path once its index is in.</summary>
