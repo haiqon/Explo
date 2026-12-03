@@ -25,8 +25,11 @@ public sealed class WorkspaceState
     public int DeleteAnimation { get; set; }
     /// <summary>Interface language (a code from L.Languages); empty follows the system.</summary>
     public string Language { get; set; } = "";
-    /// <summary>Windows: ask for administrator rights at every start (fast NTFS scan of whole drives).</summary>
-    public bool RunAsAdmin { get; set; } = true;
+    /// <summary>
+    /// Windows: ask for administrator rights at every start. Off by default: single tasks ask when they need them. The
+    /// setting before 0.2.3 (RunAsAdmin, on by default and saved by every start) is not read any more.
+    /// </summary>
+    public bool AlwaysAdmin { get; set; }
     /// <summary>Look for a newer release at most once a day (Settings → General).</summary>
     public bool CheckUpdates { get; set; } = true;
     /// <summary>When the last update check finished (UTC).</summary>

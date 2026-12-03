@@ -94,6 +94,7 @@ public sealed partial class Stage
 
         // Tools
         Add("tool.search", L.T("Search"), L.T("Tools"), () => searchFocus = true, "Ctrl+F", has, "find filter");
+        if (CanFastScan) Add("tool.fastscan", L.T("Fast scan (administrator)"), L.T("Tools"), FastScan, "", true, "admin mft ntfs rescan drive elevate");
         Add("tool.heaviest", L.T("Heaviest files…"), L.T("Tools"), () => OpenHeaviest(ix != null ? selected : 0), "", !InArchive && cur.files == null && (ix != null || scanRoot != null), "largest biggest big files size space");
         Add("tool.dupes", L.T("Find duplicates…"), L.T("Tools"), () => FindDuplicates(0), "", disk, "same identical copies");
         Add("tool.cleanup", L.T("Clean up…"), L.T("Tools"), () => OpenCleanup(0), "", disk, "junk cache free space");

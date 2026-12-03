@@ -95,10 +95,10 @@ public sealed partial class Stage
         State.DeleteAnimation = ui.Segments("seg.delete", new SKRect(r.Right - 230, y - 6, r.Right - 8, y + 22), new[] { L.T("Shredder"), L.T("Fade"), L.T("None") }, Math.Clamp(State.DeleteAnimation, 0, 2));
         Hint(ReducedMotion && State.DeleteAnimation == 0 ? L.T("The system asks for less motion: items fade instead.") : L.T("Deleted items go through a paper shredder, fade, or just go."), r.Right - 250 - x);
         if (OperatingSystem.IsWindows())
-            State.RunAsAdmin = Row("sw.admin", L.T("Run as administrator"),
+            State.AlwaysAdmin = Row("sw.admin", L.T("Run as administrator"),
                 (shell.IsElevated ? L.T("Now running as administrator.") : L.T("Now running with normal rights."))
-                + " " + L.T("Asks Windows for administrator rights at every start, so the fast NTFS scan reads whole drives. Applies at the next start. Files can't be dragged in from Explorer while Explo runs as administrator."),
-                State.RunAsAdmin);
+                + " " + L.T("Not needed for everyday use: a fast drive scan or a refused file task asks for the rights on its own. Applies at the next start. Files can't be dragged in from Explorer while Explo runs as administrator."),
+                State.AlwaysAdmin);
         State.CheckUpdates = Row("sw.updates", L.T("Check for updates"),
             L.T("Once a day Explo asks GitHub for a newer release and offers to install it. Nothing about you is sent.")
             + (UpdateStatus.Length > 0 ? " " + UpdateStatus : ""), State.CheckUpdates);

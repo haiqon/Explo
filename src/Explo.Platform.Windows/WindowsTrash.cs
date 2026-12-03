@@ -48,6 +48,8 @@ public sealed class WindowsTrash : ITrash
             fFlags = FofAllowUndo | FofNoConfirmation | FofNoErrorUi | FofSilent | FofWantNukeWarning,
         };
         int rc = SHFileOperationW(ref op);
+        // 5 ERROR_ACCESS_DENIED, 0x78 DE_ACCESSDENIEDSRC: administrator rights can get past these.
+        if (rc is 5 or 0x78) throw new UnauthorizedAccessException(L.F("Windows could not move \"{0}\" to the Recycle Bin (code 0x{1:X}).", Path.GetFileName(full), rc));
         if (rc != 0 || op.fAnyOperationsAborted) throw new IOException(L.F("Windows could not move \"{0}\" to the Recycle Bin (code 0x{1:X}).", Path.GetFileName(full), rc));
         if (NameRules.Exists(full)) throw new IOException(L.F("\"{0}\" is still there; the Recycle Bin did not take it.", Path.GetFileName(full)));
         var token = FindRecord(full, before, dir);

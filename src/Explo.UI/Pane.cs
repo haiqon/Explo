@@ -53,6 +53,9 @@ sealed class Pane
     public NameSearch? search;
     public string? scanRoot, scanError;
     public bool scanning;
+    // the fast scan with administrator rights: under way (or asking), and whether the root is a drive it can read
+    public bool adminScanning, fastScanOk;
+    public string? fastScanFor;
     public long scanItems;
     public CancellationTokenSource? scanCts;
     public bool firstFit;

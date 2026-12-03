@@ -49,10 +49,14 @@ static class Program
         if (args.Length >= 2 && args[0] == "--bench")
             return Bench.Run(args);
 
-        // Administrator rights (Settings → General): the elevated copy takes over and this one ends. Declined:
+        // The administrator helper: started by a running Explo for one drive scan or one file task (AdminHelper.cs).
+        if (args.Length >= 1 && args[0] == "--admin-helper")
+            return OperatingSystem.IsWindows() ? Explo.Platform.Windows.AdminHelper.Main(args) : 2;
+
+        // Administrator rights at every start (Settings → General, off by default): the elevated copy takes over and this one ends. Declined:
         // Explo starts with normal rights. --no-elevate skips it once.
         if (OperatingSystem.IsWindows() && !args.Contains("--elevated") && !args.Contains("--no-elevate")
-            && WorkspaceState.Load().RunAsAdmin && !Explo.Platform.Windows.Elevation.IsElevated
+            && WorkspaceState.Load().AlwaysAdmin && !Explo.Platform.Windows.Elevation.IsElevated
             && Explo.Platform.Windows.Elevation.Relaunch(args)) return 0;
 
         if (OperatingSystem.IsWindows()) DiagLog.Rights = Explo.Platform.Windows.Elevation.IsElevated ? "elevated" : "normal";
@@ -125,6 +129,12 @@ static class Bootstrap
             PlatformServices.Register<Explo.Shell.IFileIcons>(new Explo.Platform.Windows.WindowsFileIcons());
             PlatformServices.Register<Explo.Shell.ILinkResolver>(new Explo.Platform.Windows.WindowsLinkResolver());
             PlatformServices.Register<Explo.Shell.IFolderAccess>(new Explo.Platform.Windows.WindowsFolderAccess());
+            if (!Explo.Platform.Windows.Elevation.IsElevated)
+            {
+                var admin = new Explo.Platform.Windows.AdminHelper();
+                PlatformServices.Register<IAdminHelper>(admin);
+                PlatformServices.Register<IAdminScan>(admin);
+            }
             PlatformServices.Register<Explo.Shell.IRecycleBin>(new Explo.Platform.Windows.WindowsRecycleBin());
             if (Explo.Platform.Windows.NativeScanBackend.Available)
                 PlatformServices.Register<IScanBackend[]>(new IScanBackend[] { new Explo.Platform.Windows.NativeScanBackend() });

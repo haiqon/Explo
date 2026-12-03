@@ -28,6 +28,14 @@ public sealed unsafe class NativeScanBackend : IScanBackend
     public StorageIndex Scan(string root, IProgress<long>? progress, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
+        return ScanRaw(root, 0, progress, ct).ToIndex(root, sw.Elapsed);
+    }
+
+    /// <summary>For <see cref="ScanRaw"/>: read the MFT or fail, never walk.</summary>
+    internal const int MftOnly = 2;
+
+    internal static RawScan ScanRaw(string root, int flagsForScan, IProgress<long>? progress, CancellationToken ct)
+    {
         var state = new ProgressState(progress, ct);
         var handle = GCHandle.Alloc(state);
         IntPtr ix;
@@ -35,7 +43,7 @@ public sealed unsafe class NativeScanBackend : IScanBackend
         try
         {
             fixed (char* r = root)
-                ix = explo_scan(r, 0, &OnProgress, GCHandle.ToIntPtr(handle), &err);
+                ix = explo_scan(r, flagsForScan, &OnProgress, GCHandle.ToIntPtr(handle), &err);
         }
         finally { handle.Free(); }
         ct.ThrowIfCancellationRequested();
@@ -59,14 +67,9 @@ public sealed unsafe class NativeScanBackend : IScanBackend
                     name[i] = new string(buf, 0, Math.Min(len, buf.Length - 1));
                 }
             }
-            if (n > 0) name[0] = root;
             string note;
             fixed (char* nb = buf) { int len = explo_note(ix, nb, buf.Length); note = new string(buf, 0, Math.Min(len, buf.Length - 1)); }
-            return new StorageIndex(root, (ScanMethod)explo_method(ix), parent, first, kids, flags, size, name)
-            {
-                Elapsed = sw.Elapsed,
-                Note = note.Length > 0 ? note : null,
-            };
+            return new RawScan(explo_method(ix), note, parent, first, kids, flags, size, name);
         }
         finally { explo_free(ix); }
     }

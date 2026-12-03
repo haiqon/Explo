@@ -324,6 +324,15 @@ public sealed class Column<T>
     public int Count => L.Count;
 }
 
+/// <summary>A faster scan of a whole drive that needs administrator rights, asked for each time.</summary>
+public interface IAdminScan
+{
+    /// <summary>The path is a drive this helper can read faster with administrator rights.</summary>
+    bool CanScan(string root);
+    /// <summary>Asks for permission and scans. Null when the user said no.</summary>
+    StorageIndex? Scan(string root, IProgress<long>? progress, CancellationToken ct);
+}
+
 /// <summary>A scanner that produces a <see cref="StorageIndex"/>. Platform backends implement this.</summary>
 public interface IScanBackend
 {

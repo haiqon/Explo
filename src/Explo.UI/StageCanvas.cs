@@ -370,6 +370,7 @@ public sealed partial class Stage
             P.Fill(new SKRect(cx - 120, cy + 66, cx + 120, cy + 70), 2, Theme.Ctl);
             P.Fill(new SKRect(cx - 120 + 200 * t, cy + 66, cx - 80 + 200 * t, cy + 70), 2, Theme.Accent);
             WakeIn(1 / 30f);
+            if (CanFastScan && ui.Button("fastscan0", new SKRect(cx - 130, r.Bottom + 14, cx + 130, r.Bottom + 48), L.T("Fast scan (administrator)"))) FastScan();
         }
         else if (scanError != null)
         {

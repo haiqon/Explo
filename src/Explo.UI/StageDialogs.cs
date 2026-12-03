@@ -137,6 +137,12 @@ public sealed partial class Stage : IOperationPrompts
                     new() { Label = L.T("Try again"), Primary = true, Result = (int)ErrorChoice.Retry },
                 },
             };
+            if (op.CanUseAdmin)
+            {
+                d.Body += "\n" + L.T("Windows asks for permission, and only this task gets administrator rights.");
+                d.Buttons[^1].Primary = false;
+                d.Buttons.Add(new() { Label = L.T("Continue as administrator"), Primary = true, Result = (int)ErrorChoice.Admin });
+            }
             d.Done = r => tcs.TrySetResult(r < 0 ? ErrorChoice.Cancel : (ErrorChoice)r);
             Show(d, op);
         });
@@ -445,6 +451,9 @@ public sealed partial class Stage : IOperationPrompts
             case "delete": AskDeletePermanently(); break;
             case "properties": ShowProperties(); break;
             case "duplicate": Duplicate(); break;
+            case "refused":
+                _ = ResolveError(new FileOperation { CanUseAdmin = true }, ix.PathOf(selected), new UnauthorizedAccessException($"Access to the path '{ix.PathOf(selected)}' is denied."));
+                break;
             case "conflict":
                 {
                     var p = ix.PathOf(selected);

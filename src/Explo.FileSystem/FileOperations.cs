@@ -12,8 +12,11 @@ namespace Explo.FileSystem;
 public enum OpKind { Copy, Move, Rename, Duplicate, NewFolder, NewFile, Trash, Delete, Undo, Extract, Compress, TestArchive }
 public enum OpState { Queued, Running, Done, Failed, Cancelled }
 public enum ConflictChoice { Replace, Skip, KeepBoth, Cancel }
-/// <summary>What to do about an item that failed. SkipAll skips this and every later failure of the operation.</summary>
-public enum ErrorChoice { Retry, Skip, Cancel, SkipAll }
+/// <summary>
+/// What to do about an item that failed. SkipAll skips this and every later failure of the operation; Admin goes on
+/// with administrator rights (offered when <see cref="FileOperation.CanUseAdmin"/>).
+/// </summary>
+public enum ErrorChoice { Retry, Skip, Cancel, SkipAll, Admin }
 
 /// <summary>An item already sits where another is going.</summary>
 public sealed record Conflict(string Source, string Target, bool SourceIsDir, long SourceSize, DateTime SourceTime,
@@ -74,6 +77,8 @@ public sealed class FileOperation
     public IOperationPrompts? Asker { get; internal set; }
     /// <summary>The operation is waiting for an answer to a conflict or an error.</summary>
     public bool AwaitingAnswer { get; internal set; }
+    /// <summary>The error being asked about is a refused access that <see cref="ErrorChoice.Admin"/> can get past.</summary>
+    public bool CanUseAdmin { get; set; }
     readonly List<OpFailure> failures = new();
     readonly List<string> completed = new();
     /// <summary>Items that failed (skipped after an error, or not reached because the operation failed).</summary>
@@ -164,7 +169,6 @@ public sealed class FileOperationQueue : IDisposable
     readonly Channel<FileOperation> channel = Channel.CreateUnbounded<FileOperation>();
     readonly List<FileOperation> all = new();
     readonly Task worker;
-    const int Buffer = 1 << 20;
 
     /// <summary>Raised (on the worker thread) whenever an operation changes state or makes progress.</summary>
     public event Action<FileOperation>? Changed;
@@ -176,6 +180,9 @@ public sealed class FileOperationQueue : IDisposable
     }
 
     public ITrash? Trash => trash;
+
+    /// <summary>Does refused steps with administrator rights, when the user allows it; null where there is none.</summary>
+    public IAdminHelper? AdminHelper { get; set; } = PlatformServices.Get<IAdminHelper>();
 
     public IReadOnlyList<FileOperation> Operations { get { lock (all) return all.ToArray(); } }
 
@@ -305,14 +312,15 @@ public sealed class FileOperationQueue : IDisposable
             if (op.Cts.IsCancellationRequested) { op.State = OpState.Cancelled; Changed?.Invoke(op); continue; }
             op.State = OpState.Running; op.Clock.Start();
             Changed?.Invoke(op);
+            var ctx = new Ctx(this, op);
             try
             {
-                var ctx = new Ctx(this, op);
                 await Execute(ctx);
                 op.State = op.Cts.IsCancellationRequested ? OpState.Cancelled : OpState.Done;
             }
             catch (OperationCanceledException) { op.State = OpState.Cancelled; }
             catch (Exception ex) { op.State = OpState.Failed; op.Error = ex.Message; }
+            finally { ctx.Admin?.Dispose(); }   // administrator rights last for one task
             op.Clock.Stop(); op.Current = null;
             Changed?.Invoke(op);
         }
@@ -325,6 +333,8 @@ public sealed class FileOperationQueue : IDisposable
         public readonly FileOperation Op = op;
         public ConflictChoice? AllConflicts;
         public bool SkipAllErrors;
+        /// <summary>The administrator helper the user allowed for this operation.</summary>
+        public IAdminSession? Admin;
         public CancellationToken Ct => Op.Cts.Token;
         long lastReport;
         public void Progress(bool force = false)
@@ -397,26 +407,50 @@ public sealed class FileOperationQueue : IDisposable
     /// <summary>
     /// Runs an action, asking Retry / Skip / Cancel when it fails. Returns false when skipped. A skipped
     /// <paramref name="item"/> (source and destination folder of a copy or move) is kept for "Retry failed".
+    /// <paramref name="admin"/> is the same action as a step for the administrator helper: when access was refused the
+    /// user can allow it, for this operation only; <paramref name="viaAdmin"/> then gets what the step returned.
     /// </summary>
-    async Task<bool> Guard(Ctx c, string path, Action action, (string Source, string TargetDir)? item = null)
+    async Task<bool> Guard(Ctx c, string path, Action action, (string Source, string TargetDir)? item = null,
+                           AdminStep? admin = null, Action<TrashToken?>? viaAdmin = null)
     {
         while (true)
         {
             c.Ct.ThrowIfCancellationRequested();
+            Exception ex;
             try { action(); return true; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && ex is not OperationCanceledException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ex = e; }
+            bool offer = Refused(ex) && admin != null && c.Admin == null && AdminHelper != null;
+            if (Refused(ex) && admin != null && c.Admin is { } session)
             {
-                if (c.SkipAllErrors) { Failed(ex); return false; }
-                c.Op.Current = path;
-                ErrorChoice choice;
-                c.Op.AwaitingAnswer = true; c.Progress(true);
-                try { choice = await PromptsFor(c.Op).ResolveError(c.Op, path, ex); }
-                finally { c.Op.AwaitingAnswer = false; c.Progress(true); }
-                if (choice == ErrorChoice.SkipAll) c.SkipAllErrors = true;
-                if (choice is ErrorChoice.Skip or ErrorChoice.SkipAll) { Failed(ex); return false; }
-                if (choice == ErrorChoice.Cancel) { c.Op.Cts.Cancel(); throw new OperationCanceledException(); }
+                try
+                {
+                    var result = session.Run(admin, n => { c.Op.AddBytes(n); c.Progress(); }, c.Ct);
+                    viaAdmin?.Invoke(result);
+                    return true;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ex = e; }
             }
+            if (c.SkipAllErrors) { Failed(ex); return false; }
+            c.Op.Current = path;
+            ErrorChoice choice;
+            c.Op.CanUseAdmin = offer;
+            c.Op.AwaitingAnswer = true; c.Progress(true);
+            try { choice = await PromptsFor(c.Op).ResolveError(c.Op, path, ex); }
+            finally { c.Op.AwaitingAnswer = false; c.Op.CanUseAdmin = false; c.Progress(true); }
+            if (choice == ErrorChoice.Admin && offer)
+            {
+                // Declined or not started: the question comes again, with the other answers.
+                try { c.Admin = AdminHelper!.Start(c.Ct); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { DiagLog.Write("admin", "helper did not start: " + e.Message); }
+                continue;
+            }
+            if (choice == ErrorChoice.SkipAll) c.SkipAllErrors = true;
+            if (choice is ErrorChoice.Skip or ErrorChoice.SkipAll) { Failed(ex); return false; }
+            if (choice == ErrorChoice.Cancel) { c.Op.Cts.Cancel(); throw new OperationCanceledException(); }
         }
+
+        // Moving a folder reports a refused access as an IOException with code 5.
+        static bool Refused(Exception ex) => ex is UnauthorizedAccessException || ex.HResult == unchecked((int)0x80070005);
 
         void Failed(Exception ex)
         {
@@ -448,12 +482,12 @@ public sealed class FileOperationQueue : IDisposable
         if (trash != null && trash.CanTrash(target))
         {
             TrashToken? token = null;
-            if (!await Guard(c, target, () => token = trash.MoveToTrash(target), item)) return false;
+            if (!await Guard(c, target, () => token = trash.MoveToTrash(target), item, new(AdminVerb.Trash, target), k => token = k)) return false;
             c.Op.UndoSteps.Add(new UndoTrashed(token!));
             return true;
         }
         c.Op.Irreversible = true;
-        return await Guard(c, target, () => DeleteTree(target, c.Ct), item);
+        return await Guard(c, target, () => FileWork.DeleteTree(target, c.Ct), item, new(AdminVerb.Delete, target));
     }
 
     // ---------- copy / move ----------
@@ -558,7 +592,7 @@ public sealed class FileOperationQueue : IDisposable
         if (srcDir)
         {
             bool created = !Directory.Exists(dst);
-            if (!await Guard(c, dst, () => Directory.CreateDirectory(dst), item)) return null;
+            if (!await Guard(c, dst, () => Directory.CreateDirectory(dst), item, new(AdminVerb.CreateFolder, dst))) return null;
             if (created && record) c.Op.UndoSteps.Add(new UndoCreated(dst));
             c.Op.DoneItems++;
             foreach (var e in FsReader.List(src))
@@ -566,11 +600,11 @@ public sealed class FileOperationQueue : IDisposable
                 if (e.IsLink && e.IsDirectory) continue;           // never follow junctions
                 await CopyItem(c, Path.Combine(src, e.Name), Path.Combine(dst, e.Name), record: !created);
             }
-            await Guard(c, dst, () => Directory.SetLastWriteTimeUtc(dst, Directory.GetLastWriteTimeUtc(src)));
+            await Guard(c, dst, () => Directory.SetLastWriteTimeUtc(dst, Directory.GetLastWriteTimeUtc(src)), admin: new(AdminVerb.StampFolder, dst, src));
             return dst;
         }
         c.Op.Current = src;
-        bool ok = await Guard(c, src, () => CopyFile(c, src, dst), item);
+        bool ok = await Guard(c, src, () => FileWork.CopyFile(src, dst, n => { c.Op.AddBytes(n); c.Progress(); }, c.Ct), item, new(AdminVerb.CopyFile, src, dst));
         if (ok && record) c.Op.UndoSteps.Add(new UndoCreated(dst));
         c.Op.DoneItems++;
         c.Progress();
@@ -578,39 +612,6 @@ public sealed class FileOperationQueue : IDisposable
     }
 
     static long SafeLength(string p) { try { return new FileInfo(p).Length; } catch (IOException) { return 0; } }
-
-    void CopyFile(Ctx c, string src, string dst)
-    {
-        long written = 0;
-        try
-        {
-            using (var input = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, Buffer, FileOptions.SequentialScan))
-            using (var output = new FileStream(dst, FileMode.CreateNew, FileAccess.Write, FileShare.None, Buffer, FileOptions.SequentialScan))
-            {
-                output.SetLength(input.Length);
-                var buf = new byte[Buffer];
-                int n;
-                while ((n = input.Read(buf, 0, buf.Length)) > 0)
-                {
-                    c.Ct.ThrowIfCancellationRequested();
-                    output.Write(buf, 0, n);
-                    written += n; c.Op.AddBytes(n);
-                    c.Progress();
-                }
-                output.SetLength(written);
-            }
-            File.SetAttributes(dst, File.GetAttributes(src) & ~FileAttributes.ReadOnly);
-            File.SetLastWriteTimeUtc(dst, File.GetLastWriteTimeUtc(src));
-            if (File.GetAttributes(src).HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(dst, File.GetAttributes(dst) | FileAttributes.ReadOnly);
-        }
-        catch
-        {
-            // A half-written file is never left behind (cancel or failure).
-            c.Op.AddBytes(-written);
-            try { if (File.Exists(dst)) File.Delete(dst); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            throw;
-        }
-    }
 
     async Task<string?> MoveTop(Ctx c, string src, string dst)
     {
@@ -648,7 +649,7 @@ public sealed class FileOperationQueue : IDisposable
             {
                 // Merge: move each child in, then remove the emptied source folder.
                 foreach (var e in FsReader.List(src)) await MoveItem(c, Path.Combine(src, e.Name), Path.Combine(dst, e.Name));
-                if (!FsReader.List(src).Any()) await Guard(c, src, () => Directory.Delete(src), item);
+                if (!FsReader.List(src).Any()) await Guard(c, src, () => Directory.Delete(src), item, new(AdminVerb.DeleteEmptyFolder, src));
                 return dst;
             }
             else if (!await Displace(c, dst, item)) return null;
@@ -657,7 +658,7 @@ public sealed class FileOperationQueue : IDisposable
         if (NameRules.SameVolume(src, dst))
         {
             long size = srcDir ? 0 : SafeLength(src);
-            bool ok = await Guard(c, src, () => { if (srcDir) Directory.Move(src, dst); else File.Move(src, dst); }, item);
+            bool ok = await Guard(c, src, () => { if (srcDir) Directory.Move(src, dst); else File.Move(src, dst); }, item, new(AdminVerb.Move, src, dst));
             if (!ok) return null;
             c.Op.UndoSteps.Add(new UndoMoved(src, dst));
             c.Op.AddBytes(srcDir ? Measure(dst, c.Ct).bytes : size);
@@ -668,7 +669,7 @@ public sealed class FileOperationQueue : IDisposable
         if (srcDir)
         {
             bool created = !Directory.Exists(dst);
-            if (!await Guard(c, dst, () => Directory.CreateDirectory(dst), item)) return null;
+            if (!await Guard(c, dst, () => Directory.CreateDirectory(dst), item, new(AdminVerb.CreateFolder, dst))) return null;
             if (created) c.Op.UndoSteps.Add(new UndoCreated(dst));
             c.Op.DoneItems++;
             foreach (var e in FsReader.List(src))
@@ -676,9 +677,9 @@ public sealed class FileOperationQueue : IDisposable
                 if (e.IsLink && e.IsDirectory) continue;   // a junction is never followed; it stays in the source
                 await MoveItem(c, Path.Combine(src, e.Name), Path.Combine(dst, e.Name));
             }
-            await Guard(c, dst, () => Directory.SetLastWriteTimeUtc(dst, Directory.GetLastWriteTimeUtc(src)));
+            await Guard(c, dst, () => Directory.SetLastWriteTimeUtc(dst, Directory.GetLastWriteTimeUtc(src)), admin: new(AdminVerb.StampFolder, dst, src));
             // The source folder goes only when everything in it went.
-            if (!FsReader.List(src).Any()) await Guard(c, src, () => { new DirectoryInfo(src).Attributes = FileAttributes.Directory; Directory.Delete(src); }, item);
+            if (!FsReader.List(src).Any()) await Guard(c, src, () => { new DirectoryInfo(src).Attributes = FileAttributes.Directory; Directory.Delete(src); }, item, new(AdminVerb.DeleteEmptyFolder, src));
             return dst;
         }
         // A file across volumes: copy, and only once the copy is whole, delete the original.
@@ -689,7 +690,7 @@ public sealed class FileOperationQueue : IDisposable
     /// <summary>The second half of a move across volumes: the copy is whole, so the original goes.</summary>
     async Task<string?> DeleteOriginal(Ctx c, string src, string copied, (string, string) item)
     {
-        if (!await Guard(c, src, () => { File.SetAttributes(src, File.GetAttributes(src) & ~FileAttributes.ReadOnly); File.Delete(src); }, item))
+        if (!await Guard(c, src, () => { File.SetAttributes(src, File.GetAttributes(src) & ~FileAttributes.ReadOnly); File.Delete(src); }, item, new(AdminVerb.Delete, src)))
         {
             c.Op.AddCopiedOnly(src, copied);
             c.Op.UndoSteps.Add(new UndoCreated(copied));   // the copy stays; the original was not removed
@@ -722,7 +723,7 @@ public sealed class FileOperationQueue : IDisposable
         bool caseOnly = NameRules.PathsEqual(src, dst);
         if (!caseOnly && NameRules.Exists(dst)) throw new IOException(L.F("\"{0}\" already exists here.", name));
         bool dir = Directory.Exists(src);
-        await Guard(c, src, () =>
+        bool renamed = await Guard(c, src, () =>
         {
             if (caseOnly && OperatingSystem.IsWindows())
             {
@@ -732,7 +733,8 @@ public sealed class FileOperationQueue : IDisposable
             }
             else if (dir) Directory.Move(src, dst);
             else File.Move(src, dst);
-        });
+        }, admin: new(AdminVerb.Move, src, dst));
+        if (!renamed) return;
         c.Op.UndoSteps.Add(new UndoMoved(src, dst));
         c.Op.Results.Add(dst);
         c.Op.DoneItems = c.Op.TotalItems = 1;
@@ -744,11 +746,12 @@ public sealed class FileOperationQueue : IDisposable
         var name = folder ? (string.IsNullOrWhiteSpace(c.Op.NewName) ? "New folder" : c.Op.NewName!.Trim()) : NameRules.NoteFileName(c.Op.NewName ?? "");
         if (NameRules.Validate(name) is { } why) throw new IOException(why);
         string path = NameRules.Unique(parent, name);
-        await Guard(c, path, () =>
+        bool made = await Guard(c, path, () =>
         {
             if (folder) Directory.CreateDirectory(path);
             else using (new FileStream(path, FileMode.CreateNew, FileAccess.Write)) { }
-        });
+        }, admin: new(folder ? AdminVerb.CreateFolder : AdminVerb.CreateFile, path));
+        if (!made) return;
         c.Op.UndoSteps.Add(new UndoCreated(path));
         c.Op.Results.Add(path);
         c.Op.DoneItems = c.Op.TotalItems = 1;
@@ -766,7 +769,7 @@ public sealed class FileOperationQueue : IDisposable
             if (!trash.CanTrash(p)) throw new IOException(L.F("\"{0}\" cannot go to the {1}; delete it permanently instead.", Path.GetFileName(p), trash.DisplayName));
             c.Op.Current = p;
             TrashToken? token = null;
-            if (await Guard(c, p, () => token = trash.MoveToTrash(p))) c.Op.UndoSteps.Add(new UndoTrashed(token!));
+            if (await Guard(c, p, () => token = trash.MoveToTrash(p), admin: new(AdminVerb.Trash, p), viaAdmin: k => token = k)) c.Op.UndoSteps.Add(new UndoTrashed(token!));
             c.Op.DoneItems++;
             c.Progress();
         }
@@ -780,32 +783,8 @@ public sealed class FileOperationQueue : IDisposable
         {
             c.Ct.ThrowIfCancellationRequested();
             if (!NameRules.Exists(p)) continue;
-            await Guard(c, p, () => DeleteTree(p, c.Ct, c));
+            await Guard(c, p, () => FileWork.DeleteTree(p, c.Ct, (n, items) => { c.Op.AddBytes(n); c.Op.DoneItems += items; c.Progress(); }), admin: new(AdminVerb.Delete, p));
         }
-    }
-
-    /// <summary>Deletes a file or folder tree. Links inside are removed, never followed.</summary>
-    static void DeleteTree(string path, CancellationToken ct, Ctx? c = null)
-    {
-        if (File.Exists(path))
-        {
-            long len = SafeLength(path);
-            File.SetAttributes(path, FileAttributes.Normal);
-            File.Delete(path);
-            if (c != null) { c.Op.AddBytes(len); c.Op.DoneItems++; c.Progress(); }
-            return;
-        }
-        if (!Directory.Exists(path)) return;
-        var info = new DirectoryInfo(path);
-        if (info.LinkTarget != null || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) { Directory.Delete(path); return; }
-        foreach (var e in FsReader.List(path))
-        {
-            ct.ThrowIfCancellationRequested();
-            DeleteTree(Path.Combine(path, e.Name), ct, c);
-        }
-        info.Attributes = FileAttributes.Directory;
-        Directory.Delete(path);
-        if (c != null) { c.Op.DoneItems++; c.Progress(); }
     }
 
     // ---------- archives ----------
@@ -872,7 +851,7 @@ public sealed class FileOperationQueue : IDisposable
         }
         finally
         {
-            try { DeleteTree(staging, CancellationToken.None); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            try { FileWork.DeleteTree(staging, CancellationToken.None); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
 
@@ -956,19 +935,19 @@ public sealed class FileOperationQueue : IDisposable
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(m.From)!);
                         if (Directory.Exists(m.To)) Directory.Move(m.To, m.From); else File.Move(m.To, m.From);
-                    });
+                    }, admin: new(AdminVerb.Move, m.To, m.From));
                     break;
                 case UndoCreated cr:
                     c.Op.Current = cr.Path;
                     if (!NameRules.Exists(cr.Path)) break;
                     if (trash == null || !trash.CanTrash(cr.Path)) throw new IOException(L.F("\"{0}\" cannot be sent to the trash, so undo leaves it.", Path.GetFileName(cr.Path)));
-                    await Guard(c, cr.Path, () => trash.MoveToTrash(cr.Path));
+                    await Guard(c, cr.Path, () => trash.MoveToTrash(cr.Path), admin: new(AdminVerb.Trash, cr.Path));
                     break;
                 case UndoTrashed t:
                     c.Op.Current = t.Token.OriginalPath;
                     if (trash == null) break;
                     bool ok = false;
-                    await Guard(c, t.Token.OriginalPath, () => ok = trash.Restore(t.Token));
+                    await Guard(c, t.Token.OriginalPath, () => ok = trash.Restore(t.Token), admin: new(AdminVerb.Restore, t.Token.OriginalPath, Token: t.Token), viaAdmin: _ => ok = true);
                     if (!ok) throw new IOException(L.F("\"{0}\" could not be restored from the {1} (it was removed there, or its place is taken).", Path.GetFileName(t.Token.OriginalPath), trash.DisplayName));
                     c.Op.Results.Add(t.Token.OriginalPath);
                     break;

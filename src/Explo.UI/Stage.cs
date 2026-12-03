@@ -116,6 +116,78 @@ public sealed partial class Stage : IDisposable
     public bool Ready => ix != null && !scanning;
     public StorageIndex? Index => ix;
 
+    /// <summary>Scanning a drive with administrator rights; null when Explo has them already or the platform has no helper.</summary>
+    public IAdminScan? AdminScan { get; init; } = PlatformServices.Get<IAdminScan>();
+
+    /// <summary>The tab shows (or is reading) a drive that the fast scan could read, and this index is not from it.</summary>
+    public bool CanFastScan
+    {
+        get
+        {
+            if (AdminScan == null || scanRoot == null || cur.isArchive || cur.adminScanning || !State.PreferNativeEngine) return false;
+            if (!scanning && ix?.Method == ScanMethod.Mft) return false;
+            if (cur.fastScanFor != scanRoot) { cur.fastScanFor = scanRoot; cur.fastScanOk = AdminScan.CanScan(scanRoot); }
+            return cur.fastScanOk;
+        }
+    }
+
+    /// <summary>
+    /// Reads the drive with administrator rights (one UAC prompt). The map shown, or the scan under way, stays until
+    /// the permission is given, so a "No" changes nothing.
+    /// </summary>
+    void FastScan()
+    {
+        if (!CanFastScan || scanRoot is not { } root || AdminScan is not { } helper) return;
+        var pane = cur;
+        var before = scanCts;
+        pane.adminScanning = true;
+        var cts = new CancellationTokenSource();
+        bool started = false;
+        var progress = new SyncProgress(n =>
+        {
+            if (!started)
+            {
+                started = true;
+                Later(pane, () =>
+                {
+                    if (scanCts != before || scanRoot != root) { cts.Cancel(); return; }   // the tab went elsewhere meanwhile
+                    scanCts?.Cancel(); scanCts = cts; scanning = true; scanError = null;
+                });
+            }
+            Interlocked.Exchange(ref pane.scanItems, n); Host?.Frame();
+        });
+        Task.Run(() =>
+        {
+            try
+            {
+                var index = helper.Scan(root, progress, cts.Token);
+                if (index == null) { Later(pane, () => { pane.adminScanning = false; Toast(L.T("Administrator permission was not given.")); }); return; }
+                var s = new NameSearch(index);
+                Later(pane, () =>
+                {
+                    pane.adminScanning = false;
+                    if (scanRoot != root || scanCts != cts && scanCts != before) return;
+                    scanCts?.Cancel(); scanCts = cts;
+                    ShowIndex(index, s);
+                });
+            }
+            catch (OperationCanceledException) { Later(pane, () => pane.adminScanning = false); }
+            catch (Exception ex)
+            {
+                DiagLog.Write("admin", "fast scan failed: " + ex.Message);
+                Later(pane, () =>
+                {
+                    pane.adminScanning = false;
+                    Toast(ex.Message);
+                    // The ordinary scan was stopped for this one: start it again.
+                    if (scanCts == cts) Scan(root);
+                });
+            }
+        });
+    }
+
+    public void FastScanForTest() => Later(FastScan);
+
     public void Scan(string root)
     {
         scanCts?.Cancel();
@@ -136,24 +208,30 @@ public sealed partial class Stage : IDisposable
                 Later(pane, () =>
                 {
                     if (cts != scanCts) return;
-                    // A rescan of the same root keeps what was selected, by path (ids are per index).
-                    var keep = ix != null && ix.RootPath == index.RootPath ? sel.Select(i => ix.PathOf(i)).ToArray() : Array.Empty<string>();
-                    ix = index; map = new Treemap(index); search = s; scanning = false; ResetViews();
-                    sel.Clear(); selected = 0; hover = NoId; searchHits.Clear(); categories.Clear(); pendingScans.Clear();
-                    foreach (var p in keep) if (index.Find(p) is uint id) { sel.Add(id); selected = id; }
-                    firstFit = keep.Length == 0;
-                    OnIndexReplaced();
-                    SnapshotAfterScan(index);
-                    FindRepos();
-                    if (cur.selectOnLoad is { } want && index.Find(want) is uint wid) { sel.Clear(); sel.Add(wid); selected = wid; firstFit = false; viewFresh = true; MapFitTo(index.IsDir(wid) ? wid : index.Parent[wid], animate: false); }
-                    cur.selectOnLoad = null;
-                    if (cur.cameraOnLoad is { } cam) { camX = cam.x; camY = cam.y; z = tgtZ = cam.z; fly = false; firstFit = false; cur.cameraOnLoad = null; }
-                    Toast(L.P(index.Count, "{0:N0} item in {1:0.00} s ({2})|{0:N0} items in {1:0.00} s ({2})", index.Elapsed.TotalSeconds, MethodName(index.Method)));
+                    ShowIndex(index, s);
                 });
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) { Later(pane, () => { if (cts == scanCts) { scanning = false; scanError = ex.Message; } }); }
         });
+    }
+
+    /// <summary>A finished scan replaces the tab's index.</summary>
+    void ShowIndex(StorageIndex index, NameSearch s)
+    {
+        // A rescan of the same root keeps what was selected, by path (ids are per index).
+        var keep = ix != null && ix.RootPath == index.RootPath ? sel.Select(i => ix.PathOf(i)).ToArray() : Array.Empty<string>();
+        ix = index; map = new Treemap(index); search = s; scanning = false; ResetViews();
+        sel.Clear(); selected = 0; hover = NoId; searchHits.Clear(); categories.Clear(); pendingScans.Clear();
+        foreach (var p in keep) if (index.Find(p) is uint id) { sel.Add(id); selected = id; }
+        firstFit = keep.Length == 0;
+        OnIndexReplaced();
+        SnapshotAfterScan(index);
+        FindRepos();
+        if (cur.selectOnLoad is { } want && index.Find(want) is uint wid) { sel.Clear(); sel.Add(wid); selected = wid; firstFit = false; viewFresh = true; MapFitTo(index.IsDir(wid) ? wid : index.Parent[wid], animate: false); }
+        cur.selectOnLoad = null;
+        if (cur.cameraOnLoad is { } cam) { camX = cam.x; camY = cam.y; z = tgtZ = cam.z; fly = false; firstFit = false; cur.cameraOnLoad = null; }
+        Toast(L.P(index.Count, "{0:N0} item in {1:0.00} s ({2})|{0:N0} items in {1:0.00} s ({2})", index.Elapsed.TotalSeconds, MethodName(index.Method)));
     }
 
     /// <summary>Reports synchronously (Progress&lt;T&gt; would post to a context the render thread doesn't have).</summary>
