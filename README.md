@@ -9,8 +9,8 @@ Explo показывает папку или диск как один масшт
 
 ![Карта Explo](screenshots/readme-map.png)
 
-> **Статус: альфа (0.2.2-alpha).** На Windows работают восемь видов одного живого индекса, операции с
-> файлами с отменой, вкладки и разделённый экран, быстрый просмотр, архивы, поиск, дубликаты, очистка,
+> **Статус: альфа (0.2.3-alpha).** На Windows работают вкладка «Файлы» вместо Проводника с двумя панелями и
+> общей очередью задач, восемь видов одного живого индекса, операции с файлами с отменой, вкладки и разделённый экран, быстрый просмотр, архивы, поиск, дубликаты, очистка,
 > история размеров, рабочие пространства, статус git, палитра команд, правила автоматизации и анимация
 > удаления «шредер». Интерфейс переведён на 22 языка. С версии 0.2.2 Explo на Windows обновляется сам.
 > Есть сборки для macOS (Apple Silicon и Intel): они собираются и проходят все тесты на Mac в GitHub
@@ -70,6 +70,20 @@ administrator, оно перестанет работать: Windows не пус
 
 ![Самые тяжёлые файлы](screenshots/readme-heaviest.png)
 
+### Карта во время сканирования
+
+Обычное сканирование (без прав администратора) показывает карту примерно через секунду: сначала крупнейшие папки и
+файлы, потом всё подробнее. Пока обход идёт, карта и список «Самых тяжёлых файлов» помечены как частичные, а кнопка
+«Rescan» превращается в «Stop». Последнее завершённое сканирование большой папки или диска сохраняется: при следующем
+открытии карта появляется сразу с датой снимка и проверяется в фоне, а папки, изменённые после снимка, перечитываются
+первыми. Сканы с правами администратора и без них хранятся раздельно, и обычный запуск видит только своё. Отключить:
+Settings → General → Keep the last scan.
+
+| | |
+|---|---|
+| ![Частичная карта](screenshots/readme-scan-partial.png) | ![Сохранённое сканирование](screenshots/readme-scan-kept.png) |
+| Через 3 секунды после начала обхода | Повторное открытие: снимок с датой, диск проверяется |
+
 ### Журнал буфера обмена и перетаскивания
 
 `exchange.log` в папке состояния Explo (`%LOCALAPPDATA%\Explo`) записывает, какие файлы Explo положил в
@@ -92,22 +106,22 @@ administrator, оно перестанет работать: Windows не пус
 | ![Дерево](screenshots/readme-ltree.png) | ![О программе](screenshots/readme-about.png) |
 | Дерево: граф связей — папки и крупные файлы как узлы, узлы можно таскать | «О программе»: версия, проверка обновлений, авторы исходных проектов |
 
-Снимки версии 0.2.2 сделаны `Explo --shot` на демонстрационной папке (22 ГБ разреженных файлов).
+Снимки версии 0.2.3 сделаны `Explo --shot` на демонстрационной папке (22 ГБ разреженных файлов).
 
 ## Установка
 
-Последняя версия — [0.2.2-alpha](https://github.com/haiqon/Explo/releases/tag/v0.2.2-alpha), все версии — на
+Последняя версия — [0.2.3-alpha](https://github.com/haiqon/Explo/releases/tag/v0.2.3-alpha), все версии — на
 странице [Releases](https://github.com/haiqon/Explo/releases).
 
 | Система | Файл | Как установить |
 |---|---|---|
-| Windows 10/11 x64 | [`Explo-0.2.2-alpha-win-x64-setup.exe`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-win-x64-setup.exe) | Запустите; ставится для текущего пользователя, удаляется через «Параметры → Приложения» |
-| Windows без установки | [`Explo-0.2.2-alpha-win-x64-portable.zip`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-win-x64-portable.zip) | Распакуйте в любую папку и запустите `Explo.exe`; настройки хранятся в папке `Data` рядом |
-| macOS, Apple Silicon (M1–M4) | [`Explo-0.2.2-alpha-macos-arm64.zip`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-macos-arm64.zip) | Распакуйте и перенесите `Explo.app` в «Программы»; первый запуск — [docs/MACOS.md](docs/MACOS.md) |
-| macOS, Intel | [`Explo-0.2.2-alpha-macos-x64.zip`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-macos-x64.zip) | Так же |
-| Linux x64 | [`Explo-0.2.2-alpha-linux-x64.tar.gz`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/Explo-0.2.2-alpha-linux-x64.tar.gz) | Распакуйте и запустите `./Explo` |
+| Windows 10/11 x64 | [`Explo-0.2.3-alpha-win-x64-setup.exe`](https://github.com/haiqon/Explo/releases/download/v0.2.3-alpha/Explo-0.2.3-alpha-win-x64-setup.exe) | Запустите; ставится для текущего пользователя, удаляется через «Параметры → Приложения» |
+| Windows без установки | [`Explo-0.2.3-alpha-win-x64-portable.zip`](https://github.com/haiqon/Explo/releases/download/v0.2.3-alpha/Explo-0.2.3-alpha-win-x64-portable.zip) | Распакуйте в любую папку и запустите `Explo.exe`; настройки хранятся в папке `Data` рядом |
+| macOS, Apple Silicon (M1–M4) | [`Explo-0.2.3-alpha-macos-arm64.zip`](https://github.com/haiqon/Explo/releases/download/v0.2.3-alpha/Explo-0.2.3-alpha-macos-arm64.zip) | Распакуйте и перенесите `Explo.app` в «Программы»; первый запуск — [docs/MACOS.md](docs/MACOS.md) |
+| macOS, Intel | [`Explo-0.2.3-alpha-macos-x64.zip`](https://github.com/haiqon/Explo/releases/download/v0.2.3-alpha/Explo-0.2.3-alpha-macos-x64.zip) | Так же |
+| Linux x64 | [`Explo-0.2.3-alpha-linux-x64.tar.gz`](https://github.com/haiqon/Explo/releases/download/v0.2.3-alpha/Explo-0.2.3-alpha-linux-x64.tar.gz) | Распакуйте и запустите `./Explo` |
 
-Контрольные суммы всех файлов — в [`SHA256SUMS.txt`](https://github.com/haiqon/Explo/releases/download/v0.2.2-alpha/SHA256SUMS.txt). Пакеты содержат собственную
+Контрольные суммы всех файлов — в [`SHA256SUMS.txt`](https://github.com/haiqon/Explo/releases/download/v0.2.3-alpha/SHA256SUMS.txt). Пакеты содержат собственную
 среду .NET, больше ничего устанавливать не нужно. Файлы не подписаны сертификатом разработчика: Windows
 SmartScreen может предупредить при первом запуске («Подробнее» → «Выполнить в любом случае»).
 

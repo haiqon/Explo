@@ -259,7 +259,9 @@ public sealed partial class Stage
         if (dragOver) { dropTarget = hoverDirDraw; DropTargetPath = dropTarget != NoId ? ix.PathOf(dropTarget) : null; }
     }
 
-    void DrawNode(uint id, Box b, int depth)
+    /// <param name="limit">Cards may be drawn while fewer than this many are: a folder's children share what is left of
+    /// it by their area, so one folder of 30,000 folders (WinSxS) cannot leave its larger siblings blank.</param>
+    void DrawNode(uint id, Box b, int depth, int limit = MaxCards)
     {
         var raw = ToScreen(b);
         var clip = cur.Clip;
@@ -269,7 +271,8 @@ public sealed partial class Stage
         if (s.Width < 1.2f || s.Height < 1.2f) return;
         var ix = this.ix!;
         bool dir = ix.IsDir(id);
-        if (cardsDrawn >= MaxCards)
+        // What is big enough on screen to carry its name is always a card: there are only so many of those.
+        if (cardsDrawn >= limit && (s.Width < 54 || s.Height < 22))
         {
             // Over the card budget: the rest are plain tiles in their colour (no labels, no children), so a
             // dense folder never shows holes where its later siblings would be.
@@ -277,6 +280,7 @@ public sealed partial class Stage
             var quick = dir ? Theme.Mix(Theme.Card, new SKColor(36, 40, 50), Math.Min(1, depth * 0.12f))
                             : Theme.Mix(new SKColor(30, 33, 41), State.ColorByType ? Theme.Hues[CategoryHue(ix.Name[id])] : new SKColor(90, 100, 120), 0.42f);
             P.Fill(s, 0, quick);
+            if (dir && Math.Min(s.Width, s.Height) > 6) P.Stroke(s, 0, new SKColor(255, 255, 255, 22), 1);
             if (s.Contains(mx, my) && clip.Contains(mx, my)) { hoverDraw = id; if (dir) hoverDirDraw = id; }
             return;
         }
@@ -331,7 +335,16 @@ public sealed partial class Stage
             {
                 P.C.Save();
                 P.ClipCard(s, rad);
-                foreach (var (kid, kb) in map!.Layout(id, inner)) DrawNode(kid, kb, depth + 1);
+                var kids = map!.Layout(id, inner);
+                double area = 0;
+                foreach (var (_, kb) in kids) area += (double)kb.W * kb.H;
+                foreach (var (kid, kb) in kids)
+                {
+                    double a = (double)kb.W * kb.H;
+                    int share = area > 0 ? (int)Math.Ceiling((limit - cardsDrawn) * a / area) : 0;
+                    area -= a;
+                    DrawNode(kid, kb, depth + 1, Math.Min(limit, cardsDrawn + Math.Max(1, share)));
+                }
                 P.C.Restore();
             }
         }
