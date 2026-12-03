@@ -372,8 +372,17 @@ public sealed partial class Stage
         return x;
     }
 
-    void Tip(SKRect at, string text)
+    (SKRect At, string Text)? tip;
+
+    /// <summary>Shows a tooltip by a control; it is drawn after the lists and panels, which would otherwise cover it.</summary>
+    void Tip(SKRect at, string text) => tip = (at, text);
+
+    void DrawTip()
     {
+        if (tip is not { } t) return;
+        tip = null;
+        P.NewLayer();
+        var (at, text) = t;
         float tw = P.Measure(text, 11.5f) + 20;
         var tr = new SKRect(at.MidX - tw / 2, at.Bottom + 6, at.MidX + tw / 2, at.Bottom + 30);
         // Above the control when there is no room below it (the status bar), and never past a side of the window.

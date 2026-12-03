@@ -218,6 +218,7 @@ public sealed partial class Stage : IDisposable
             DrawDragFeedback();
             P.NewLayer(); DrawPanels(); Mark("panels");
             DrawOps(); Mark("ops");
+            DrawTip();
             // Notices sit with the operations panel, under the cards and dialogs: drawn last, they covered the
             // buttons along the bottom of the Duplicates and Automation cards.
             DrawToasts();

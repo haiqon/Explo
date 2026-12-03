@@ -83,8 +83,12 @@ public sealed class FileOperation
     /// <summary>Top-level items that were completely handled (shown when an operation is cancelled part way).</summary>
     public IReadOnlyList<string> Completed { get { lock (completed) return completed.ToArray(); } }
     internal void AddCompleted(string s) { lock (completed) completed.Add(s); }
-    /// <summary>Finished, but some items failed: they can be retried.</summary>
-    public bool HasFailures => Finished && FailureCount > 0;
+    /// <summary>The latest retry of the failed items.</summary>
+    public FileOperation? RetriedBy { get; internal set; }
+    /// <summary>Its failed items were taken over by a retry (which keeps its own failures); a cancelled retry does not count.</summary>
+    public bool Retried => RetriedBy is { } r && r.State != OpState.Cancelled && !r.Cancelled.IsCancellationRequested;
+    /// <summary>Finished, but some items failed and no retry took them over: they can be retried.</summary>
+    public bool HasFailures => Finished && FailureCount > 0 && !Retried;
     public string? NewName { get; init; }
     /// <summary>For Extract: the entries to take out of the archive (all when null), '/'-separated.</summary>
     public IReadOnlyList<string>? Entries { get; init; }
@@ -183,6 +187,7 @@ public sealed class FileOperationQueue : IDisposable
             RetryOf = failed, Asker = asker ?? failed.Asker,
         };
         op.TitleOf = () => L.F("Retry: {0}", Describe(op));
+        failed.RetriedBy = op;
         return Add(op);
     }
 

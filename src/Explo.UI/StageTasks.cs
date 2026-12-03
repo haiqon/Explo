@@ -36,6 +36,7 @@ public sealed partial class Stage
 
     static SKColor OpColor(FileOperation op) =>
         op.AwaitingAnswer ? Theme.Warn :
+        op.Retried ? Theme.Dim :
         op.State == OpState.Failed || op.HasFailures ? Theme.Warn :
         op.State == OpState.Done ? Theme.Ok :
         op.State == OpState.Cancelled ? Theme.Dim : Theme.Accent;
@@ -101,7 +102,7 @@ public sealed partial class Stage
         if (ops.Count == 0 && !tasksOpen) return status.Right;
         int running = ops.Count(o => !o.Finished);
         bool asking = ops.Any(o => o.AwaitingAnswer);
-        bool failed = ops.Any(o => o.HasFailures || o.State == OpState.Failed);
+        bool failed = ops.Any(o => o.HasFailures || o.State == OpState.Failed && !o.Retried);
         string label = asking ? L.T("A task needs your decision") : running > 0 ? TasksLabel(running, ops.Count(o => o.State == OpState.Queued && !o.Finished)) : L.T("Tasks");
         float w = P.Measure(label, 11.5f) + (running > 0 ? 74 : 30);
         var r = new SKRect(status.Right - w - 6, status.Top + 2, status.Right - 6, status.Bottom - 2);
@@ -126,7 +127,7 @@ public sealed partial class Stage
         }
         if (hot && ui.Pressed) ui.Active = "tasks-ind";
         if (ui.Active == "tasks-ind" && ui.Released && hot) tasksOpen = !tasksOpen;
-        if (hot) Tip(r, L.T("Copies, moves and deletes of every Explo window"));
+        if (hot && !tasksOpen) Tip(r, L.T("Copies, moves and deletes of every Explo window"));
         return r.Left - 8;
     }
 
@@ -273,7 +274,7 @@ public sealed partial class Stage
         y += 19;
         string detail = OpDetail(op);
         if (op.State == OpState.Running && !op.AwaitingAnswer && op.Current != null) detail += "  ·  " + Path.GetFileName(op.Current);
-        P.Text(P.Fit(detail, inner.Right - 8 - x, 11), x, y, 11, op.AwaitingAnswer || op.HasFailures || op.State == OpState.Failed ? Theme.Warn : Theme.Dim);
+        P.Text(P.Fit(detail, inner.Right - 8 - x, 11), x, y, 11, op.AwaitingAnswer || op.HasFailures || op.State == OpState.Failed && !op.Retried ? Theme.Warn : Theme.Dim);
         if (tasksExpanded.Contains(op.Id))
         {
             y += 20;

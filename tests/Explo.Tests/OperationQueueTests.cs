@@ -143,6 +143,34 @@ public sealed class OperationQueueTests : IDisposable
         Assert.Equal(before.AddHours(-1), File.GetLastWriteTimeUtc(Path.Combine(dst, "a.txt")));   // a.txt untouched
         Assert.Equal(0, prompts.Conflicts);
         Assert.False(retry.HasFailures);
+        // The first task has nothing left to retry: a second press must not copy the file again.
+        Assert.False(op.HasFailures);
+        Assert.Null(q.RetryFailed(op));
+    }
+
+    [Fact]
+    public async Task A_cancelled_retry_leaves_the_failed_items_to_retry_again()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var locked = F("src/locked.txt", "l");
+        var dst = D("dst");
+        // The retry waits on its question until it is cancelled, so it cannot finish first.
+        using var q = new FileOperationQueue(trash, new HookPrompts { OnError = async (o, _, _) =>
+        {
+            if (o.RetryOf != null) await Task.Delay(Timeout.Infinite, o.Cancelled).ContinueWith(_ => { });
+            return ErrorChoice.Skip;
+        } });
+        FileOperation op;
+        using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            op = await Done(q.Enqueue(OpKind.Copy, new[] { locked }, dst));
+            var first = q.RetryFailed(op)!;
+            first.Cancel();
+            await Done(first);
+        }
+        Assert.True(op.HasFailures);
+        await Done(q.RetryFailed(op)!);
+        Assert.Equal("l", File.ReadAllText(Path.Combine(dst, "locked.txt")));
     }
 
     [Fact]
