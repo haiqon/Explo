@@ -182,6 +182,7 @@ public sealed partial class Stage
     void FilesSaveView()
     {
         var f = fv!;
+        if (f.Heaviest) f.Dirty = true;
         if (f.SearchMode) return;
         f.View.Used = DateTime.UtcNow;
         State.FolderViews[FolderKey(f.Location)] = f.View.Copy();
@@ -324,8 +325,8 @@ public sealed partial class Stage
         }
         var src = f.SearchMode ? f.Found : f.All;
         var list = new List<FileItem>(src.Count);
-        foreach (var i in src) if (State.ShowHidden ? !(i.IsHidden && i.IsSystem) : !i.IsHidden) list.Add(i);
-        FolderSort.Sort(list, (SortKey)f.View.Sort, f.View.Descending, (SortKey)f.View.Sort == SortKey.Type ? TypeOf : null);
+        foreach (var i in src) if (f.Heaviest || (State.ShowHidden ? !(i.IsHidden && i.IsSystem) : !i.IsHidden)) list.Add(i);
+        FolderSort.Sort(list, (SortKey)f.View.Sort, f.View.Descending, (SortKey)f.View.Sort == SortKey.Type ? f.Heaviest ? i => SearchFolder(f, i) : TypeOf : null);
         var groups = FolderSort.Group(list, (GroupKey)f.View.Group, DateTime.Now, TypeOf, descending: false);
         var rows = new List<Row>(list.Count + groups.Count);
         var items = new List<FileItem>(list.Count);
@@ -556,11 +557,11 @@ public sealed partial class Stage
         var f = fv!;
         if (FilesReadOnly()) return;
         if (f.SearchMode && into == null) { Toast(L.T("Open a folder to paste into")); return; }
-        if (clipboard.GetFiles() is not { } data || data.Paths.Count == 0) { Toast(L.T("Nothing to paste")); return; }
+        if (PasteData() is not { } data) return;
         var target = into ?? f.Location;
-        var op = EnqueueOp(data.Cut ? OpKind.Move : OpKind.Copy, data.Paths, target);
+        var op = EnqueuePaste(data, target);
         filesOps[op.Id] = cur;
-        if (data.Cut) { filesCut.Clear(); clipboard.SetFiles(Array.Empty<string>(), false); }
+        if (data.Cut) filesCut.Clear();
     }
 
     readonly Dictionary<int, Pane> filesOps = new();

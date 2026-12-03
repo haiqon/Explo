@@ -148,9 +148,12 @@ public sealed class FilesTests : IDisposable
         rig.Key(Keys.V, ctrl: true);
         rig.Pump(() => File.Exists(Path.Combine(made, "b-report.txt")) && rig.Stage.FilesNames.Contains("b-report.txt"), "pasted and listed");
         rig.Key(Keys.V, ctrl: true);
-        rig.Frames(20);
+        rig.Pump(() => rig.Stage.DialogCount == 1, "the conflict asks");
         rig.Key(Keys.Enter);   // the conflict dialog: keep both
         rig.Pump(() => Directory.GetFiles(made).Length == 2, "kept both");
+        // The paste selects what it made once it is listed; only then is the next selection this test's own.
+        string second = Directory.GetFiles(made).Single(f => Path.GetFileName(f) != "b-report.txt");
+        rig.Pump(() => rig.Stage.Ops.Operations.All(o => o.Finished) && !rig.Stage.FilesBusy && rig.Stage.FilesSelection.SequenceEqual(new[] { second }), "the copy is listed and selected");
 
         // Delete goes to the trash (a temporary one here); the listing follows.
         rig.Stage.FilesSelectForShot("b-report.txt"); rig.Frames(3);

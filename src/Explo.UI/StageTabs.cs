@@ -155,6 +155,7 @@ public sealed partial class Stage
             if (active == splitLeft) splitLeft = p; else splitRight = p;
         }
         active = cur = p;
+        p.shownAt = ++shownSeq;
         mode = Mode.None;
         searchFocus = false;
     }
@@ -172,6 +173,7 @@ public sealed partial class Stage
             preview?.Dispose(); preview = null;
         });
         FilesClose(p);
+        if (p.heavy != null) FilesCloseSide(p.heavy.View);
         tabs.Remove(p);
         var next = tabs[Math.Min(at, tabs.Count - 1)];
         if (IsSplit && (p == splitLeft || p == splitRight))

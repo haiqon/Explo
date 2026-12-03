@@ -271,7 +271,9 @@ sealed class Surface : Control, IHost
 #pragma warning disable CS0618 // DataObject: the files format still goes through it in Avalonia 11
         var data = new DataObject();
         data.Set(DataFormats.Files, items);
-        await DragDrop.DoDragDrop(press, data, DragDropEffects.Copy | DragDropEffects.Move);
+        Explo.Core.DiagLog.Write("drag", "started: " + Explo.Core.DiagLog.Paths(paths));
+        var result = await DragDrop.DoDragDrop(press, data, DragDropEffects.Copy | DragDropEffects.Move);
+        Explo.Core.DiagLog.Write("drag", $"ended: the target reported {result}");
 #pragma warning restore CS0618
         // The system's drag loop ate the button release.
         var pos = press.GetPosition(this);

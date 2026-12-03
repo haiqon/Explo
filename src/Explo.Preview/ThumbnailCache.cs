@@ -129,6 +129,12 @@ public sealed class ThumbnailCache : IDisposable
         }
     }
 
+    /// <summary>Nothing could thumbnail this version of the file (an unknown format, a damaged picture).</summary>
+    public bool Failed(string path, DateTime modifiedUtc)
+    {
+        lock (gate) return entries.TryGetValue((path, 0), out var neg) && neg.Modified == modifiedUtc;
+    }
+
     /// <summary>Original pixel size (upright) of a picture this cache has decoded, for "4000 × 3000" labels.
     /// Null until the file was decoded here; not filled for thumbnails that came from fallback providers.</summary>
     public (int Width, int Height)? Dimensions(string path)

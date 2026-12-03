@@ -42,6 +42,8 @@ public sealed partial class Stage
         public bool Closing;
         /// <summary>Files: the folder's items in the order shown, and where in them Quick Look is (null on the map).</summary>
         public List<FileItem>? Seq;
+        /// <summary>The list Quick Look walks through and selects in (Files, or "Heaviest files" of a map).</summary>
+        public FilesView? View;
         public int At;
     }
 
@@ -57,7 +59,7 @@ public sealed partial class Stage
     void ToggleQuickLook()
     {
         if (ql is { Closing: false }) { CloseQuickLook(); return; }
-        if (cur.files is { } fq)
+        if (fv is { } fq)
         {
             var seq = fq.Items.ToList();
             int at = fq.IndexOf(fq.Focus);
@@ -66,7 +68,7 @@ public sealed partial class Stage
             float ox = fq.View.Mode == 1 ? fq.ScrollShown : 0, oy = fq.View.Mode == 1 ? 0 : fq.ScrollShown;
             var from2 = fr.IsEmpty ? new SKRect(W / 2 - 40, H / 2 - 30, W / 2 + 40, H / 2 + 30)
                 : new SKRect(fq.Body.Left + fr.Left - ox, fq.Body.Top + fr.Top - oy, fq.Body.Left + fr.Right - ox, fq.Body.Top + fr.Bottom - oy);
-            ql = new QuickLook { Pane = cur, From = from2, Seq = seq };
+            ql = new QuickLook { Pane = cur, From = from2, Seq = seq, View = fq };
             ui.Sp("ql", 0, 380, 0.72f).Snap(0);
             ShowFileInQuickLook(at);
             return;
@@ -132,9 +134,9 @@ public sealed partial class Stage
         q.Cts?.Cancel();
         q.Result?.Dispose(); q.Result = null;
         q.At = at; q.Path = it.Path; q.Zoom = 0; q.Fit = true; q.PanX = q.PanY = 0; q.Scroll = q.ScrollShown = 0;
-        q.Modified = it.ModifiedUtc.ToLocalTime();
+        q.Modified = it.ModifiedUtc == default ? null : it.ModifiedUtc.ToLocalTime();
         int gen = ++q.Gen;
-        On(q.Pane, () => { if (fv != null) FilesSelectPath(it.Path, reveal: true); });
+        OnFiles(q.Pane, q.View!, () => FilesSelectPath(it.Path, reveal: true));
         if (it.IsDirectory) { q.Busy = false; return; }
         string path = it.Path;
         var cts = q.Cts = new CancellationTokenSource();
@@ -193,7 +195,7 @@ public sealed partial class Stage
                 var it = q.Seq[q.At];
                 var pane = q.Pane;
                 CloseQuickLook();
-                On(pane, () => { if (fv != null) FilesOpen(it); });
+                OnFiles(pane, q.View!, () => FilesOpen(it));
                 return true;
             }
             case Keys.Enter:

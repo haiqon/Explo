@@ -13,6 +13,7 @@ using Xunit.Abstractions;
 
 namespace Explo.Tests;
 
+[Collection("measurements")]   // waits a few seconds for system events: not while other tests take every core
 public sealed class WatchTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "explo-watch-" + Guid.NewGuid().ToString("N")[..8]);

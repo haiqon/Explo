@@ -200,6 +200,12 @@ public sealed class LinuxClipboard : IFileClipboard
         return true;
     }
 
+    public void Clear(uint sequence)
+    {
+        lastCheck = 0;   // look again now, not at the last answer
+        if (Sequence == sequence) SetFiles(Array.Empty<string>(), false);
+    }
+
     string[] Types()
     {
         var r = wayland ? Tool.Run(pasteExe, new[] { "--list-types" }) : Tool.Run(pasteExe, new[] { "-selection", "clipboard", "-t", "TARGETS", "-o" });

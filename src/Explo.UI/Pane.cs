@@ -35,6 +35,10 @@ sealed class Pane
     public FilesView? filesA, files2;
     /// <summary>Which side is active (0 left, 1 right).</summary>
     public int side;
+    /// <summary>When the tab was shown last (a running number): the last used two-pane tab is the destination of "Heaviest files".</summary>
+    public int shownAt;
+    /// <summary>The map tab's "Heaviest files" list, kept with its selection while it is closed.</summary>
+    internal Stage.HeaviestState? heavy;
     /// <summary>Where the divider between the two panes sits (a fraction of the list area).</summary>
     public float dualSplit = 0.5f;
     public bool Dual => files2 != null && filesA != null;

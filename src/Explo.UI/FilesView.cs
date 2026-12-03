@@ -38,6 +38,13 @@ sealed class FilesView
     public readonly List<string> SelectWhenLoaded = new();
     public bool ScrollToFocus;
 
+    // "Heaviest files" of the map: search-like results with their folder, no dates until asked
+    public bool Heaviest;
+    /// <summary>Shown instead of the usual text when there is nothing to list.</summary>
+    public string? EmptyText;
+    /// <summary>Files a queued or running move takes away (drawn dimmed), and files that are no longer on disk.</summary>
+    public readonly HashSet<string> Busy = new(NameRules.PathComparer), Gone = new(NameRules.PathComparer);
+
     // view
     public FolderViewState View = new();
     public float Scroll, ScrollShown;

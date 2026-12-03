@@ -94,6 +94,7 @@ public sealed partial class Stage
 
         // Tools
         Add("tool.search", L.T("Search"), L.T("Tools"), () => searchFocus = true, "Ctrl+F", has, "find filter");
+        Add("tool.heaviest", L.T("Heaviest files…"), L.T("Tools"), () => OpenHeaviest(ix != null ? selected : 0), "", !InArchive && cur.files == null && (ix != null || scanRoot != null), "largest biggest big files size space");
         Add("tool.dupes", L.T("Find duplicates…"), L.T("Tools"), () => FindDuplicates(0), "", disk, "same identical copies");
         Add("tool.cleanup", L.T("Clean up…"), L.T("Tools"), () => OpenCleanup(0), "", disk, "junk cache free space");
         Add("tool.timeline", L.T("Disk timeline…"), L.T("Tools"), OpenTimeline, "", disk, "history growth snapshot");
@@ -105,6 +106,7 @@ public sealed partial class Stage
         Add("tool.mark", L.T("Mark…"), L.T("Tools"), () => AskMark(selected), "", disk && one, "color colour note label tag");
         Add("app.settings", L.T("Settings"), "Explo", () => { settingsOpen = true; settingsTab = 0; }, "Ctrl+,", true, "preferences options");
         Add("app.update", update != null ? L.F("Update to {0}", update.Version) : L.T("Check for updates"), "Explo", () => { if (update != null) InstallUpdate(); else CheckForUpdates(true); }, "", !updateBusy, "update upgrade new version release");
+        Add("app.exchange-log", L.T("Show the clipboard and drag journal"), "Explo", () => { if (File.Exists(DiagLog.FilePath)) shell.Reveal(DiagLog.FilePath); else Toast(L.T("The journal is empty")); }, "", true, "log diagnostics paste copy error");
         Add("app.about", L.T("About Explo"), "Explo", () => { settingsOpen = true; settingsTab = 1; }, "F1", true, "help keys shortcuts version");
         Add("app.watch", State.WatchChanges ? L.T("Stop watching for changes") : L.T("Watch for changes"), "Explo", () => SetWatching(!State.WatchChanges), "", true, "live");
 

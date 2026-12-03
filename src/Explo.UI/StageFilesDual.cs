@@ -154,11 +154,13 @@ public sealed partial class Stage
     string FitStart(string s, float maxW, float size)
     {
         if (P.Measure(s, size) <= maxW) return s;
-        for (int i = 1; i < s.Length; i++)
+        // The shortest cut that fits: the width falls with every character, so halving finds it.
+        int lo = 1, hi = s.Length;
+        while (lo < hi)
         {
-            var t = "…" + s[i..];
-            if (P.Measure(t, size) <= maxW) return t;
+            int m = (lo + hi) / 2;
+            if (P.Measure("…" + s[m..], size) <= maxW) hi = m; else lo = m + 1;
         }
-        return "…";
+        return "…" + s[lo..];
     }
 }

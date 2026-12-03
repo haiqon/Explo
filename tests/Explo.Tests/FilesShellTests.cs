@@ -17,6 +17,7 @@ using Xunit;
 namespace Explo.Tests;
 
 [SupportedOSPlatform("windows")]
+[Collection("system clipboard")]   // one clipboard for the whole session: not at the same time
 public sealed class FilesShellTests : IDisposable
 {
     readonly string root = Path.Combine(Path.GetTempPath(), "explo-fshell-" + Guid.NewGuid().ToString("N")[..8]);

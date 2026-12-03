@@ -43,6 +43,15 @@ public sealed partial class Stage
         bool underTasks = tasksOpen && tasksR.Contains(mx, my);
         bool wasEnabled = ui.Enabled;
         if (underTasks) { ui.Enabled = false; interactive = false; }
+        if (heavyPick != null)
+        {
+            // Picking the destination for "Heaviest files": a bar over the status bar.
+            var bar = new SKRect(a.Left, status.Top - 52, a.Right, status.Top - 8);
+            nav.Bottom = list.Bottom = bar.Top - 8;
+            if (showPreview) prev.Bottom = bar.Top - 8;
+            DrawHeaviestPick(f, bar);
+            if (active != p) { ui.Enabled = wasEnabled; return; }   // back to the list
+        }
         DrawFilesToolbar(f, toolbar);
         DrawFilesCommands(f, commands);
         DrawFilesNav(f, nav);
@@ -810,7 +819,7 @@ public sealed partial class Stage
             P.Text($"{count:N0}", s.Left + 18 + tw, s.MidY, 11.5f, Theme.Dim);
             if (!horizontal) P.Line(s.Left + 28 + tw + P.Measure($"{count:N0}", 11.5f), s.MidY, s.Right - 10, s.MidY, Theme.Line.A(0.6f));
         }
-        var cols = ColumnXs(header.IsEmpty ? body : header);
+        var cols = ColumnXs(f, header.IsEmpty ? body : header);
         f.Drawn.Clear();
         for (int i = 0; i < f.Items.Count && i < f.Rects.Length; i++)
         {
@@ -823,7 +832,7 @@ public sealed partial class Stage
             f.Drawn[it.Path] = s;
             bool sel = f.Sel.Contains(it.Path), hot = i == hitIndex, focus = f.Focus != null && SamePath(f.Focus, it.Path);
             bool drop = dragOver && it.IsDirectory && DropTargetPath != null && SamePath(DropTargetPath, it.Path);
-            float alpha = filesCut.Contains(it.Path) || it.IsHidden ? 0.5f : 1;
+            float alpha = filesCut.Contains(it.Path) || it.IsHidden || f.Heaviest && (f.Busy.Contains(it.Path) || f.Gone.Contains(it.Path)) ? 0.5f : 1;
             var cell = details ? new SKRect(s.Left, s.Top + 1, s.Right, s.Bottom - 1) : new SKRect(s.Left + 2, s.Top + 2, s.Right - 2, s.Bottom - 2);
             if (sel) P.Fill(cell, 8, Theme.Accent.A(focus ? 0.34f : 0.26f));
             else if (drop) P.Fill(cell, 8, Theme.Ok.A(0.25f));
@@ -876,8 +885,14 @@ public sealed partial class Stage
         return Math.Min(lo, Math.Max(0, rects.Length - 1));
     }
 
-    float[] ColumnXs(SKRect r)
+    float[] ColumnXs(FilesView f, SKRect r)
     {
+        // Heaviest files: name, folder and size (the date column has no width).
+        if (f.Heaviest)
+        {
+            float nameTo = r.Left + (r.Width - 110) * 0.45f;
+            return new[] { r.Left, nameTo, nameTo, r.Right - 110, r.Right };
+        }
         var w = State.Columns.Count >= 4 ? State.Columns : new List<double> { 320, 160, 150, 90 };
         float x0 = r.Left;
         // The name column takes what the others leave when the pane is wide.
@@ -888,7 +903,7 @@ public sealed partial class Stage
 
     void DrawColumnHeaders(FilesView f, SKRect r)
     {
-        var xs = ColumnXs(r);
+        var xs = ColumnXs(f, r);
         string[] names = f.IsBin ? new[] { L.T("Name"), L.T("Date deleted"), L.T("Original location"), L.T("Size") }
                        : f.SearchMode ? new[] { L.T("Name"), L.T("Date modified"), L.T("Folder"), L.T("Size") }
                        : new[] { L.T("Name"), L.T("Date modified"), L.T("Type"), L.T("Size") };
@@ -915,7 +930,7 @@ public sealed partial class Stage
                 P.Line(ax, ay + 2 * d, ax + 3.5f, ay - 1.5f * d, Theme.AccentHot, 1.4f);
             }
             // Resize by dragging the edge on the right of a column.
-            if (i < 3)
+            if (i < 3 && !f.Heaviest)
             {
                 var edge = new SKRect(xs[i + 1] - 4, r.Top, xs[i + 1] + 4, r.Bottom);
                 P.Line(xs[i + 1], r.Top + 7, xs[i + 1], r.Bottom - 7, Theme.Line.A(0.7f));
@@ -939,6 +954,13 @@ public sealed partial class Stage
         ItemIcon(it, xs[0] + 18, cy, 18);
         P.Text(P.Fit(DisplayName(it), xs[1] - xs[0] - 44, 12.5f), xs[0] + 34, cy, 12.5f, text);
         string date = it.ModifiedUtc == default ? "" : it.ModifiedUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        if (f.Heaviest)
+        {
+            // The end of the folder tells files of the same name apart, so a long one loses its start.
+            P.Text(FitStart(SearchFolder(f, it), xs[3] - xs[2] - 16, 12), xs[2] + 10, cy, 12, dim);
+            P.Text(Theme.Bytes((ulong)Math.Max(0, it.Size)), xs[4] - 12, cy, 12, text, false, 1);
+            return;
+        }
         P.Text(P.Fit(date, xs[2] - xs[1] - 16, 12), xs[1] + 10, cy, 12, dim);
         string third = f.IsBin ? Path.GetDirectoryName(bin?.OriginalPath ?? "") ?? "" : f.SearchMode ? SearchFolder(f, it) : TypeOf(it);
         P.Text(P.Fit(third, xs[3] - xs[2] - 16, 12), xs[2] + 10, cy, 12, dim);
@@ -983,6 +1005,7 @@ public sealed partial class Stage
     void DrawFilesEmpty(FilesView f, SKRect body)
     {
         float cy = body.Top + Math.Min(120, body.Height / 2);
+        if (f.EmptyText != null) { P.Text(P.Fit(f.EmptyText, body.Width - 40, 13), body.MidX, cy, 13, Theme.Dim, false, 0); return; }
         if (f.Loading || f.Searching) { P.Text(f.Searching ? L.T("Searching…") : L.T("Loading…"), body.MidX, cy, 13, Theme.Dim, false, 0); return; }
         string? title = f.Error switch
         {
@@ -1081,7 +1104,11 @@ public sealed partial class Stage
         }
         if (inBody && rPressed)
         {
-            if (hit != null && shift && shell.CanShowContextMenu && !f.IsBin)
+            if (f.Heaviest)
+            {
+                if (hit != null) { if (!f.Sel.Contains(hit.Path)) FilesSelectPath(hit.Path); HeaviestMenu(f, mx, my); }
+            }
+            else if (hit != null && shift && shell.CanShowContextMenu && !f.IsBin)
             {
                 if (!f.Sel.Contains(hit.Path)) FilesSelectPath(hit.Path);
                 FilesSystemMenu(FilesSelectedPaths(), false, mx, my, extended: true);
@@ -1124,8 +1151,10 @@ public sealed partial class Stage
         // The picture: a photo or thumbnail, a text excerpt, else the big icon.
         float picH = Math.Min(w, r.Height * 0.48f);
         var pic = new SKRect(x, y, x + w, y + picH);
-        FilesPreviewLoad(f, it);
-        var thumb = !it.IsDirectory && !f.IsBin ? Thumbs.Get(it.Path, 512, it.ModifiedUtc) : null;
+        // Gone from the disk (checked by "Heaviest files"): said in place of the picture; name, size and folder stay.
+        bool gone = f.Gone.Contains(it.Path), dated = !f.Heaviest || it.ModifiedUtc != default;
+        if (!gone) FilesPreviewLoad(f, it);
+        var thumb = !gone && dated && !it.IsDirectory && !f.IsBin ? Thumbs.Get(it.Path, 512, it.ModifiedUtc) : null;
         if (thumb != null)
         {
             var dst = FitInto(thumb.Width, thumb.Height, pic);
@@ -1150,7 +1179,16 @@ public sealed partial class Stage
                 ly += 15;
             }
         }
-        else ItemIconBig(it, new SKRect(r.MidX - 64, pic.MidY - 64, r.MidX + 64, pic.MidY + 64));
+        else
+        {
+            ItemIconBig(it, new SKRect(r.MidX - 64, pic.MidY - 64, r.MidX + 64, pic.MidY + 64));
+            bool picture = PictureExts.Contains(it.Extension);
+            string? note = gone ? L.T("This file is no longer there")
+                         : it.IsDirectory || f.IsBin ? null
+                         : picture ? Thumbs.Failed(it.Path, it.ModifiedUtc) ? L.T("No preview for this file") : L.T("Loading preview…")
+                         : f.PreviewBusy ? L.T("Loading preview…") : L.T("No preview for this file");
+            if (note != null) P.Text(P.Fit(note, w, 12), r.MidX, Math.Min(pic.Bottom - 8, pic.MidY + 84), 12, gone ? Theme.Warn : Theme.Dim, false, 0);
+        }
         y = pic.Bottom + 22;
         foreach (var line in P.Wrap(DisplayName(it), w, 15, true).Take(3)) { P.Text(line, x, y, 15, Theme.Text, true); y += 20; }
         P.Text(P.Fit(f.IsBin ? (it.IsDirectory ? L.T("File folder") : TypeOf(it)) : TypeOf(it), w, 12), x, y + 2, 12, Theme.Dim);
@@ -1172,10 +1210,24 @@ public sealed partial class Stage
         }
         else
         {
-            Fact(L.T("Date modified"), it.ModifiedUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
+            if (dated) Fact(L.T("Date modified"), it.ModifiedUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
             if (it.CreatedUtc != default) Fact(L.T("Date created"), it.CreatedUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
             if (it.IsDirectory && f.FolderInfo is { } fi) Fact(L.T("Contains"), L.P(fi.files, "{0:N0} file|{0:N0} files") + ", " + L.P(fi.folders, "{0:N0} folder|{0:N0} folders"));
-            if (f.SearchMode) Fact(L.T("Folder"), Path.GetDirectoryName(it.Path) ?? "");
+            if (f.Heaviest)
+            {
+                // The whole path, over as many lines as it takes.
+                y += 4;
+                string rest = it.Path;
+                while (rest.Length > 0 && y < r.Bottom - 56)
+                {
+                    int n = rest.Length;
+                    while (n > 1 && P.Measure(rest[..n], 11.5f) > w) n -= Math.Max(1, n / 16);
+                    P.Text(rest[..n], x, y, 11.5f, Theme.Text.A(0.85f));
+                    rest = rest[n..];
+                    y += 16;
+                }
+            }
+            else if (f.SearchMode) Fact(L.T("Folder"), Path.GetDirectoryName(it.Path) ?? "");
         }
         P.C.Restore();
         // Actions along the bottom.
@@ -1186,8 +1238,8 @@ public sealed partial class Stage
         }
         else
         {
-            if (ui.Button("pv-open", new SKRect(x, by, x + bw, by + 32), L.T("Open"), primary: true)) FilesOpen(it);
-            if (it.IsDirectory ? ui.Button("pv-map", new SKRect(x + bw + 8, by, x + w, by + 32), L.T("Disk map")) : ui.Button("pv-ql", new SKRect(x + bw + 8, by, x + w, by + 32), L.T("Quick Look")))
+            if (ui.Button("pv-open", new SKRect(x, by, x + bw, by + 32), L.T("Open"), primary: true, enabled: !gone)) FilesOpen(it);
+            if (it.IsDirectory ? ui.Button("pv-map", new SKRect(x + bw + 8, by, x + w, by + 32), L.T("Disk map")) : ui.Button("pv-ql", new SKRect(x + bw + 8, by, x + w, by + 32), L.T("Quick Look"), enabled: !gone))
             {
                 if (it.IsDirectory) NewTab(it.Path, viewMode: 0);
                 else ToggleQuickLook();

@@ -55,6 +55,9 @@ static class Program
             && WorkspaceState.Load().RunAsAdmin && !Explo.Platform.Windows.Elevation.IsElevated
             && Explo.Platform.Windows.Elevation.Relaunch(args)) return 0;
 
+        if (OperatingSystem.IsWindows()) DiagLog.Rights = Explo.Platform.Windows.Elevation.IsElevated ? "elevated" : "normal";
+        DiagLog.Write("start", $"Explo {AppInfo.Version}, {Environment.OSVersion.VersionString}");
+
         // Files an update had to rename aside because they were in use.
         if (OperatingSystem.IsWindows()) Explo.Platform.Windows.WindowsUpdater.CleanUp();
 
@@ -121,6 +124,7 @@ static class Bootstrap
             PlatformServices.Register<Explo.Shell.IShellPlaces>(new Explo.Platform.Windows.WindowsPlaces());
             PlatformServices.Register<Explo.Shell.IFileIcons>(new Explo.Platform.Windows.WindowsFileIcons());
             PlatformServices.Register<Explo.Shell.ILinkResolver>(new Explo.Platform.Windows.WindowsLinkResolver());
+            PlatformServices.Register<Explo.Shell.IFolderAccess>(new Explo.Platform.Windows.WindowsFolderAccess());
             PlatformServices.Register<Explo.Shell.IRecycleBin>(new Explo.Platform.Windows.WindowsRecycleBin());
             if (Explo.Platform.Windows.NativeScanBackend.Available)
                 PlatformServices.Register<IScanBackend[]>(new IScanBackend[] { new Explo.Platform.Windows.NativeScanBackend() });
@@ -251,6 +255,28 @@ static class Shot
             var until = DateTime.UtcNow.AddSeconds(60);
             do { Draw(); Thread.Sleep(20); } while ((stage.DuplicatesBusy || stage.DuplicateGroupCount < 0) && DateTime.UtcNow < until);
             if (args.Contains("--mark")) stage.MarkDuplicatesKeepingShortestForTest();
+        }
+        // --heaviest: the largest files of the root. --hdst folder: a two-pane Files tab with that folder in its other
+        // pane. --hsel "a;b": select those by file name.
+        if (args.Contains("--heaviest"))
+        {
+            var until = DateTime.UtcNow.AddSeconds(60);
+            if (Arg("--hdst", "") is { Length: > 0 } hdst)
+            {
+                stage.OpenFilesTab(root);
+                do { Draw(); Thread.Sleep(10); } while ((stage.FilesLocation == null || stage.FilesBusy) && DateTime.UtcNow < until);
+                stage.FilesToggleDualForTest(); Draw();
+                stage.FilesNavigate(hdst);
+                do { Draw(); Thread.Sleep(10); } while ((stage.FilesLocation != hdst || stage.FilesBusy) && DateTime.UtcNow < until);
+                stage.Push(new In { Kind = InKind.Key, Key = Keys.F6 }); Draw();
+                stage.ShowTabAt(0); Draw();
+            }
+            stage.OpenHeaviestForTest();
+            do { Draw(); Thread.Sleep(10); } while ((stage.HeaviestBusy || stage.HeaviestPaths.Count == 0) && DateTime.UtcNow < until);
+            var names = Arg("--hsel", "").Split(';');
+            stage.HeaviestSelectForTest(stage.HeaviestPaths.Where(x => names.Contains(Path.GetFileName(x))).ToArray());
+            if (args.Contains("--quicklook")) { Draw(); stage.Push(new In { Kind = InKind.Key, Key = Keys.Space }); }
+            for (int i = 0; i < 60; i++) { Draw(); Thread.Sleep(25); }
         }
         float scroll = float.Parse(Arg("--scroll", "0"), System.Globalization.CultureInfo.InvariantCulture);
 

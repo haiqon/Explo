@@ -6,6 +6,7 @@
 
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Explo.Core;
 using Explo.Shell;
 
 namespace Explo.Platform.Windows;
@@ -51,16 +52,55 @@ public sealed class WindowsClipboard : IFileClipboard
     bool Open()
     {
         // The clipboard is shared: another program may hold it for a moment.
-        for (int i = 0; i < 10; i++) { if (OpenClipboard(Owner())) return true; Thread.Sleep(20); }
+        int error = 0;
+        for (int i = 0; i < 10; i++)
+        {
+            if (OpenClipboard(Owner())) { if (i > 0) DiagLog.Write("clipboard", $"opened after {i + 1} tries (last error {error})"); return true; }
+            error = Marshal.GetLastWin32Error();
+            Thread.Sleep(20);
+        }
+        DiagLog.Write("clipboard", $"OpenClipboard FAILED, error {error}, held by {ProcessOf(GetOpenClipboardWindow())}");
         return false;
+    }
+
+    /// <summary>"name (pid)" of the process owning a window, for the journal.</summary>
+    static string ProcessOf(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return "nobody";
+        GetWindowThreadProcessId(hwnd, out uint pid);
+        try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); return $"{p.ProcessName} ({pid})"; }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return $"pid {pid}"; }
     }
 
     public bool SetFiles(IReadOnlyList<string> paths, bool cut)
     {
-        if (paths.Count == 0 || !Open()) return false;
+        if (paths.Count == 0) return false;
+        string what = $"{(cut ? "cut" : "copy")} {DiagLog.Paths(paths)}";
+        if (!SetFilesCore(paths, cut)) { DiagLog.Write("clipboard", "set FAILED: " + what); return false; }
+        // Read back what the other programs will see: the formats, the files and the effect.
+        uint seq = Sequence;
+        var back = GetFiles();
+        string check = back is not { } b ? "NOTHING" : b.Cut == cut && b.Paths.SequenceEqual(paths) ? "the same" : $"DIFFERENT: {(b.Cut ? "cut" : "copy")} {DiagLog.Paths(b.Paths)}";
+        DiagLog.Write("clipboard", $"set {what}; CF_HDROP {(IsClipboardFormatAvailable(CfHdrop) ? "yes" : "NO")}, Preferred DropEffect {(IsClipboardFormatAvailable(PreferredDropEffect) ? "yes" : "NO")}, " +
+                                   $"sequence {seq}, owner {ProcessOf(GetClipboardOwner())}, read back: {check}");
+        return true;
+    }
+
+    public void Clear(uint sequence)
+    {
+        if (Sequence != sequence) { DiagLog.Write("clipboard", "not cleared after the paste: it changed since"); return; }
+        if (!Open()) return;
+        // Checked again now that no one else can change it.
+        try { if (Sequence == sequence) { EmptyClipboard(); DiagLog.Write("clipboard", "cleared after pasting cut files"); } }
+        finally { CloseClipboard(); }
+    }
+
+    bool SetFilesCore(IReadOnlyList<string> paths, bool cut)
+    {
+        if (!Open()) return false;
         try
         {
-            EmptyClipboard();
+            if (!EmptyClipboard()) { DiagLog.Write("clipboard", $"EmptyClipboard FAILED, error {Marshal.GetLastWin32Error()}"); return false; }
             // DROPFILES header (20 bytes), then the paths as wide strings, double-NUL terminated.
             var list = string.Join("\0", paths) + "\0\0";
             int bytes = 20 + list.Length * 2;
@@ -72,12 +112,12 @@ public sealed class WindowsClipboard : IFileClipboard
             Marshal.WriteInt32(p, 16, 1);   // fWide
             Marshal.Copy(list.ToCharArray(), 0, p + 20, list.Length);
             GlobalUnlock(h);
-            if (SetClipboardData(CfHdrop, h) == IntPtr.Zero) { GlobalFree(h); return false; }
+            if (SetClipboardData(CfHdrop, h) == IntPtr.Zero) { DiagLog.Write("clipboard", $"SetClipboardData(CF_HDROP) FAILED, error {Marshal.GetLastWin32Error()}"); GlobalFree(h); return false; }
 
             var e = GlobalAlloc(GmemMoveable, (UIntPtr)4);
             Marshal.WriteInt32(GlobalLock(e), cut ? DropEffectMove : DropEffectCopy);
             GlobalUnlock(e);
-            if (SetClipboardData(PreferredDropEffect, e) == IntPtr.Zero) GlobalFree(e);
+            if (SetClipboardData(PreferredDropEffect, e) == IntPtr.Zero) { DiagLog.Write("clipboard", $"SetClipboardData(Preferred DropEffect) FAILED, error {Marshal.GetLastWin32Error()}"); GlobalFree(e); }
             return true;
         }
         finally { CloseClipboard(); }
@@ -113,8 +153,11 @@ public sealed class WindowsClipboard : IFileClipboard
 
     [DllImport("user32.dll", SetLastError = true)] static extern bool OpenClipboard(IntPtr owner);
     [DllImport("user32.dll")] static extern bool CloseClipboard();
-    [DllImport("user32.dll")] static extern bool EmptyClipboard();
-    [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint format, IntPtr mem);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool EmptyClipboard();
+    [DllImport("user32.dll")] static extern IntPtr GetClipboardOwner();
+    [DllImport("user32.dll")] static extern IntPtr GetOpenClipboardWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetClipboardData(uint format, IntPtr mem);
     [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint format);
     [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint format);
     [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();

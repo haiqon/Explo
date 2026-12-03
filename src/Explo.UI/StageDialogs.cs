@@ -45,6 +45,14 @@ public sealed partial class Stage : IOperationPrompts
 
     readonly List<Dialog> dialogs = new();
 
+    /// <summary>Dialogs on screen (tests).</summary>
+    public int DialogCount { get { lock (Sync) return dialogs.Count; } }
+    /// <summary>Presses a button of the topmost dialog by its label (tests).</summary>
+    public void AnswerDialogForTest(string label) => Later(() =>
+    {
+        if (dialogs.Count > 0 && dialogs[^1].Buttons.FirstOrDefault(b => b.Label == label) is { } b) Close(dialogs[^1], b.Result);
+    });
+
     // ---------- opening ----------
 
     void Confirm(string title, string body, string ok, bool danger, Action onOk)

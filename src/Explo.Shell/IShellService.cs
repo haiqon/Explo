@@ -65,10 +65,21 @@ public sealed class DefaultShellService : IShellService
 }
 
 /// <summary>Files on the clipboard, with Explorer's cut/copy flag.</summary>
+/// <summary>Whether files can be put into a folder, asked without writing anything.</summary>
+public interface IFolderAccess
+{
+    bool CanAddFiles(string folder);
+}
+
 public interface IFileClipboard
 {
     bool SetFiles(IReadOnlyList<string> paths, bool cut);
     (IReadOnlyList<string> Paths, bool Cut)? GetFiles();
+    /// <summary>
+    /// Empties the clipboard after cut files were pasted, so a second paste does not look for them again. Does nothing
+    /// when the clipboard changed since <paramref name="sequence"/> (it then holds something else).
+    /// </summary>
+    void Clear(uint sequence);
     /// <summary>Changes whenever the clipboard changes (to notice another program's copy).</summary>
     uint Sequence { get; }
 }
@@ -80,6 +91,7 @@ public sealed class InProcessClipboard : IFileClipboard
     uint seq;
     public bool SetFiles(IReadOnlyList<string> paths, bool cut) { content = (paths.ToArray(), cut); seq++; return true; }
     public (IReadOnlyList<string> Paths, bool Cut)? GetFiles() => content;
+    public void Clear(uint sequence) { if (sequence == seq) { content = null; seq++; } }
     public uint Sequence => seq;
 }
 

@@ -9,6 +9,7 @@ using Xunit.Abstractions;
 namespace Explo.Tests;
 
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[Collection("system clipboard")]   // one clipboard for the whole session: not at the same time
 public sealed class ShellInteropTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "explo-shell-" + Guid.NewGuid().ToString("N")[..8]);

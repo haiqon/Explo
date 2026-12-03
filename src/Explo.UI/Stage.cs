@@ -204,7 +204,7 @@ public sealed partial class Stage : IDisposable
             if (time >= nextTabSave && !Secondary) { nextTabSave = time + 1; SaveTabs(); }
             Mark("input+watch");
 
-            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null || autoCard != null || lab != null;
+            bool modal = dialogs.Count > 0 || settingsOpen || ql != null || heavy != null || dupes != null || cleanup != null || timeline != null || spacesOpen || reposCard != null || palette != null || autoCard != null || lab != null;
             c.Clear(Theme.Bg);
             // Everything below a dialog or the settings is drawn, but does not react.
             ui.Enabled = !modal && menu == null;
@@ -221,7 +221,15 @@ public sealed partial class Stage : IDisposable
             DrawTip();
             // Notices sit with the operations panel, under the cards and dialogs: drawn last, they covered the
             // buttons along the bottom of the Duplicates and Automation cards.
-            DrawToasts();
+            if (heavy == null) DrawToasts();
+            if (heavy != null)
+            {
+                // Under Quick Look, which shows the files of this list.
+                ui.Enabled = dialogs.Count == 0 && !settingsOpen && menu == null && ql == null && palette == null;
+                P.NewLayer(); DrawHeaviest();
+                if (heavy != null) { P.NewLayer(); DrawTasks(); DrawTip(); }
+                P.NewLayer(); DrawToasts();
+            }
             ui.Enabled = dialogs.Count == 0 && !settingsOpen && menu == null;
             P.NewLayer(); DrawQuickLook();
             P.NewLayer(); DrawDuplicates();
@@ -325,6 +333,7 @@ public sealed partial class Stage : IDisposable
         if (menu != null) { MenuKey(k); return; }
         if (PaletteKey(k)) return;
         if (QuickLookKey(k)) return;
+        if (HeaviestKey(k)) return;
         if (DupesKey(k)) return;
         if (CleanupKey(k)) return;
         if (TimelineKey(k)) return;
@@ -386,6 +395,7 @@ public sealed partial class Stage : IDisposable
         if (string.IsNullOrEmpty(s)) return;
         if (dialogs.Count > 0) { DialogText(s); return; }
         if (PaletteText(s)) return;
+        if (heavy != null) return;
         if (cur.files != null && !settingsOpen && menu == null && ql == null) { FilesText(s); return; }
         // Letters are shortcuts on the map; they become text only once the search box has focus (/, Ctrl+F or a click).
         if (settingsOpen || menu != null || !searchFocus) return;

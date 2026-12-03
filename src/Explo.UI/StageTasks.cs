@@ -136,7 +136,7 @@ public sealed partial class Stage
     void DrawTasks()
     {
         tasksR = SKRect.Empty;
-        if (!tasksOpen || active.files == null || tasksAnchor.IsEmpty) return;
+        if (!tasksOpen || active.files == null && heavy == null || tasksAnchor.IsEmpty) return;
         var ops = Ops.Operations.Reverse().ToList();   // newest first
         float w = Math.Min(480, W - 32);
         float maxH = Math.Max(200, H * 0.62f);

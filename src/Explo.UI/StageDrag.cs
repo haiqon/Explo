@@ -63,8 +63,9 @@ public sealed partial class Stage
         int effect = DropEffect(files, e.Ctrl, e.Shift);
         var target = DropTargetPath;
         dropTarget = NoId; DropTargetPath = null; dragFiles = Array.Empty<string>();
-        if (effect == 0 || target == null) return;
-        EnqueueOp(effect == 2 ? OpKind.Move : OpKind.Copy, files, target);
+        if (effect == 0 || target == null) { DiagLog.Write("drop", $"refused: {DiagLog.Paths(files)}, target {(target == null ? "none" : '"' + target + '"')}"); return; }
+        var op = EnqueueOp(effect == 2 ? OpKind.Move : OpKind.Copy, files, target);
+        DiagLog.Write("drop", $"task {op.Id}: {(effect == 2 ? "move" : "copy")} {DiagLog.Paths(files)} to \"{target}\"");
     }
 
     void DrawDragFeedback()

@@ -208,11 +208,13 @@ public sealed partial class Stage
         DrawGitInfo(id, x, ref y, w);
         y += 8;
 
-        if (dir) DrawCategories(id, x, ref y, w, r.Bottom - 70);
+        bool heaviest = dir && !InArchive;
+        if (dir) DrawCategories(id, x, ref y, w, r.Bottom - (heaviest ? 110 : 70));
         else DrawPreview(id, x, ref y, w, r.Bottom - 70);
 
         float by = r.Bottom - 50;
         float bw = (w - 8) / 2;
+        if (heaviest && ui.Button("heaviest", new SKRect(x, by - 40, x + w, by - 8), L.T("Heaviest files…"))) OpenHeaviest(id);
         if (ui.Button("reveal", new SKRect(x, by, x + bw, by + 32), dir ? L.T("Open") : L.T("Open file")))
         {
             if (InArchive && dir) FitTo(id, true);

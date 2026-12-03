@@ -65,7 +65,7 @@ public sealed partial class Stage
             AddArchiveItems((l, s, r, e) => Add(l, s, r, e), items, background: true);
             list.Add(MenuItem.Line);
             Add(L.T("Copy path"), "Ctrl+Shift+C", CopyPaths);
-            if (!InArchive) { Add(L.T("Find duplicates…"), "", () => FindDuplicates(0)); Add(L.T("Clean up…"), "", () => OpenCleanup(0)); Add(L.T("Disk timeline…"), "", OpenTimeline); }
+            if (!InArchive) { Add(L.T("Heaviest files…"), "", () => OpenHeaviest(0)); Add(L.T("Find duplicates…"), "", () => FindDuplicates(0)); Add(L.T("Clean up…"), "", () => OpenCleanup(0)); Add(L.T("Disk timeline…"), "", OpenTimeline); }
             Add(L.T("Spaces…"), "Ctrl+B", OpenSpaces);
             if (!InArchive && cur.repos.Count > 0) Add(L.T("Repositories…"), "", OpenRepos);
             Add(L.T("Automation…"), "", () => OpenAutomation());
@@ -83,7 +83,7 @@ public sealed partial class Stage
                 Add(L.T("Open in new tab"), "", () => NewTab(folder));
                 if (IsSplit) Add(L.T("Open on the other side"), "", () => OpenOnOtherSide(folder));
             }
-            if (dir) { var fid = items[0]; Add(L.T("Search in this folder"), "", () => SearchIn(fid)); if (!InArchive) { Add(L.T("Find duplicates in this folder"), "", () => FindDuplicates(fid)); Add(L.T("Clean up this folder…"), "", () => OpenCleanup(fid)); } }
+            if (dir) { var fid = items[0]; Add(L.T("Search in this folder"), "", () => SearchIn(fid)); if (!InArchive) { Add(L.T("Heaviest files…"), "", () => OpenHeaviest(fid)); Add(L.T("Find duplicates in this folder"), "", () => FindDuplicates(fid)); Add(L.T("Clean up this folder…"), "", () => OpenCleanup(fid)); } }
             if (one && !dir && shell.CanOpenWith) Add(L.T("Open with…"), "", OpenWith);
             if (!InArchive) { var mid = items.Length == 1 ? items[0] : selected; Add(MarkFor(mid) != null ? L.T("Edit mark…") : L.T("Mark…"), "", () => AskMark(mid), one); }
             if (dir && !InArchive) { var pid = items[0]; Add(L.T("Pin to places"), "", () => PinPlace(pid)); var af = ix.PathOf(items[0]); Add(L.T("New rule for this folder…"), "", () => OpenAutomation(af)); }

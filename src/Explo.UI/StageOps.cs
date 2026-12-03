@@ -81,10 +81,28 @@ public sealed partial class Stage
     void Paste()
     {
         if (ix == null || ReadOnlyHere()) return;
-        if (clipboard.GetFiles() is not { } data || data.Paths.Count == 0) { Toast(L.T("Nothing to paste")); return; }
-        var target = ix.PathOf(TargetFolder());
-        EnqueueOp(data.Cut ? OpKind.Move : OpKind.Copy, data.Paths, target);
-        if (data.Cut) { cutIds.Clear(); clipboard.SetFiles(Array.Empty<string>(), false); }
+        if (PasteData() is not { } data) return;
+        EnqueuePaste(data, ix.PathOf(TargetFolder()));
+        if (data.Cut) cutIds.Clear();
+    }
+
+    /// <summary>The files on the clipboard, or null (with a notice) when there are none.</summary>
+    (IReadOnlyList<string> Paths, bool Cut, uint Sequence)? PasteData()
+    {
+        uint seq = clipboard.Sequence;
+        if (clipboard.GetFiles() is { Paths.Count: > 0 } d) return (d.Paths, d.Cut, seq);
+        DiagLog.Write("paste", $"nothing to paste: no files on the clipboard (sequence {seq})");
+        Toast(L.T("Nothing to paste"));
+        return null;
+    }
+
+    /// <summary>Queues a paste; cut files leave the clipboard, as Explorer does (a second paste would look for them in vain).</summary>
+    FileOperation EnqueuePaste((IReadOnlyList<string> Paths, bool Cut, uint Sequence) data, string target)
+    {
+        var op = EnqueueOp(data.Cut ? OpKind.Move : OpKind.Copy, data.Paths, target);
+        DiagLog.Write("paste", $"task {op.Id}: {(data.Cut ? "move" : "copy")} {DiagLog.Paths(data.Paths)} to \"{target}\" (clipboard sequence {data.Sequence})");
+        if (data.Cut) clipboard.Clear(data.Sequence);
+        return op;
     }
 
     void Duplicate()
@@ -176,6 +194,9 @@ public sealed partial class Stage
     {
         if (!op.Finished || !opSynced.Add(op.Id)) return;
         opFinishedAt[op.Id] = time;
+        if (op.Kind is OpKind.Copy or OpKind.Move && MineOp(op))
+            DiagLog.Write("task", $"task {op.Id} {op.Kind} to \"{op.TargetDir}\": {op.State}, done {op.Completed.Count}, skipped {op.Skipped}, failed {op.FailureCount}" +
+                                  (op.Error != null ? $", error: {op.Error}" : "") + string.Concat(op.Failures.Take(3).Select(x => $"; \"{x.Source}\": {x.Error}")));
         // Every window brings its maps and folder lists up to date; only the one that started it tells about it.
         foreach (var p in tabs.ToArray()) On(p, () => { if (ix != null) SyncAfter(op); });
         FilesAfterOp(op);
@@ -310,6 +331,8 @@ public sealed partial class Stage
     {
         // A Files tab shows its operations in the task list (the status bar's indicator opens it).
         if (active.files != null) { opsR = SKRect.Empty; DrawTasks(); return; }
+        // "Heaviest files" shows the same task list over its card (Stage.Frame).
+        if (heavy != null) { opsR = SKRect.Empty; return; }
         tasksR = SKRect.Empty;
         var list = Ops.Operations.Where(o => !o.Finished || (opFinishedAt.TryGetValue(o.Id, out var t) && time - t < 2)).TakeLast(4).ToArray();
         opsR = SKRect.Empty;
