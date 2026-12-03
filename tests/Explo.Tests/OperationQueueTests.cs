@@ -218,10 +218,9 @@ public sealed class OperationQueueTests : IDisposable
     public async Task A_move_across_volumes_deletes_each_original_only_after_its_copy()
     {
         if (!OperatingSystem.IsWindows()) return;
-        // "\\?\C:\…" is another path root than "C:\…", so the move takes the across-volumes way on real files.
         F("src/Album/one.jpg", "1"); var held = F("src/Album/two.jpg", "2"); F("src/Album/Inner/three.jpg", "3");
-        var dst = D("dst");
-        var far = @"\\?\" + dst;
+        var dst = Far("dst");
+        var far = dst;
         Assert.False(NameRules.SameVolume(Path.Combine(dir, "src", "Album"), far));
         using var q = new FileOperationQueue(trash, new HookPrompts { OnError = (_, _, _) => Task.FromResult(ErrorChoice.Skip) });
         FileOperation op;
@@ -239,16 +238,125 @@ public sealed class OperationQueueTests : IDisposable
         Assert.Equal(Path.GetFullPath(held), Path.GetFullPath(Assert.Single(op.Failures).Source));
     }
 
+    /// <summary>
+    /// A destination on another volume: EXPLO_TEST_VOLUME names a folder there (the QA run attaches a temporary VHDX).
+    /// Without it "\\?\" stands in, which takes the same code path on one disk.
+    /// </summary>
+    string Far(string name)
+    {
+        if (Environment.GetEnvironmentVariable("EXPLO_TEST_VOLUME") is not { Length: > 0 } root) return @"\\?\" + D(name);
+        var far = Path.Combine(root, "explo-" + Guid.NewGuid().ToString("N")[..8], name);
+        Directory.CreateDirectory(far);
+        return far;
+    }
+
+    [Fact]
+    public async Task Retry_failed_after_a_half_done_move_only_deletes_the_original()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var moved = F("src/moved.txt", "m"); var held = F("src/held.txt", "held"); var locked = F("src/locked.txt", "locked");
+        var dst = Far("dst");
+        Assert.False(NameRules.SameVolume(held, dst));
+        int conflicts = 0;
+        using var q = new FileOperationQueue(trash, new HookPrompts
+        {
+            OnError = (_, _, _) => Task.FromResult(ErrorChoice.Skip),
+            OnConflict = (_, _) => { conflicts++; return Task.FromResult((ConflictChoice.KeepBoth, false)); },
+        });
+        FileOperation op, again;
+        using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.Read))   // copied, but not deletable
+        {
+            using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))   // not even copied
+                op = await Done(q.Enqueue(OpKind.Move, new[] { moved, held, locked }, dst));
+            Assert.Equal(new[] { held, locked }, op.Failures.Select(f => f.Source).Order());
+            Assert.False(File.Exists(moved));
+            Assert.True(File.Exists(held)); Assert.True(File.Exists(locked));
+            Assert.Equal(new[] { "held.txt", "moved.txt" }, Directory.GetFiles(dst).Select(Path.GetFileName).Order());
+            // Still held: the retry moves the other file and keeps this one to retry.
+            again = await Done(q.RetryFailed(op)!);
+            Assert.Equal(held, Assert.Single(again.Failures).Source);
+        }
+        var last = await Done(q.RetryFailed(again)!);
+        Assert.Equal(OpState.Done, last.State);
+        Assert.Empty(last.Failures);
+        Assert.Equal(0, conflicts);
+        Assert.Empty(Directory.GetFiles(Path.Combine(dir, "src")));
+        Assert.Equal(new[] { "held.txt", "locked.txt", "moved.txt" }, Directory.GetFiles(dst).Select(Path.GetFileName).Order());
+        Assert.Equal("held", File.ReadAllText(Path.Combine(dst, "held.txt")));
+    }
+
+    /// <summary>
+    /// The destination volume goes away in the middle of a move, as an unplugged drive does. Needs the QA helper that
+    /// attaches and detaches the temporary VHDX: EXPLO_TEST_VOLUME_CTL names its command folder. Otherwise it does nothing.
+    /// </summary>
+    [Fact]
+    public async Task A_volume_that_disappears_during_a_move_loses_nothing()
+    {
+        if (!OperatingSystem.IsWindows() || Environment.GetEnvironmentVariable("EXPLO_TEST_VOLUME_CTL") is not { Length: > 0 } ctl) return;
+        var dst = Far("dst");
+        var root = Path.GetPathRoot(dst)!;
+        async Task Ask(string command, bool present)
+        {
+            File.WriteAllText(Path.Combine(ctl, command + ".cmd"), "");
+            for (int i = 0; i < 300 && Directory.Exists(root) != present; i++) await Task.Delay(100);
+            Assert.Equal(present, Directory.Exists(root));
+        }
+        var first = F("src/1.txt", "1"); var second = F("src/2.txt", "2"); var third = F("src/3.txt", "3");
+        File.WriteAllText(Path.Combine(dst, "2.txt"), "in the way");
+        bool gone = false;
+        using var q = new FileOperationQueue(trash, new HookPrompts
+        {
+            OnError = (_, _, _) => Task.FromResult(ErrorChoice.Skip),
+            OnConflict = async (_, _) => { if (!gone) { gone = true; await Ask("detach", false); } return (ConflictChoice.KeepBoth, false); },
+        });
+        var op = await Done(q.Enqueue(OpKind.Move, new[] { first, second, third }, dst));
+        Assert.False(File.Exists(first), "moved before the volume went");
+        Assert.True(File.Exists(second)); Assert.True(File.Exists(third));
+        Assert.Equal(new[] { second, third }, op.Failures.Select(f => f.Source).Order());
+        var early = await Done(q.RetryFailed(op)!);   // still gone: nothing changes, both stay to retry
+        Assert.Equal(2, early.Failures.Count);
+        Assert.True(File.Exists(second)); Assert.True(File.Exists(third));
+        await Ask("attach", true);
+        var retry = await Done(q.RetryFailed(early)!);
+        Assert.Equal(OpState.Done, retry.State);
+        Assert.Empty(retry.Failures);
+        Assert.Empty(Directory.GetFiles(Path.Combine(dir, "src")));
+        Assert.Equal(4, Directory.GetFiles(dst).Length);   // 1, 2 (was there), 2 (2), 3: nothing twice
+        Assert.Equal("1", File.ReadAllText(Path.Combine(dst, "1.txt")));
+        Assert.Equal("3", File.ReadAllText(Path.Combine(dst, "3.txt")));
+    }
+
+    [Fact]
+    public async Task Retry_asks_when_the_copy_changed_since()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var held = F("src/held.txt", "held");
+        var dst = Far("dst");
+        int conflicts = 0;
+        using var q = new FileOperationQueue(trash, new HookPrompts
+        {
+            OnError = (_, _, _) => Task.FromResult(ErrorChoice.Skip),
+            OnConflict = (_, _) => { conflicts++; return Task.FromResult((ConflictChoice.Skip, false)); },
+        });
+        FileOperation op;
+        using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.Read))
+            op = await Done(q.Enqueue(OpKind.Move, new[] { held }, dst));
+        File.WriteAllText(Path.Combine(dst, "held.txt"), "edited by hand");
+        await Done(q.RetryFailed(op)!);
+        Assert.Equal(1, conflicts);
+        Assert.True(File.Exists(held), "the original is not deleted for a copy that is no longer its copy");
+    }
+
     [Fact]
     public async Task A_move_across_volumes_keeps_the_original_of_a_file_whose_copy_failed()
     {
         if (!OperatingSystem.IsWindows()) return;
         var ok = F("src/ok.txt", "ok"); var locked = F("src/locked.txt", "locked");
-        var dst = D("dst");
+        var dst = Far("dst");
         using var q = new FileOperationQueue(trash, new HookPrompts { OnError = (_, _, _) => Task.FromResult(ErrorChoice.Skip) });
         FileOperation op;
         using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            op = await Done(q.Enqueue(OpKind.Move, new[] { ok, locked }, @"\\?\" + dst));
+            op = await Done(q.Enqueue(OpKind.Move, new[] { ok, locked }, dst));
         Assert.False(File.Exists(ok));
         Assert.True(File.Exists(Path.Combine(dst, "ok.txt")));
         Assert.True(File.Exists(locked), "not copied, so not deleted");

@@ -110,6 +110,7 @@ sealed class FilesView
     {
         get
         {
+            if (Heaviest) return Pane.TitleOf(Location);
             if (SearchMode) return L.F("Search: {0}", Query);
             if (IsBin) return OperatingSystem.IsWindows() ? L.T("Recycle Bin") : L.T("Trash");
             return Pane.TitleOf(Location);

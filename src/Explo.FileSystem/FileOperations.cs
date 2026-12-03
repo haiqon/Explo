@@ -80,6 +80,30 @@ public sealed class FileOperation
     public IReadOnlyList<OpFailure> Failures { get { lock (failures) return failures.ToArray(); } }
     public int FailureCount { get { lock (failures) return failures.Count; } }
     internal void AddFailure(OpFailure f) { lock (failures) failures.Add(f); }
+    /// <summary>
+    /// Moves across volumes whose copy is whole but whose original could not be deleted (source → copy). A retry
+    /// then only deletes the original, so the file is neither copied again nor doubled.
+    /// </summary>
+    readonly Dictionary<string, string> copiedOnly = new(NameRules.PathComparer);
+    internal void AddCopiedOnly(string source, string copy) { lock (copiedOnly) copiedOnly[source] = copy; }
+    /// <summary>The whole copy an operation of this retry chain left for a source, if it still matches the source.</summary>
+    internal string? FinishedCopyOf(string source)
+    {
+        for (var op = RetryOf; op != null; op = op.RetryOf)
+        {
+            string? copy;
+            lock (op.copiedOnly) if (!op.copiedOnly.TryGetValue(source, out copy)) continue;
+            try
+            {
+                var s = new FileInfo(source); var d = new FileInfo(copy);
+                // FAT and exFAT keep times to two seconds.
+                return s.Exists && d.Exists && s.Length == d.Length && Math.Abs((s.LastWriteTimeUtc - d.LastWriteTimeUtc).TotalSeconds) <= 2 ? copy : null;
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+        }
+        return null;
+    }
     /// <summary>Top-level items that were completely handled (shown when an operation is cancelled part way).</summary>
     public IReadOnlyList<string> Completed { get { lock (completed) return completed.ToArray(); } }
     internal void AddCompleted(string s) { lock (completed) completed.Add(s); }
@@ -605,6 +629,15 @@ public sealed class FileOperationQueue : IDisposable
         c.Ct.ThrowIfCancellationRequested();
         bool srcDir = Directory.Exists(src);
         var item = (src, ParentOf(dst));
+        if (!srcDir && c.Op.FinishedCopyOf(src) is { } finished)
+        {
+            // Copied earlier, only the original was left behind.
+            c.Op.Current = src;
+            long size = SafeLength(src);
+            var left = await DeleteOriginal(c, src, finished, item);
+            c.Op.AddBytes(size); c.Op.DoneItems++; c.Progress();
+            return left;
+        }
         if (NameRules.Exists(dst))
         {
             bool dstDir = Directory.Exists(dst);
@@ -650,9 +683,15 @@ public sealed class FileOperationQueue : IDisposable
         }
         // A file across volumes: copy, and only once the copy is whole, delete the original.
         var copied = await CopyItem(c, src, dst, record: false);
-        if (copied == null) return null;
+        return copied == null ? null : await DeleteOriginal(c, src, copied, item);
+    }
+
+    /// <summary>The second half of a move across volumes: the copy is whole, so the original goes.</summary>
+    async Task<string?> DeleteOriginal(Ctx c, string src, string copied, (string, string) item)
+    {
         if (!await Guard(c, src, () => { File.SetAttributes(src, File.GetAttributes(src) & ~FileAttributes.ReadOnly); File.Delete(src); }, item))
         {
+            c.Op.AddCopiedOnly(src, copied);
             c.Op.UndoSteps.Add(new UndoCreated(copied));   // the copy stays; the original was not removed
             return copied;
         }
